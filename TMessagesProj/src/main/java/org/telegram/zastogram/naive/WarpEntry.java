@@ -175,6 +175,7 @@ public final class WarpEntry {
                 maybeEnrollMasque(mine, state);
                 if (state == STATE_UP) {
                     registrations = 1;
+                    startedAt = System.currentTimeMillis();  // a tunnel that was up and dropped is not an account without an answer
                     final boolean masque = native_transport() == 2;  // remember which transport works on this network
                     if (masque != prefs().getBoolean("prefer_masque", false)) {
                         prefs().edit().putBoolean("prefer_masque", masque).apply();
@@ -184,8 +185,8 @@ public final class WarpEntry {
                     // does. Accounts are throwaway, so drop this one and register again.
                     FileLog.d("zsg_warp no answer from any edge in 60 s, registering a new account");
                     registrations++;
-                    native_stop();
                     FileLog.d("zsg_warp stats: " + native_stats());
+                    native_stop();
                     prefs().edit().remove("private_key").remove("peer_public_key").remove("address").remove("masque_key").remove("masque_pem").remove("masque_address").apply();
                     while (current(mine) && !startTunnel()) {
                         for (int i = 0; i < 30 && current(mine); i++) {

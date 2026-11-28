@@ -139,7 +139,7 @@ jint nativeTransport(JNIEnv *, jclass) {
 }
 
 jstring nativeStats(JNIEnv *env, jclass) {
-    char text[300] = {0};
+    char text[768] = {0};
     {
         std::lock_guard<std::mutex> lock(warpMutex);
         if (warpHandle != nullptr) {
