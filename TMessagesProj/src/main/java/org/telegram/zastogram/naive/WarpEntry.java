@@ -72,7 +72,17 @@ public final class WarpEntry {
     private static native String[] native_keypair();
 
     private static native boolean native_start(String privateKey, String peerKey, String reserved, String address, String endpointHost, int endpointPort,
-                                                String masqueKey, String masquePem, String masqueAddress, boolean masqueFirst);
+                                                String masqueKey, String masquePem, String masqueAddress, boolean masqueFirst,
+                                                String scanFirst);
+
+    /** Starts an endpoint scan now; false when WireGuard is not in use or already up. */
+    private static native boolean native_scanNow();
+
+    /** "state=idle|running|done scans=N tried=a/b handshakes=N verified=N refused=N elapsed_ms=N best=ip:port winner=ip:port". */
+    private static native String native_scanStatus();
+
+    /** The WireGuard edge in use, "ip:port". */
+    private static native String native_endpoint();
 
     private static native String[] native_masqueKeypair();
 
@@ -143,6 +153,76 @@ public final class WarpEntry {
         reconnectAll();
     }
 
+    private static boolean scanRunning() {
+        try {
+            return native_scanStatus().contains("state=running");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The last three WireGuard edges that carried traffic: the scanner probes them first on the next start (any network). */
+    private static void rememberEdge(String endpoint) {
+        if (endpoint == null || endpoint.isEmpty() || endpoint.startsWith("0.")) {
+            return;
+        }
+        final SharedPreferences preferences = prefs();
+        final String old = preferences.getString("scan_first", "");
+        if (old.startsWith(endpoint + ",") || old.equals(endpoint)) {
+            return;
+        }
+        final StringBuilder list = new StringBuilder(endpoint);
+        int count = 1;
+        for (String entry : old.split(",")) {
+            if (!entry.isEmpty() && !entry.equals(endpoint) && count < 3) {
+                list.append(',').append(entry);
+                count++;
+            }
+        }
+        preferences.edit().putString("scan_first", list.toString()).apply();
+        FileLog.d("zsg_warp edge remembered: " + list);
+    }
+
+    /** The "Scan endpoints" button: starts a scan now. */
+    public static boolean scanNow() {
+        if (!isEnabled()) {
+            return false;
+        }
+        try {
+            final boolean started = native_scanNow();
+            FileLog.d("zsg_warp scan requested: " + started);
+            return started;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
+        }
+    }
+
+    /**
+     * A line for the settings row: 0 = nothing to show yet; the numbers are scanned/total, found, running (parsed from the
+     * engine's status line).
+     */
+    public static int[] scanProgress() {
+        try {
+            final String text = native_scanStatus();
+            if (text == null || !text.contains("state=")) {
+                return null;
+            }
+            final int[] out = new int[5];  // running, tried, total, verified, handshakes
+            out[0] = text.contains("state=running") ? 1 : (text.contains("state=done") ? 2 : 0);
+            final java.util.regex.Matcher m = java.util.regex.Pattern.compile("tried=(\\d+)/(\\d+) handshakes=(\\d+) verified=(\\d+)").matcher(text);
+            if (m.find()) {
+                out[1] = Integer.parseInt(m.group(1));
+                out[2] = Integer.parseInt(m.group(2));
+                out[4] = Integer.parseInt(m.group(3));
+                out[3] = Integer.parseInt(m.group(4));
+            }
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static void start() {
         final int mine;
         synchronized (lock) {
@@ -177,9 +257,14 @@ public final class WarpEntry {
                     registrations = 1;
                     startedAt = System.currentTimeMillis();  // a tunnel that was up and dropped is not an account without an answer
                     final boolean masque = native_transport() == 2;  // remember which transport works on this network
+                    if (!masque) {
+                        rememberEdge(native_endpoint());
+                    }
                     if (masque != prefs().getBoolean("prefer_masque", false)) {
                         prefs().edit().putBoolean("prefer_masque", masque).apply();
                     }
+                } else if (state != STATE_UP && state != -1 && scanRunning()) {
+                    startedAt = System.currentTimeMillis();  // the scanner is still looking for an edge that answers: a new account would not help
                 } else if (state != STATE_UP && state != -1 && registrations < 4 && System.currentTimeMillis() - startedAt > 60000) {
                     // A fresh account sometimes never gets an answer from the WARP edge (about 1 in 5); a new one usually
                     // does. Accounts are throwaway, so drop this one and register again.
@@ -260,7 +345,8 @@ public final class WarpEntry {
                 preferences.getString("reserved", ""), wireGuardOk ? preferences.getString("address", "") : "",
                 preferences.getString("endpoint_host", ""), preferences.getInt("endpoint_port", 2408),
                 masqueOk ? preferences.getString("masque_key", "") : "", masqueOk ? preferences.getString("masque_pem", "") : "",
-                masqueOk ? preferences.getString("masque_address", "") : "", preferences.getBoolean("prefer_masque", false));
+                masqueOk ? preferences.getString("masque_address", "") : "", preferences.getBoolean("prefer_masque", false),
+                preferences.getString("scan_first", ""));
         FileLog.d("zsg_warp tunnel start " + started + " wireguard=" + wireGuardOk + " masque=" + masqueOk);
         return started;
     }

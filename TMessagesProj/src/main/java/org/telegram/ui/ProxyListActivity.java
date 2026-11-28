@@ -72,6 +72,7 @@ import org.telegram.ui.Cells.ShadowSectionCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
@@ -158,6 +159,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int callRelayTcpTlsRow;
     private int naiveWebAppsRow;
     private int warpEntryRow;
+    private int warpScanRow;
     private int wssTransportInfoRow;
     private int deleteAllRow;
 
@@ -638,6 +640,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 boolean enabled = !org.telegram.zastogram.naive.WarpEntry.isEnabled();
                 org.telegram.zastogram.naive.WarpEntry.setEnabled(enabled);
                 ((TextCheckCell) view).setChecked(enabled);
+            } else if (position == warpScanRow) {
+                if (!org.telegram.zastogram.naive.WarpEntry.scanNow()) {
+                    BulletinFactory.of(ProxyListActivity.this).createSimpleBulletin(R.raw.info, getString(R.string.WarpScanNotNow)).show();
+                }
+                listAdapter.notifyItemChanged(warpScanRow);
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 if (!selectedItems.isEmpty()) {
                     listAdapter.toggleSelected(position);
@@ -967,6 +974,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         callRelayTcpTlsRow = rowCount++;
         naiveWebAppsRow = rowCount++;
         warpEntryRow = rowCount++;
+        warpScanRow = rowCount++;
         wssTransportInfoRow = rowCount++;
         connectionsHeaderRow = rowCount++;
 
@@ -1206,10 +1214,22 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public void run() {
             if (listAdapter != null && warpEntryRow >= 0) {
                 listAdapter.notifyItemChanged(warpEntryRow);
+                listAdapter.notifyItemChanged(warpScanRow);
             }
             AndroidUtilities.runOnUIThread(this, 1500);
         }
     };
+
+    private String warpScanText() {
+        final int[] p = org.telegram.zastogram.naive.WarpEntry.scanProgress();
+        if (!org.telegram.zastogram.naive.WarpEntry.isEnabled() || p == null || p[0] == 0) {
+            return getString(R.string.WarpScanIdle);
+        }
+        if (p[0] == 1) {
+            return String.format(getString(R.string.WarpScanRunning), p[1], p[2], p[3]);
+        }
+        return String.format(getString(p[3] > 0 ? R.string.WarpScanFound : R.string.WarpScanNothing), p[3], p[4]);
+    }
 
     private String warpStatusText() {
         switch (org.telegram.zastogram.naive.WarpEntry.status()) {
@@ -1390,6 +1410,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     if (position == proxyAddRow) {
                         textCell.setText(getString(R.string.AddProxy), proxyStartRow != -1);
+                    } else if (position == warpScanRow) {
+                        textCell.setTextAndValue(getString(R.string.WarpScan), warpScanText(), false);
                     } else if (position == deleteAllRow) {
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
@@ -1600,7 +1622,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == tlsProfileRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == mtProxyConnectionPatternRow || position == mtProxyRecordSizingRow || position == mtProxyTimingRow || position == mtProxyStartupCoverRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == useProxyRow || position == rotationRow || position == tlsProfileRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == mtProxyConnectionPatternRow || position == mtProxyRecordSizingRow || position == mtProxyTimingRow || position == mtProxyStartupCoverRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow || position == warpScanRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override
@@ -1698,6 +1720,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -32;
             } else if (position == warpEntryRow) {
                 return -33;
+            } else if (position == warpScanRow) {
+                return -34;
             } else if (position == wssTransportInfoRow) {
                 return -26;
             } else if (position >= proxyStartRow && position < proxyEndRow) {
@@ -1711,7 +1735,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public int getItemViewType(int position) {
             if (position == useProxyShadowRow || position == proxyShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyAddRow || position == deleteAllRow) {
+            } else if (position == proxyAddRow || position == deleteAllRow || position == warpScanRow) {
                 return VIEW_TYPE_TEXT_SETTING;
             } else if (position == useProxyRow || position == rotationRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow) {
                 return VIEW_TYPE_TEXT_CHECK;

@@ -72,7 +72,7 @@ jobjectArray nativeKeypair(JNIEnv *env, jclass) {
 
 jboolean nativeStart(JNIEnv *env, jclass, jstring privateKey, jstring peerKey, jstring reserved, jstring address,
                      jstring endpointHost, jint endpointPort, jstring masqueKey, jstring masquePem, jstring masqueAddress,
-                     jboolean masqueFirst) {
+                     jboolean masqueFirst, jstring scanFirst) {
     const std::string priv = ToString(env, privateKey);
     const std::string peer = ToString(env, peerKey);
     const std::string reservedBytes = ToString(env, reserved);
@@ -81,6 +81,7 @@ jboolean nativeStart(JNIEnv *env, jclass, jstring privateKey, jstring peerKey, j
     const std::string mKey = ToString(env, masqueKey);
     const std::string mPem = ToString(env, masquePem);
     const std::string mAddress = ToString(env, masqueAddress);
+    const std::string remembered = ToString(env, scanFirst);
     std::lock_guard<std::mutex> lock(warpMutex);
     if (warpHandle != nullptr) {
         zsg_warp_stop(warpHandle);
@@ -97,6 +98,11 @@ jboolean nativeStart(JNIEnv *env, jclass, jstring privateKey, jstring peerKey, j
     config.endpoint_host = host.c_str();
     config.endpoint_port = static_cast<uint16_t>(endpointPort > 0 && endpointPort < 65536 ? endpointPort : 2408);
     config.junk_count = 3;
+    // The endpoint scanner: after 3 s without an answer many (edge, port) pairs are probed side by side, the endpoints that
+    // worked on an earlier network first; the engine moves to the first one that really carries a packet back.
+    config.scan = 1;
+    config.scan_delay_ms = 3000;
+    config.scan_first = remembered.empty() ? nullptr : remembered.c_str();
     zsg_warp_masque_config masque = {};
     masque.private_key = mKey.c_str();
     masque.server_key_pem = mPem.c_str();
@@ -149,6 +155,33 @@ jstring nativeStats(JNIEnv *env, jclass) {
     return env->NewStringUTF(text);
 }
 
+jboolean nativeScanNow(JNIEnv *, jclass) {
+    std::lock_guard<std::mutex> lock(warpMutex);
+    return warpHandle != nullptr && zsg_warp_scan_now(warpHandle) ? JNI_TRUE : JNI_FALSE;
+}
+
+jstring nativeScanStatus(JNIEnv *env, jclass) {
+    char text[512] = {0};
+    {
+        std::lock_guard<std::mutex> lock(warpMutex);
+        if (warpHandle != nullptr) {
+            zsg_warp_scan_status(warpHandle, text, sizeof(text));
+        }
+    }
+    return env->NewStringUTF(text);
+}
+
+jstring nativeEndpoint(JNIEnv *env, jclass) {
+    char text[64] = {0};
+    {
+        std::lock_guard<std::mutex> lock(warpMutex);
+        if (warpHandle != nullptr) {
+            zsg_warp_endpoint(warpHandle, text, sizeof(text));
+        }
+    }
+    return env->NewStringUTF(text);
+}
+
 jint nativeState(JNIEnv *, jclass) {
     std::lock_guard<std::mutex> lock(warpMutex);
     if (warpHandle == nullptr) {
@@ -181,13 +214,16 @@ const JNINativeMethod kMethods[] = {
     {"native_keypair", "()[Ljava/lang/String;", reinterpret_cast<void *>(nativeKeypair)},
     {"native_start",
      "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;"
-     "Ljava/lang/String;Z)Z",
+     "Ljava/lang/String;ZLjava/lang/String;)Z",
      reinterpret_cast<void *>(nativeStart)},
     {"native_masqueKeypair", "()[Ljava/lang/String;", reinterpret_cast<void *>(nativeMasqueKeypair)},
     {"native_transport", "()I", reinterpret_cast<void *>(nativeTransport)},
     {"native_socksPort", "()I", reinterpret_cast<void *>(nativeSocksPort)},
     {"native_stats", "()Ljava/lang/String;", reinterpret_cast<void *>(nativeStats)},
     {"native_state", "()I", reinterpret_cast<void *>(nativeState)},
+    {"native_scanNow", "()Z", reinterpret_cast<void *>(nativeScanNow)},
+    {"native_scanStatus", "()Ljava/lang/String;", reinterpret_cast<void *>(nativeScanStatus)},
+    {"native_endpoint", "()Ljava/lang/String;", reinterpret_cast<void *>(nativeEndpoint)},
     {"native_stop", "()V", reinterpret_cast<void *>(nativeStop)},
 };
 

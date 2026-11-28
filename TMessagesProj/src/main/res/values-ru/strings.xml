@@ -405,6 +405,12 @@
     <string name="WarpStatusConnecting">Подключаюсь (WireGuard, затем MASQUE по TCP 443)…</string>
     <string name="WarpStatusWireGuard">Работает через WireGuard</string>
     <string name="WarpStatusMasque">Работает через MASQUE (TCP 443)</string>
+    <string name="WarpScan">Поиск серверов Cloudflare</string>
+    <string name="WarpScanIdle">Нажмите, чтобы найти сервер и порт, которые отвечают в этой сети</string>
+    <string name="WarpScanRunning">Поиск… проверено %1$d из %2$d, рабочих %3$d</string>
+    <string name="WarpScanFound">Найдено рабочих: %1$d (ответили на рукопожатие: %2$d)</string>
+    <string name="WarpScanNothing">Рабочих не найдено (на рукопожатие ответили %2$d, но данные не идут)</string>
+    <string name="WarpScanNotNow">Сначала включите WARP, либо туннель уже работает</string>
     <string name="WarpStatusFailed">Cloudflare не отвечает в этой сети: соединения идут напрямую</string>
     <string name="CallRelayTcpTlsInfo">Дополнительно пробует релеи звонка по TCP и TLS, а не только по UDP. Помогает там, где UDP режут целиком. Эти маршруты используются, только если UDP не заработал, и заметно ухудшают качество связи.</string>
     <!-- ZaStoGram — экран логов -->
