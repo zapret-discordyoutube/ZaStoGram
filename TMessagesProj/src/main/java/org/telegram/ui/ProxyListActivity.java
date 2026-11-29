@@ -160,6 +160,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int naiveWebAppsRow;
     private int warpEntryRow;
     private int warpScanRow;
+    private int pathTestRow;
     private int wssTransportInfoRow;
     private int deleteAllRow;
 
@@ -645,6 +646,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     BulletinFactory.of(ProxyListActivity.this).createSimpleBulletin(R.raw.info, getString(R.string.WarpScanNotNow)).show();
                 }
                 listAdapter.notifyItemChanged(warpScanRow);
+            } else if (position == pathTestRow) {
+                org.telegram.zastogram.pathtest.PathTestUi.showStartDialog(ProxyListActivity.this);
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 if (!selectedItems.isEmpty()) {
                     listAdapter.toggleSelected(position);
@@ -975,6 +978,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         naiveWebAppsRow = rowCount++;
         warpEntryRow = rowCount++;
         warpScanRow = rowCount++;
+        pathTestRow = rowCount++;
         wssTransportInfoRow = rowCount++;
         connectionsHeaderRow = rowCount++;
 
@@ -1320,6 +1324,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 }
                 if (proxyInfo == selectedProxy) {
                     updateProxyActionBarStatus();
+                    if (proxyInfo != null && !proxyInfo.checking && !proxyInfo.available) {
+                        org.telegram.zastogram.pathtest.PathTestUi.offerAfterFailure(ProxyListActivity.this);
+                    }
                 }
 
                 boolean checking = false;
@@ -1411,7 +1418,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     if (position == proxyAddRow) {
                         textCell.setText(getString(R.string.AddProxy), proxyStartRow != -1);
                     } else if (position == warpScanRow) {
-                        textCell.setTextAndValue(getString(R.string.WarpScan), warpScanText(), false);
+                        textCell.setTextAndValue(getString(R.string.WarpScan), warpScanText(), true);
+                    } else if (position == pathTestRow) {
+                        textCell.setTextAndValue(getString(R.string.PathTest), getString(R.string.PathTestIdle), false);
                     } else if (position == deleteAllRow) {
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
@@ -1622,7 +1631,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == tlsProfileRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == mtProxyConnectionPatternRow || position == mtProxyRecordSizingRow || position == mtProxyTimingRow || position == mtProxyStartupCoverRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow || position == warpScanRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == useProxyRow || position == rotationRow || position == tlsProfileRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == mtProxyConnectionPatternRow || position == mtProxyRecordSizingRow || position == mtProxyTimingRow || position == mtProxyStartupCoverRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow || position == warpScanRow || position == pathTestRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override
@@ -1722,6 +1731,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -33;
             } else if (position == warpScanRow) {
                 return -34;
+            } else if (position == pathTestRow) {
+                return -35;
             } else if (position == wssTransportInfoRow) {
                 return -26;
             } else if (position >= proxyStartRow && position < proxyEndRow) {
@@ -1735,7 +1746,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public int getItemViewType(int position) {
             if (position == useProxyShadowRow || position == proxyShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyAddRow || position == deleteAllRow || position == warpScanRow) {
+            } else if (position == proxyAddRow || position == deleteAllRow || position == warpScanRow || position == pathTestRow) {
                 return VIEW_TYPE_TEXT_SETTING;
             } else if (position == useProxyRow || position == rotationRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow) {
                 return VIEW_TYPE_TEXT_CHECK;

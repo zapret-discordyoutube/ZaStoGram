@@ -419,7 +419,8 @@ def main() -> int:
     )
     require(
         "currentEffectiveProxyTlsProfile = MtProxyAdaptivePolicy::resolveEffectiveTlsProfile" in cpp
-        and "TlsHello hello = selectMtProxyTlsHello(currentEffectiveProxyTlsProfile)" in cpp,
+        and "TlsHello hello = selectMtProxyTlsHello(profile)" in cpp
+        and "composeFakeTlsClientHello(currentEffectiveProxyTlsProfile" in cpp,
         "FakeTLS handshake must instantiate ClientHello through the effective sticky/rotating profile selector",
     )
     require(balanced_scopes("getFirefoxDefault", "getDefault"), "Firefox ClientHello scopes must be balanced")

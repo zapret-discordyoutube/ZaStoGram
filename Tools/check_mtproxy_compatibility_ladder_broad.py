@@ -128,7 +128,8 @@ def main() -> int:
         and "MtProxySecretDomainPlan buildMtProxySecretDomainPlan" in secret_domain_cpp
         and "secret_domain_sanitized" in socket
         and "currentClientHelloSni" in socket
-        and "hello.setDomain(currentClientHelloSni)" in socket
+        and "hello.setDomain(sni)" in socket
+        and "currentEffectiveProxyTlsProfile, currentClientHelloSni" in socket
         and "SNI_OPTIONAL_NO_SNI" in secret_domain_cpp,
         "native SNI plan must sanitize invalid raw domains and feed recipe-specific clientHelloSni",
         failures,

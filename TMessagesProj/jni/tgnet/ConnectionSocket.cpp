@@ -55,6 +55,7 @@
 #include "mtproxy/MtProxyRetryAuthority.h"
 #include "mtproxy/MtProxySecretDomain.h"
 #include "mtproxy/MtProxyServerFlightParser.h"
+#include "FakeTlsClientHello.h"
 #include "mtproxy/MtProxySocketPublisher.h"
 #include "mtproxy/MtProxyTerminalDiagnostic.h"
 #include <random>
@@ -1455,6 +1456,27 @@ static bool validateServerCompatibleHello(const uint8_t *data, uint32_t size, co
                 size);
     }
     return false;
+}
+
+const char *fakeTlsProfileName(int32_t profile) {
+    return mtProxyTlsProfileName(profile);
+}
+
+bool composeFakeTlsClientHello(int32_t profile, const std::string &sni, const std::string &secretDomain,
+                               const std::string &secret, int32_t currentTime, uint8_t *buffer, uint32_t *size) {
+    const char *profileName = mtProxyTlsProfileName(profile);
+    TlsHello hello = selectMtProxyTlsHello(profile);
+    hello.setDomain(sni);
+    *size = hello.writeToBuffer(buffer);
+    if (!validateServerCompatibleHello(buffer, *size, secretDomain, profileName)) {
+        return false;
+    }
+    uint32_t outLength;
+    HMAC(EVP_sha256(), secret.data(), secret.size(), buffer, *size, buffer + MT_PROXY_SERVER_FLIGHT_MAX_BYTES, &outLength);
+    int32_t old = ((int32_t *) (buffer + MT_PROXY_SERVER_FLIGHT_MAX_BYTES + 28))[0];
+    ((int32_t *) (buffer + MT_PROXY_SERVER_FLIGHT_MAX_BYTES + 28))[0] = old ^ currentTime;
+    memcpy(buffer + 11, buffer + MT_PROXY_SERVER_FLIGHT_MAX_BYTES, 32);
+    return true;
 }
 
 ConnectionSocket::ConnectionSocket(int32_t instance) {
@@ -5215,22 +5237,13 @@ void ConnectionSocket::onEvent(uint32_t events) {
                         setProxyAuthState(11, "client_hello_prepare");
                         setTransportState(TransportState::FaketlsHandshake, "client_hello_prepare");
                         const char *profileName = mtProxyTlsProfileName(currentEffectiveProxyTlsProfile);
-                        TlsHello hello = selectMtProxyTlsHello(currentEffectiveProxyTlsProfile);
-                        hello.setDomain(currentClientHelloSni);
-                        uint32_t size = hello.writeToBuffer(tempBuffer->bytes);
-                        if (!validateServerCompatibleHello(tempBuffer->bytes, size, currentSecretDomain, profileName)) {
+                        // The same composer the "Check connection" probe uses for every profile (FakeTlsClientHello.h).
+                        uint32_t size = 0;
+                        if (!composeFakeTlsClientHello(currentEffectiveProxyTlsProfile, currentClientHelloSni, currentSecretDomain, currentSecret, ConnectionsManager::getInstance(instanceNum).getCurrentTime(), tempBuffer->bytes, &size)) {
                             closeSocket(1, -1);
                             return;
                         }
                         if (LOGS_ENABLED) DEBUG_D("connection(%p) mtproxy_startup profile selected=%s id=%d mode=%s server_hello_parser=%s sni_variant=%s client_hello_sni=%s hello=%u", this, profileName, (int) normalizeMtProxyTlsProfile(currentEffectiveProxyTlsProfile), mtProxyTlsProfileName(currentProxyTlsProfile), mtProxyServerHelloParserName(currentServerHelloParserMode), MtProxyAdaptivePolicy::sniVariantName(currentRecipeSniVariant), currentClientHelloSni.empty() ? "none" : currentClientHelloSni.c_str(), size);
-                        uint32_t outLength;
-                        HMAC(EVP_sha256(), currentSecret.data(), currentSecret.size(), tempBuffer->bytes, size, tempBuffer->bytes + MT_PROXY_SERVER_FLIGHT_MAX_BYTES, &outLength);
-
-                        int32_t currentTime = ConnectionsManager::getInstance(instanceNum).getCurrentTime();
-                        int32_t old = ((int32_t *) (tempBuffer->bytes + MT_PROXY_SERVER_FLIGHT_MAX_BYTES + 28))[0];
-                        ((int32_t *) (tempBuffer->bytes + MT_PROXY_SERVER_FLIGHT_MAX_BYTES + 28))[0] = old ^ currentTime;
-
-                        memcpy(tempBuffer->bytes + 11, tempBuffer->bytes + MT_PROXY_SERVER_FLIGHT_MAX_BYTES, 32);
                         logClientHelloFingerprint(this, profileName, tempBuffer->bytes, size);
                         bytesRead = 0;
 

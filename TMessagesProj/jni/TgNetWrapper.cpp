@@ -9,6 +9,7 @@
 #include "tgnet/Handshake.h"
 #include "mtproxy/MtProxyOptions.h"
 #include "zsg_naive/WebProxyJni.h"
+#include "tgnet/pathtest/PathTestJni.h"
 #include <openssl/rand.h>
 #include <openssl/sha.h>
 #include <openssl/bn.h>
@@ -794,6 +795,10 @@ extern "C" int registerNativeTgNetFunctions(JavaVM *vm, JNIEnv *env) {
     }
 
     if (!tgnet::naive::RegisterWebProxyJni(env)) {  // ZaStoGram: WebView loopback proxy through the Naive server
+        return JNI_FALSE;
+    }
+
+    if (!tgnet::pathtest::RegisterPathTestJni(env)) {  // ZaStoGram: "Check connection" probe (tgnet/pathtest)
         return JNI_FALSE;
     }
 

@@ -11265,6 +11265,17 @@
     <string name="WarpScanFound">Found %1$d working endpoint(s) of %2$d that answered</string>
     <string name="WarpScanNothing">Nothing working found (%2$d answered the handshake but carried no data)</string>
     <string name="WarpScanNotNow">Turn WARP on first, or the tunnel is already up</string>
+    <string name="PathTest">Check connection</string>
+    <string name="PathTestIdle">One log to hand to an AI</string>
+    <string name="PathTestMessage">The app connects to each proxy and to the WSS route 12 times, using its own client code, and to two control sites. It takes 2–3 minutes. The log hides host names behind ids and never contains secrets, keys or account data.</string>
+    <string name="PathTestStart">Start</string>
+    <string name="PathTestStartNames">Start with real host names</string>
+    <string name="PathTestLater">Later</string>
+    <string name="PathTestRunning">Checking… %1$d%%</string>
+    <string name="PathTestDone">Done. The log is saved as %1$s and is also in the logs screen.</string>
+    <string name="PathTestShare">Share log</string>
+    <string name="PathTestAlreadyRunning">The check is already running</string>
+    <string name="PathTestOffer">The connection failed. Run the connection check? It saves one log you can send for analysis.</string>
     <string name="WarpStatusFailed">No answer from Cloudflare on this network: connections go direct</string>
     <string name="CallRelayTcpTlsInfo">Also tries the call relays over TCP and TLS, not just UDP. Helps where UDP is blocked entirely. These routes are used only if UDP fails, and they noticeably degrade call quality.</string>
 

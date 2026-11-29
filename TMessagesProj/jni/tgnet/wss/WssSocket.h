@@ -120,6 +120,11 @@ public:
     // the relay to move real connections to another address or the tunnel.
     void setSpeculative(bool value);
 
+    // The "Check connection" module (tgnet/pathtest) drives this very socket, handshake included, to measure what a
+    // network does to the real client. A probe must not teach the client anything: with this set, every write to
+    // the route health, the front rotation and the address preferences is skipped. The handshake code is untouched.
+    void setDiagnosticProbe(bool value);
+
 private:
     enum class State : uint8_t {
         TcpConnecting,
@@ -162,6 +167,7 @@ private:
     uint32_t upgradeRetries = 0;
     bool provenRecorded = false;
     bool speculative = false;
+    bool diagnosticProbe = false;
     bool fromPool = false;
     // For the wss_session summary logged on close.
     int64_t openedAtMs = 0;

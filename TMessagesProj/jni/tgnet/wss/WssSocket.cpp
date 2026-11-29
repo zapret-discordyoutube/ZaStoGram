@@ -1259,9 +1259,11 @@ bool Socket::finishTcpConnect(std::string *diagnostic) {
         return false;
     }
     phase = transport::HandshakePhase::TcpConnected;
-    recordTcpConnected(routeConfig.network, peerAddress, isCdn(routeConfig));
-    if (!routeConfig.viaFallback) {
-        noteCdnAddress(routeConfig, true);
+    if (!diagnosticProbe) {
+        recordTcpConnected(routeConfig.network, peerAddress, isCdn(routeConfig));
+        if (!routeConfig.viaFallback) {
+            noteCdnAddress(routeConfig, true);
+        }
     }
     if (LOGS_ENABLED) {
         DEBUG_D("wss_socket tcp_connected domain=%s", routeConfig.domain.c_str());
@@ -1401,7 +1403,7 @@ bool Socket::checkClientState(std::string *diagnostic) {
             DEBUG_D("wss_socket upgrade_refused domain=%s status=%d retries=%u",
                     routeConfig.domain.c_str(), zsg_ws_upgrade_status(client), upgradeRetries);
         }
-        if (routeConfig.tunnel && !speculative && zsg_ws_upgrade_status(client) == 429) {
+        if (routeConfig.tunnel && !speculative && !diagnosticProbe && zsg_ws_upgrade_status(client) == 429) {
             recordTunnelQuotaExhausted(routeConfig);
         }
         setDiagnostic(diagnostic, "wss_http_upgrade_failed");
@@ -1447,12 +1449,12 @@ void Socket::collectMessages(std::vector<std::vector<uint8_t>> &payloads) {
     // Cloudflare на мобильной сети отдаёт первые килобайты и замерзает, поэтому
     // его доказательство — объём больше порога заморозки, иначе первый же
     // ответ сбрасывал счётчик заморозок и туннель не отключался никогда.
-    if (!reachableRecorded && phase == transport::HandshakePhase::FirstDataReceived
+    if (!diagnosticProbe && !reachableRecorded && phase == transport::HandshakePhase::FirstDataReceived
             && (!routeConfig.tunnel || bytesIn >= kTunnelProofBytes)) {
         reachableRecorded = true;
         recordRouteReachable(routeConfig);
     }
-    if (!provenRecorded && isCdn(routeConfig) && bytesIn >= kCdnProofBytes) {
+    if (!diagnosticProbe && !provenRecorded && isCdn(routeConfig) && bytesIn >= kCdnProofBytes) {
         provenRecorded = true;
         recordCdnProven(routeConfig);
     }
@@ -1588,6 +1590,9 @@ const char *Socket::transportName() const {
 }
 
 void Socket::timedOut() {
+    if (diagnosticProbe) {
+        return;
+    }
     if (LOGS_ENABLED) {
         DEBUG_D("wss_socket timeout domain=%s state=%s", routeConfig.domain.c_str(), stateName());
     }
@@ -1644,7 +1649,14 @@ void Socket::setSpeculative(bool value) {
     speculative = value;
 }
 
+void Socket::setDiagnosticProbe(bool value) {
+    diagnosticProbe = value;
+}
+
 void Socket::noteAttemptFailed() {
+    if (diagnosticProbe) {
+        return;
+    }
     if (!failureRecorded && state != State::Ready) {
         failureRecorded = true;
         // The next connection tries another front, pool spares included: a
@@ -1700,6 +1712,9 @@ void Socket::noteAttemptFailed() {
 }
 
 void Socket::noteUpgradeSucceeded() {
+    if (diagnosticProbe) {
+        return;
+    }
     failureRecorded = false;
     // Upgrade подтверждает лишь достижимость хоста (выбор primary/fallback);
     // здоровье маршрута для подавления сбрасывает только первый MTProto-ответ.
@@ -1707,6 +1722,9 @@ void Socket::noteUpgradeSucceeded() {
 }
 
 void Socket::noteAppDataTimeout() {
+    if (diagnosticProbe) {
+        return;
+    }
     // Рукопожатие прошло, а ответ на первые MTProto-байты так и не пришёл:
     // релей «жив» для TLS/HTTP, но данные съедает миддлбокс. Без учёта таких
     // исходов клиент вечно переподключается к той же чёрной дыре и никогда не

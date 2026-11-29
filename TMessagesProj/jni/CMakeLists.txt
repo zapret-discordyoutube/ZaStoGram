@@ -275,6 +275,8 @@ add_library(tgnet STATIC
         tgnet/ConnectionSocketStateMachine.cpp
         tgnet/wss/WssSocket.cpp
         tgnet/wss/WssPool.cpp
+        tgnet/pathtest/PathTestProbe.cpp
+        tgnet/pathtest/PathTestJni.cpp
         tgnet/Datacenter.cpp
         tgnet/EventObject.cpp
         tgnet/FileLog.cpp

@@ -410,6 +410,17 @@
     <string name="WarpScanRunning">Поиск… проверено %1$d из %2$d, рабочих %3$d</string>
     <string name="WarpScanFound">Найдено рабочих: %1$d (ответили на рукопожатие: %2$d)</string>
     <string name="WarpScanNothing">Рабочих не найдено (на рукопожатие ответили %2$d, но данные не идут)</string>
+    <string name="PathTest">Проверка соединения</string>
+    <string name="PathTestIdle">Один журнал для передачи ИИ</string>
+    <string name="PathTestMessage">Приложение 12 раз подключается к каждому прокси и к маршруту WSS своим настоящим клиентским кодом, а также к двум контрольным сайтам. Это займёт 2–3 минуты. В журнале имена хостов скрыты за идентификаторами, там нет секретов, ключей и данных аккаунта.</string>
+    <string name="PathTestStart">Начать</string>
+    <string name="PathTestStartNames">Начать с настоящими именами хостов</string>
+    <string name="PathTestLater">Позже</string>
+    <string name="PathTestRunning">Проверка… %1$d%%</string>
+    <string name="PathTestDone">Готово. Журнал сохранён как %1$s и виден на экране журналов.</string>
+    <string name="PathTestShare">Отправить журнал</string>
+    <string name="PathTestAlreadyRunning">Проверка уже идёт</string>
+    <string name="PathTestOffer">Соединение не удалось. Запустить проверку соединения? Она сохранит один журнал для анализа.</string>
     <string name="WarpScanNotNow">Сначала включите WARP, либо туннель уже работает</string>
     <string name="WarpStatusFailed">Cloudflare не отвечает в этой сети: соединения идут напрямую</string>
     <string name="CallRelayTcpTlsInfo">Дополнительно пробует релеи звонка по TCP и TLS, а не только по UDP. Помогает там, где UDP режут целиком. Эти маршруты используются, только если UDP не заработал, и заметно ухудшают качество связи.</string>

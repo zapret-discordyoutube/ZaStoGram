@@ -184,6 +184,14 @@ public final class ProxyEndpointKey {
         return "legacy";
     }
 
+    /**
+     * The cover domain of a FakeTLS (ee) secret, and nothing else: the key part is never returned. The "Check
+     * connection" module needs the domain to aim its hello at the right SNI and must not see the key.
+     */
+    public static String fakeTlsDomain(String secret) {
+        return secretDomainForLiveStage(decodedSecretForLiveStage(secret));
+    }
+
     static String secretDomainForLiveStage(byte[] secret) {
         if (secret == null || secret.length <= 17 || (secret[0] & 0xff) != 0xee) {
             return "";
