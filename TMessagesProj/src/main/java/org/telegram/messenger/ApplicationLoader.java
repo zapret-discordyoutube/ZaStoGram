@@ -461,12 +461,20 @@ public class ApplicationLoader extends Application {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        // The widget engine's isolated process has no accounts and no SharedPreferences: touching the policy or the image cache there
+        // died with ExceptionInInitializerError (22 crashes of dev 200, 2026-11-26/27).
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            return;
+        }
         DeviceResourcePolicy.onTrimMemory(level);
     }
 
     @Override
     public void onLowMemory() {
         super.onLowMemory();
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            return;
+        }
         DeviceResourcePolicy.onLowMemory();
     }
 
