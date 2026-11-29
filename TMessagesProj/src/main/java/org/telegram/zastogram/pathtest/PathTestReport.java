@@ -166,7 +166,22 @@ public final class PathTestReport {
                         controlsAllFail && !PathTestAttempt.ROLE_CONTROL.equals(row.role));
             }
         }
-        return new ArrayList<>(rows.values());
+        // Worker threads finish in any order: keep the table in the order of the hosts table, real client before
+        // the platform check (a real run on 2026-11-29 printed the rows of two hosts interleaved).
+        List<Row> ordered = new ArrayList<>(rows.values());
+        final List<String> hostOrder = new ArrayList<>();
+        for (Host host : hosts) {
+            hostOrder.add(host.id);
+        }
+        Collections.sort(ordered, (x, y) -> {
+            int byHost = Integer.compare(hostOrder.indexOf(x.hostId), hostOrder.indexOf(y.hostId));
+            if (byHost != 0) {
+                return byHost;
+            }
+            return Integer.compare(PathTestAttempt.STEP_REAL_CLIENT.equals(x.step) ? 0 : 1,
+                    PathTestAttempt.STEP_REAL_CLIENT.equals(y.step) ? 0 : 1);
+        });
+        return ordered;
     }
 
     private boolean controlsAllFail() {

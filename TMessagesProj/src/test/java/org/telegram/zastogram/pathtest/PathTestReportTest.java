@@ -151,6 +151,31 @@ public class PathTestReportTest {
         assertTrue(lines[header + 2], lines[header + 2].substring(stepColumn).startsWith("real_client"));
     }
 
+    /** Worker threads finish in any order; a real desktop run printed the rows of two hosts interleaved. */
+    @Test
+    public void summary_rows_follow_the_hosts_table_whatever_order_the_workers_finish_in() {
+        List<PathTestReport.Host> hosts = new ArrayList<>();
+        PathTestReport.Host first = new PathTestReport.Host("a.example.invalid", 443, "naive", "target", "naive_entry_1");
+        PathTestReport.Host second = new PathTestReport.Host("b.example.invalid", 443, "control", "control", "control_1");
+        hosts.add(first);
+        hosts.add(second);
+        PathTestReport report = new PathTestReport("f.txt", "now", false, new LinkedHashMap<String, String>(), hosts);
+        report.add(new PathTestAttempt(1, second.id, "control", "control", "wss_chrome", "platform_tls", 1, 1,
+                "server_hello", 5, 1, "", ""));
+        report.add(new PathTestAttempt(2, first.id, "target", "naive", "naive_chrome", "platform_tls", 1, 1,
+                "server_hello", 5, 1, "", ""));
+        report.add(new PathTestAttempt(3, second.id, "control", "control", "wss_chrome", "real_client", 1, 1,
+                "server_hello", 5, 1, "", ""));
+        report.add(new PathTestAttempt(4, first.id, "target", "naive", "naive_chrome", "real_client", 1, 1,
+                "server_hello", 5, 1, "", ""));
+        List<PathTestReport.Row> rows = report.summarize();
+        assertEquals(4, rows.size());
+        assertEquals(first.id + "/real_client", rows.get(0).hostId + "/" + rows.get(0).step);
+        assertEquals(first.id + "/platform_tls", rows.get(1).hostId + "/" + rows.get(1).step);
+        assertEquals(second.id + "/real_client", rows.get(2).hostId + "/" + rows.get(2).step);
+        assertEquals(second.id + "/platform_tls", rows.get(3).hostId + "/" + rows.get(3).step);
+    }
+
     @Test
     public void host_id_is_stable_case_insensitive_and_port_sensitive() {
         assertEquals(PathTestIds.hostId("Front.Example", 443), PathTestIds.hostId("front.example", 443));
