@@ -44,8 +44,25 @@ public final class PathTestUi {
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
         builder.setTitle(getString(R.string.PathTest));
         builder.setMessage(getString(R.string.PathTestMessage));
-        builder.setPositiveButton(getString(R.string.PathTestStart), (dialog, which) -> run(fragment, false));
-        builder.setNeutralButton(getString(R.string.PathTestStartNames), (dialog, which) -> run(fragment, true));
+        builder.setPositiveButton(getString(R.string.PathTestStart), (dialog, which) -> run(fragment, false, false));
+        builder.setNeutralButton(getString(R.string.PathTestMore), (dialog, which) -> showMore(fragment));
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        fragment.showDialog(builder.create());
+    }
+
+    /** The other starts: real host names, and every proxy of the list (one at a time, with pauses). */
+    private static void showMore(BaseFragment fragment) {
+        Activity activity = fragment.getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        builder.setTitle(getString(R.string.PathTest));
+        builder.setItems(new CharSequence[]{
+                getString(R.string.PathTestStartNames),
+                getString(R.string.PathTestStartAll),
+                getString(R.string.PathTestStartAllNames)
+        }, (dialog, which) -> run(fragment, which != 1, which != 0));
         builder.setNegativeButton(getString(R.string.Cancel), null);
         fragment.showDialog(builder.create());
     }
@@ -61,12 +78,12 @@ public final class PathTestUi {
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
         builder.setTitle(getString(R.string.PathTest));
         builder.setMessage(getString(R.string.PathTestOffer));
-        builder.setPositiveButton(getString(R.string.PathTestStart), (dialog, which) -> run(fragment, false));
+        builder.setPositiveButton(getString(R.string.PathTestStart), (dialog, which) -> run(fragment, false, false));
         builder.setNegativeButton(getString(R.string.PathTestLater), null);
         fragment.showDialog(builder.create());
     }
 
-    private static void run(BaseFragment fragment, boolean realNames) {
+    private static void run(BaseFragment fragment, boolean realNames, boolean allServers) {
         Activity activity = fragment.getParentActivity();
         if (activity == null) {
             return;
@@ -82,7 +99,7 @@ public final class PathTestUi {
         });
         final AlertDialog progress = progressBuilder.create();
         progress.setCanCancel(false);
-        holder[0] = PathTestRunner.start(realNames, new PathTestRunner.Listener() {
+        holder[0] = PathTestRunner.start(realNames, allServers, new PathTestRunner.Listener() {
             @Override
             public void onProgress(int percent) {
                 AndroidUtilities.runOnUIThread(() -> progress.setMessage(

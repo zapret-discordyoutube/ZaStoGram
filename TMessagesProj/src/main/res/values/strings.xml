@@ -11267,10 +11267,13 @@
     <string name="WarpScanNotNow">Turn WARP on first, or the tunnel is already up</string>
     <string name="PathTest">Check connection</string>
     <string name="PathTestIdle">One log to hand to an AI</string>
-    <string name="PathTestMessage">The app connects to each proxy and to the WSS route 12 times, using its own client code, and to two control sites. It takes 2–3 minutes. The log hides host names behind ids and never contains secrets, keys or account data.</string>
+    <string name="PathTestMessage">The app connects 12 times, using its own client code, to the proxy in use (or to the WSS route when no proxy is in use) and to two control sites. It takes about a minute. The log hides host names behind ids and never contains secrets, keys or account data.</string>
     <string name="PathTestStart">Start</string>
     <string name="PathTestStartNames">Start with real host names</string>
     <string name="PathTestLater">Later</string>
+    <string name="PathTestMore">More…</string>
+    <string name="PathTestStartAll">All proxies, one at a time (takes minutes)</string>
+    <string name="PathTestStartAllNames">All proxies with real host names</string>
     <string name="PathTestRunning">Checking… %1$d%%</string>
     <string name="PathTestDone">Done. The log is saved as %1$s and is also in the logs screen.</string>
     <string name="PathTestShare">Share log</string>

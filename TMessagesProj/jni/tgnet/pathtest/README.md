@@ -7,8 +7,13 @@ filtered?*
 
 ## How to use
 
-- **Settings → Proxy → Check connection** (row below "Scan Cloudflare endpoints"). Choose **Start** (host names masked)
-  or **Start with real host names** (names are written into the hosts table of that one log). It takes 2–3 minutes.
+- **Settings → Proxy → Check connection** (row below "Scan Cloudflare endpoints"). **Start** checks the ONE proxy in use
+  (the official WSS route when no proxy is in use), host names masked, about a minute. **More…** offers *real host names*
+  (written into the hosts table of that one log only) and *All proxies, one at a time*.
+- **Stealth gate** (owner rule 2026-11-29, same as the KVN module): a probe must not show the whole server list to the
+  provider. So the default touches one server; every server only on the explicit *All proxies* choice, one host at a time
+  with a random 10–20 s pause between two hosts (DNS and TCP of a host happen only in its own turn); Cancel stops it. The two
+  control hosts (not the user's servers) ride along with the first host. Guard: `Tools/check_pathtest_stealth_gate.py`.
 - After a failed proxy check the proxy screen offers the same check (at most once in 30 minutes).
 - The result is `path-test-YYYYMMDD-HHMMSS.txt` plus a JSONL twin in the logs folder. They show up in
   **Settings → … → Logs** next to the other logs and travel in its zip export; the **Share log** button of the result

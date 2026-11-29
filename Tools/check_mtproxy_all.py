@@ -58,6 +58,7 @@ CHECKS = [
     "check_mtproxy_verdict_reducer.py",
     "check_mtproxy_analyzer.py",
     "check_web_proxy_isolation.py",
+    "check_pathtest_stealth_gate.py",
 ]
 
 STAGE1_FREEZE_CHECKS = {

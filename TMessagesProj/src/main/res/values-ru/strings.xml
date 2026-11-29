@@ -412,10 +412,13 @@
     <string name="WarpScanNothing">Рабочих не найдено (на рукопожатие ответили %2$d, но данные не идут)</string>
     <string name="PathTest">Проверка соединения</string>
     <string name="PathTestIdle">Один журнал для передачи ИИ</string>
-    <string name="PathTestMessage">Приложение 12 раз подключается к каждому прокси и к маршруту WSS своим настоящим клиентским кодом, а также к двум контрольным сайтам. Это займёт 2–3 минуты. В журнале имена хостов скрыты за идентификаторами, там нет секретов, ключей и данных аккаунта.</string>
+    <string name="PathTestMessage">Приложение 12 раз подключается своим настоящим клиентским кодом к используемому прокси (или к маршруту WSS, если прокси не используется) и к двум контрольным сайтам. Это займёт около минуты. В журнале имена хостов скрыты за идентификаторами, там нет секретов, ключей и данных аккаунта.</string>
     <string name="PathTestStart">Начать</string>
     <string name="PathTestStartNames">Начать с настоящими именами хостов</string>
     <string name="PathTestLater">Позже</string>
+    <string name="PathTestMore">Ещё…</string>
+    <string name="PathTestStartAll">Все прокси по очереди (несколько минут)</string>
+    <string name="PathTestStartAllNames">Все прокси с настоящими именами хостов</string>
     <string name="PathTestRunning">Проверка… %1$d%%</string>
     <string name="PathTestDone">Готово. Журнал сохранён как %1$s и виден на экране журналов.</string>
     <string name="PathTestShare">Отправить журнал</string>

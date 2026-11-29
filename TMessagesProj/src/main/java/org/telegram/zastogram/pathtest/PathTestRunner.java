@@ -78,11 +78,16 @@ public final class PathTestRunner {
         return running != null;
     }
 
-    public static synchronized PathTestRunner start(boolean realNames, Listener listener) {
+    /**
+     * Stealth rule (owner, 2026-11-29): by default ONE server, the one in use (or the official WSS route when no proxy
+     * is in use). {@code allServers} is an explicit tick: every proxy of the list, one at a time with a random 10-20 s
+     * pause, so the provider never sees the whole list at once.
+     */
+    public static synchronized PathTestRunner start(boolean realNames, boolean allServers, Listener listener) {
         if (running != null) {
             return null;
         }
-        PathTestRunner runner = new PathTestRunner(realNames, listener);
+        PathTestRunner runner = new PathTestRunner(realNames, allServers, listener);
         running = runner;
         Thread thread = new Thread(runner::runSafely, "path-test");
         thread.setDaemon(true);
@@ -91,6 +96,7 @@ public final class PathTestRunner {
     }
 
     private final boolean realNames;
+    private final boolean allServers;
     private final Listener listener;
     private volatile boolean cancelled;
     private long startedAt;
@@ -98,8 +104,9 @@ public final class PathTestRunner {
     private final AtomicInteger doneSteps = new AtomicInteger();
     private volatile int totalSteps = 1;
 
-    private PathTestRunner(boolean realNames, Listener listener) {
+    private PathTestRunner(boolean realNames, boolean allServers, Listener listener) {
         this.realNames = realNames;
+        this.allServers = allServers;
         this.listener = listener;
     }
 
@@ -153,7 +160,13 @@ public final class PathTestRunner {
             FileLog.e(e);
         }
         int index = 0;
-        for (SharedConfig.ProxyInfo info : new ArrayList<>(SharedConfig.proxyList)) {
+        List<SharedConfig.ProxyInfo> proxies = new ArrayList<>();
+        if (allServers) {
+            proxies.addAll(SharedConfig.proxyList);
+        } else if (SharedConfig.isProxyEnabled() && SharedConfig.currentProxy != null) {
+            proxies.add(SharedConfig.currentProxy);
+        }
+        for (SharedConfig.ProxyInfo info : proxies) {
             if (targets.size() >= MAX_PROXIES) {
                 break;
             }
@@ -193,7 +206,8 @@ public final class PathTestRunner {
             }
             targets.add(target);
         }
-        if (SharedConfig.wssTransportEnabled) {
+        // The WSS route is what the client uses when no proxy is in use; with a proxy selected it is not on the path.
+        if (SharedConfig.wssTransportEnabled && (allServers || proxies.isEmpty())) {
             try {
                 String[] route = PathTestNative.native_describeOfficial(OFFICIAL_DC).split("\\|");
                 if (route.length == 4 && !seen.contains(route[0].toLowerCase(Locale.ROOT) + ":" + route[1])) {
@@ -273,8 +287,56 @@ public final class PathTestRunner {
         }
         totalSteps = Math.max(1, total);
 
-        // DNS and a plain TCP connect first, once per host: they are not fingerprints, just the platform.
+        // Stealth rule (owner, 2026-11-29): one server at a time, a random 10-20 s pause between two servers, the
+        // controls (not the user's servers) ride along with the first one. Nothing resolves or connects to a later
+        // server before its turn.
+        List<List<Target>> windows = new ArrayList<>();
         for (Target target : targets) {
+            if (!PathTestAttempt.ROLE_CONTROL.equals(target.role)) {
+                List<Target> window = new ArrayList<>();
+                window.add(target);
+                windows.add(window);
+            }
+        }
+        if (windows.isEmpty()) {
+            windows.add(new ArrayList<>());
+        }
+        for (Target target : targets) {
+            if (PathTestAttempt.ROLE_CONTROL.equals(target.role)) {
+                windows.get(0).add(target);
+            }
+        }
+        for (int i = 0; i < windows.size() && !cancelled; i++) {
+            if (i > 0) {
+                long pause = 10000L + java.util.concurrent.ThreadLocalRandom.current().nextLong(10001L);
+                for (long waited = 0; waited < pause && !cancelled; waited += 100) {
+                    sleep(100);
+                }
+                if (cancelled) {
+                    break;
+                }
+            }
+            runWindow(windows.get(i));
+        }
+
+        report.setFinishedNote(cancelled ? "cancelled" : "complete");
+        File dir = AndroidUtilities.getLogsDir();
+        if (dir == null) {
+            dir = ApplicationLoader.applicationContext.getCacheDir();
+        }
+        File text = new File(dir, fileName);
+        File jsonl = new File(dir, fileName.replace(".txt", ".jsonl"));
+        write(text, report.toText());
+        write(jsonl, report.toJsonl());
+        if (listener != null) {
+            listener.onProgress(100);
+            listener.onDone(text, jsonl);
+        }
+    }
+
+    /** One window = one server (plus, in the first window, the controls): DNS, plain TCP, then the probes. */
+    private void runWindow(List<Target> window) throws InterruptedException {
+        for (Target target : window) {
             if (cancelled) {
                 break;
             }
@@ -286,7 +348,7 @@ public final class PathTestRunner {
         // several profiles is not hit by all of them in the same instant.
         ExecutorService pool = Executors.newFixedThreadPool(16);
         int stagger = 0;
-        for (final Target target : targets) {
+        for (final Target target : window) {
             if (!target.dnsOk) {
                 for (Profile profile : target.profiles) {
                     report.add(new PathTestAttempt(elapsed(), target.reportHost.id, target.role, target.kind,
@@ -316,20 +378,6 @@ public final class PathTestRunner {
         }
         pool.shutdown();
         pool.awaitTermination(30, TimeUnit.MINUTES);
-
-        report.setFinishedNote(cancelled ? "cancelled" : "complete");
-        File dir = AndroidUtilities.getLogsDir();
-        if (dir == null) {
-            dir = ApplicationLoader.applicationContext.getCacheDir();
-        }
-        File text = new File(dir, fileName);
-        File jsonl = new File(dir, fileName.replace(".txt", ".jsonl"));
-        write(text, report.toText());
-        write(jsonl, report.toJsonl());
-        if (listener != null) {
-            listener.onProgress(100);
-            listener.onDone(text, jsonl);
-        }
     }
 
     private static boolean hasTls(Target target) {
@@ -566,6 +614,8 @@ public final class PathTestRunner {
         }
         env.put("proxy_entries", String.valueOf(SharedConfig.proxyList.size()));
         env.put("proxy_in_use", String.valueOf(SharedConfig.isProxyEnabled()));
+        env.put("probe_scope", allServers ? "all_servers" : "selected_only");
+        env.put("probe_gate", "one_host_at_a_time_pause_10_20s_controls_ride_with_first");
         env.put("wss_transport_enabled", String.valueOf(SharedConfig.wssTransportEnabled));
         env.put("attempts_per_probe", String.valueOf(ATTEMPTS));
         env.put("interval_ms", String.valueOf(INTERVAL_MS));
