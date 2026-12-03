@@ -903,13 +903,13 @@ void ConnectionsManager::engineCheckProxy(ProxyCheckInfo *proxyCheckInfo) {
     std::unique_ptr<ProxyCheckInfo> info(proxyCheckInfo);
     Datacenter *datacenter = getDatacenterWithId(DEFAULT_DATACENTER_ID);
     if (datacenter == nullptr || !datacenter->hasPermanentAuthKey()) {
-        info->onRequestTime(-1);
+        info->onRequestTime(-1, "start_failed");
         return;
     }
     EngineSetupStorage storage;
     engineCollectAddresses(datacenter, false, ConnectionTypeGeneric, storage);
     if (storage.addresses.empty()) {
-        info->onRequestTime(-1);
+        info->onRequestTime(-1, "start_failed");
         return;
     }
     uint32_t datacenterId = datacenter->getDatacenterId();
@@ -936,7 +936,7 @@ void ConnectionsManager::engineCheckProxy(ProxyCheckInfo *proxyCheckInfo) {
     EngineHost *host = EngineHost::getInstance();
     uint64_t handle = host->createSession(instanceNum, setup);
     if (handle == 0) {
-        info->onRequestTime(-1);
+        info->onRequestTime(-1, "start_failed");
         return;
     }
     TL_help_getConfig request;
@@ -963,7 +963,7 @@ void ConnectionsManager::engineCheckProxyTimeouts() {
             continue;
         }
         if (LOGS_ENABLED) DEBUG_D("account%d: engine proxy check %" PRId64 " timed out", instanceNum, iter->second.info->pingId);
-        iter->second.info->onRequestTime(-1);
+        iter->second.info->onRequestTime(-1, "connecting_timeout");
         EngineHost::getInstance()->destroySession(iter->first);
         iter = engine->proxyChecks.erase(iter);
     }
@@ -1291,7 +1291,7 @@ void ConnectionsManager::onEngineEvent(uint64_t handle, EngineEvent &event) {
             // The request's own time on the wire, without the key exchange before it.
             int64_t time = event.kind == MTEventKindCompleted ? std::max<int64_t>(1, (int64_t) (event.value2 * 1000)) : -1;
             if (LOGS_ENABLED) DEBUG_D("account%d: engine proxy check %" PRId64 ": %" PRId64 " ms", instanceNum, check.info->pingId, time);
-            check.info->onRequestTime(time);
+            check.info->onRequestTime(time, time >= 0 ? "ok" : "unknown_fail");
             EngineHost::getInstance()->destroySession(handle);
             engine->proxyChecks.erase(checkIter);
         }

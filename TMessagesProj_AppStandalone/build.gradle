@@ -251,6 +251,9 @@ android {
 
     buildFeatures {
         buildConfig = false
+        // AGP 9 disables generated resValue resources unless explicitly enabled.
+        // The standalone updater reads its channel and release identity from them.
+        resValues = true
     }
     namespace 'org.telegram.messenger.web'
 

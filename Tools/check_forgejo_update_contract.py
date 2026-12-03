@@ -19,6 +19,7 @@ ANDROID_UTILITIES = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/A
 SETTINGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
 LIB_GRADLE = ROOT / "TMessagesProj/build.gradle"
 APP_GRADLE = ROOT / "TMessagesProj_AppStandalone/build.gradle"
+BUILD_APP_PLUGIN = ROOT / "buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt"
 ROOT_GRADLE = ROOT / "build.gradle"
 STANDALONE_MANIFEST = ROOT / "TMessagesProj/config/release/AndroidManifest_standalone.xml"
 GOOGLE_SERVICES = ROOT / "TMessagesProj_AppStandalone/google-services.json"
@@ -55,6 +56,7 @@ def main() -> int:
     settings_activity = read(SETTINGS_ACTIVITY)
     lib_gradle = read(LIB_GRADLE)
     app_gradle = read(APP_GRADLE)
+    build_app_plugin = read(BUILD_APP_PLUGIN)
     root_gradle = read(ROOT_GRADLE)
     standalone_manifest = read(STANDALONE_MANIFEST)
     google_services = read(GOOGLE_SERVICES)
@@ -211,6 +213,7 @@ def main() -> int:
         'resValue "string", "ZastoForgejoRepository", zastoReleaseIdentity.forgejoRepository',
         'resValue "integer", "ZastoBuildNumber", zastoBuildNumber.toString()',
         "buildConfig = false",
+        "resValues = true",
     ):
         require(app_gradle, literal, "Standalone package/update identity", failures)
 
@@ -251,12 +254,23 @@ def main() -> int:
 
     require(loader, "return getPackageName();", "Standalone package id must not depend on BuildConfig", failures)
 
-    require(
-        app_gradle,
-        "output.versionCodeOverride = defaultConfig.versionCode * 100000 + zastoBuildNumber * 10 + abiVersionDigit",
-        "Published APKs need monotonically increasing workflow version codes",
-        failures,
-    )
+    # Upstream AGP 9 moved APK versioning from applicationVariants/versionCodeOverride
+    # into TelegramBuildAppPlugin's Android Components callback. ZaStoGram supplies a
+    # multiplier and release offset before the plugin appends the ABI digit:
+    # (APP_VERSION_CODE * 10000 + zastoBuildNumber) * 10 + abiVersionCode.
+    for text, literal in (
+        (app_gradle, "versionCodeMultiplier = 10000"),
+        (app_gradle, "versionCodeOffset = zastoBuildNumber"),
+        (build_app_plugin, "Math.multiplyExact(baseVersionCode, telegramApp.versionCodeMultiplier.get())"),
+        (build_app_plugin, "telegramApp.versionCodeOffset.get()"),
+        (build_app_plugin, "Math.addExact(Math.multiplyExact(transformedVersionCode, 10), abiVersionCode)"),
+    ):
+        require(
+            text,
+            literal,
+            "Published APKs need monotonically increasing workflow version codes",
+            failures,
+        )
 
     for literal in (
         "python3 Tools/check_forgejo_update_contract.py",

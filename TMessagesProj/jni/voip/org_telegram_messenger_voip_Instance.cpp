@@ -1060,14 +1060,14 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeNati
                     env->CallVoidMethod(globalRef, env->GetMethodID(NativeInstanceClass, "onSignalBarsUpdated", "(I)V"), count);
                 });
             },
-            .audioLevelUpdated = [platformContext](float audioLevel) {
-                tgvoip::jni::DoWithJNI([platformContext, audioLevel](JNIEnv *env) {
+            .audioLevelsUpdated = [platformContext](float myAudioLevel, float audioLevel) {
+                tgvoip::jni::DoWithJNI([platformContext, myAudioLevel, audioLevel](JNIEnv *env) {
                     jintArray intArray = nullptr;
                     jfloatArray floatArray = env->NewFloatArray(2);
                     jbooleanArray boolArray = nullptr;
 
                     jfloat floatFill[2];
-                    floatFill[0] = 0;
+                    floatFill[0] = myAudioLevel;
                     floatFill[1] = audioLevel;
                     env->SetFloatArrayRegion(floatArray, 0, 2, floatFill);
 
