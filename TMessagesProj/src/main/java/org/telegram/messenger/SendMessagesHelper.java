@@ -8441,7 +8441,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 lastFragment.getContext(),
                                 lastFragment.getResourceProvider(),
                                 AmountUtils.Amount.fromNano(media.ton_amount, AmountUtils.Currency.TON),
-                                false,
                                 () -> performSendMessageRequest(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled)
                             ).show();
                             final ArrayList<MessageObject> arrayList = new ArrayList<>();
@@ -9289,7 +9288,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 if (MessageObject.isNewGifDocument(sentMedia.document)) {
                     boolean save;
                     if (MessageObject.isDocumentHasAttachedStickers(sentMedia.document)) {
-                        save = getMessagesController().saveGifsWithStickers;
+                        save = getMessagesController().config.saveGifsWithStickers.get();
                     } else {
                         save = true;
                     }
@@ -10537,6 +10536,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                     }
                 } else if (result.content != null) {
+                    if (!ImageLoader.isHttpUrl(result.content.url)) {
+                        return;
+                    }
                     String ext = ImageLoader.getHttpUrlExtension(result.content.url, null);
                     if (TextUtils.isEmpty(ext)) {
                         ext = FileLoader.getExtensionByMimeType(result.content.mime_type);

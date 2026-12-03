@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GRADLE_PATH = ROOT / "TMessagesProj_AppStandalone" / "build.gradle"
 LIB_GRADLE_PATH = ROOT / "TMessagesProj" / "build.gradle"
+APP_PLUGIN_PATH = ROOT / "buildSrc" / "src" / "main" / "kotlin" / "org" / "telegram" / "plugin" / "TelegramBuildAppPlugin.kt"
 WORKFLOW_PATH = ROOT / ".forgejo" / "workflows" / "build-apk.yml"
 APK_ABI_CHECK_PATH = ROOT / "Tools" / "check_apk_single_abi.py"
 
@@ -82,7 +83,7 @@ def find_named_block(text: str, name: str, *, start: int = 0) -> str | None:
     return None
 
 
-def check_gradle(gradle_text: str) -> list[str]:
+def check_gradle(gradle_text: str, app_plugin_text: str) -> list[str]:
     errors: list[str] = []
     product_flavors = find_named_block(gradle_text, "productFlavors")
     if product_flavors is None:
@@ -113,11 +114,17 @@ def check_gradle(gradle_text: str) -> list[str]:
         if "AndroidManifest_standalone.xml" not in block:
             errors.append(f"Flavor {flavor} must keep the standalone manifest")
 
-    if "output.versionCodeOverride = defaultConfig.versionCode * 100000 + zastoBuildNumber * 10 + abiVersionDigit" not in gradle_text:
+    version_code_literals = (
+        "versionCodeMultiplier = 10000",
+        "versionCodeOffset = zastoBuildNumber",
+        "Math.multiplyExact(transformedVersionCode, 10)",
+        "abiVersionCode",
+    )
+    if any(literal not in gradle_text + app_plugin_text for literal in version_code_literals):
         errors.append("Gradle version-code derivation must include the Forgejo build number and ABI digit")
 
-    for literal in ("ZastoBuildNumber", "zastoBuildNumber", "abiVersionDigit"):
-        if literal not in gradle_text:
+    for literal in ("ZastoBuildNumber", "zastoBuildNumber", "abiVersionCode"):
+        if literal not in gradle_text + app_plugin_text:
             errors.append(f"Standalone Gradle file is missing Forgejo version-code contract literal: {literal}")
 
     for literal in (
@@ -130,11 +137,11 @@ def check_gradle(gradle_text: str) -> list[str]:
         if literal not in gradle_text:
             errors.append(f"Standalone Gradle file is missing secure local signing contract literal: {literal}")
 
-    if "standaloneBuildFlavors = [\"afat\", \"arm64\", \"armv7\", \"x86\", \"x64\"]" not in gradle_text:
-        errors.append("variantFilter must keep an explicit allow-list for afat and the ABI standalone flavors")
+    if 'setOf("afat", "arm64", "armv7", "x86", "x64")' not in app_plugin_text:
+        errors.append("build app plugin must keep an explicit allow-list for afat and the ABI standalone flavors")
 
-    if "!names.any { standaloneBuildFlavors.contains(it) }" not in gradle_text:
-        errors.append("variantFilter must allow ABI standalone flavors through names.any")
+    if "flavors.any { it in setOf" not in app_plugin_text or "!zastoStandaloneVariant" not in app_plugin_text:
+        errors.append("build app plugin must allow ABI standalone flavors through its variant filter")
 
     for literal in (
         "zastoStandaloneAbiApks",
@@ -306,7 +313,7 @@ def check_apk_abi_checker(checker_text: str) -> list[str]:
 
 def main() -> int:
     errors = []
-    errors.extend(check_gradle(read_text(GRADLE_PATH)))
+    errors.extend(check_gradle(read_text(GRADLE_PATH), read_text(APP_PLUGIN_PATH)))
     errors.extend(check_library_gradle(read_text(LIB_GRADLE_PATH)))
     errors.extend(check_workflow(read_text(WORKFLOW_PATH)))
     errors.extend(check_apk_abi_checker(read_text(APK_ABI_CHECK_PATH)))

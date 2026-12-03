@@ -21,6 +21,7 @@
 #include <vector>
 #include "Defines.h"
 #include "mtproxy/MtProxyOptions.h"
+#include "mtproto_engine/mtproto_engine.h"
 
 #ifdef ANDROID
 #include <jni.h>
@@ -47,6 +48,12 @@ class Socket;
 }
 class Config;
 class ProxyCheckInfo;
+class JSONValue;
+class EngineHost;
+struct EngineState;
+struct EngineEvent;
+struct EngineSession;
+struct EngineSetupStorage;
 
 class ConnectionsManager {
 
@@ -102,6 +109,10 @@ public:
     void sendRequest(TLObject *object, onCompleteFunc onComplete, onQuickAckFunc onQuickAck, onWriteToSocketFunc onWriteToSocket, onRequestClearFunc onClear, uint32_t flags, uint32_t datacenterId, ConnectionType connectionType, bool immediate, int32_t requestToken);
     static void useJavaVM(JavaVM *vm, bool useJavaByteBuffers);
 #endif
+    // Debug switch (SharedConfig.mtprotoRustEngine): accounts initialized after it is set run their sessions on the
+    // Rust MTProto engine (EngineHost.h). Set once, before the first init.
+    static void setRustEngineRequested(bool value);
+    bool isEngineMode();
 
     void reconnect(int32_t datacentrId, int32_t connectionType);
     // ZaStoGram: the WARP entry hop came up or went away: connections opened before keep the old first hop, so restart them.
@@ -165,6 +176,41 @@ private:
     bool isNetworkAvailable();
 
     void scheduleCheckProxyInternal(ProxyCheckInfo *proxyCheckInfo);
+
+    bool processRequestResult(Request *request, std::unique_ptr<TLObject> &responseResult, Datacenter *datacenter, bool mediaConnection, int32_t networkType, int64_t timeMessage, uint32_t &retryRequestsFromDatacenter, uint32_t &retryRequestsConnections);
+
+    // Engine mode (ConnectionsManagerEngine.cpp).
+    void initEngine();
+    void processRequestQueueEngine();
+    void onEngineEvent(uint64_t session, EngineEvent &event);
+    void onEngineRequestEvent(EngineSession &session, EngineEvent &event);
+    EngineSession *getEngineSession(Datacenter *datacenter, uint32_t connectionType);
+    void engineMakeAuthKey(Datacenter *datacenter);
+    void engineCollectAddresses(Datacenter *datacenter, bool media, uint32_t connectionType, EngineSetupStorage &storage);
+    void engineRememberAddresses(EngineSession &session, EngineSetupStorage &storage);
+    JSONValue *createInitParams();
+    void engineSendRequest(Request *request, EngineSession *session);
+    void engineCancelRequest(Request *request);
+    void engineDestroySessions(int32_t datacenterId);
+    void engineDestroyMainSessions();
+    void engineApplyAddresses(uint32_t datacenterId);
+    void engineApplyProxy();
+    void engineApplyEnvironment();
+    void engineSetOnline(bool online);
+    void engineSetPaused(bool paused);
+    void engineApplyPause();
+    bool engineSessionSleeps(bool main);
+    void engineNetworkChanged(bool available, int32_t type);
+    void engineFillEnvironment(MTEnvironment &environment, std::vector<std::string> &strings, NativeByteBuffer **params, bool cdn);
+    void engineCheckProxy(ProxyCheckInfo *proxyCheckInfo);
+    void engineLoadTemporaryKeys();
+    void engineSaveTemporaryKeys();
+    void engineShareTemporaryKey(EngineSession &session, int64_t keyId, int32_t expiresAt, int64_t boundTo);
+    void engineCheckProxyTimeouts();
+    void engineCheckReachability();
+    void engineApplyConnectionState(uint32_t flags);
+    void engineHeardFromServer(EngineSession &session);
+    bool engineResolveCaptcha(int32_t requestToken, int32_t generation, std::string &token);
     void checkProxyInternal(ProxyCheckInfo *proxyCheckInfo);
     void failProxyCheckStart(ProxyCheckInfo *proxyCheckInfo, const char *reason);
     bool isProxyCheckRequestActive(int32_t requestToken);
@@ -317,7 +363,11 @@ private:
 
     ConnectiosManagerDelegate *delegate;
 
+    bool engineMode = false;
+    EngineState *engine = nullptr;
+
     friend class ConnectionSocket;
+    friend class EngineHost;
     friend class ConnectionSession;
     friend class Connection;
     friend class Timer;

@@ -83,21 +83,19 @@ dependencies {
 }
 
 android {
-    compileSdkVersion 36
+    compileSdk 36
     buildToolsVersion '36.0.0'
 
     defaultConfig.applicationId = zastoApplicationId
 
 
-    lintOptions {
-        disable 'MissingTranslation'
-        disable 'ExtraTranslation'
-        disable 'BlockedPrivateApi'
+    lint {
+        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
 
         coreLibraryDesugaringEnabled true
     }
@@ -123,7 +121,7 @@ android {
         }
     }
 
-    packagingOptions {
+    packaging {
         jniLibs {
             useLegacyPackaging = true
         }
@@ -163,15 +161,12 @@ android {
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
     }
 
-    flavorDimensions "minApi"
+    flavorDimensions = ["minApi"]
 
     productFlavors {
         afat {
             ndk {
                 abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
-            }
-            ext {
-                abiVersionCode = 9
             }
             sourceSets.standalone {
                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
@@ -225,29 +220,9 @@ android {
 
     defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
-    applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-            outputFileName = "app.apk"
-            // Reserve five decimal digits per upstream Telegram version: four for the
-            // Forgejo Actions run and one for the ABI. A newer dev prerelease can then
-            // be installed over the previous prerelease even when APP_VERSION_CODE did
-            // not change between workflow runs.
-            def abiVersionDigit = variant.productFlavors.get(0).abiVersionCode % 10
-            output.versionCodeOverride = defaultConfig.versionCode * 100000 + zastoBuildNumber * 10 + abiVersionDigit
-        }
-    }
-
-    def standaloneBuildFlavors = ["afat", "arm64", "armv7", "x86", "x64"]
-    variantFilter { variant ->
-        def names = variant.flavors*.name
-        if (variant.buildType.name != "release" && !names.any { standaloneBuildFlavors.contains(it) }) {
-            setIgnore(true)
-        }
-    }
-
     defaultConfig {
-        minSdkVersion 24 // ZaStoGram: raised for Chaquopy (plugin engine); must match library
-        targetSdkVersion 36
+        minSdk 24 // ZaStoGram: raised for Chaquopy (plugin engine); must match library
+        targetSdk 36
         versionName APP_VERSION_NAME
         ndkVersion "27.2.12479018"
 
@@ -279,8 +254,8 @@ android {
     }
     namespace 'org.telegram.messenger.web'
 
-    lintOptions {
-        checkReleaseBuilds false
+    lint {
+        checkReleaseBuilds = false
     }
 }
 
@@ -344,6 +319,15 @@ zastoStandaloneAbiApks.each { flavor, spec ->
     tasks.matching { it.name == assembleTaskName }.configureEach {
         finalizedBy verifyTask
     }
+}
+
+// Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
+telegramApp {
+    apkName = "app.apk"
+    // The plugin appends the ABI digit after applying these values, preserving
+    // APP_VERSION_CODE * 100000 + zastoBuildNumber * 10 + ABI digit.
+    versionCodeMultiplier = 10000
+    versionCodeOffset = zastoBuildNumber
 }
 
 apply plugin: 'com.google.gms.google-services'

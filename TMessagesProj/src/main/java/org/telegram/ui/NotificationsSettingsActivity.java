@@ -769,7 +769,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                 SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
                 enabled = preferences.contains("pushService")
                         ? preferences.getBoolean("pushService", true)
-                        : MessagesController.getNotificationsSettings(currentAccount).getBoolean("pushService", getMessagesController().keepAliveService);
+                        : MessagesController.getNotificationsSettings(currentAccount).getBoolean("pushService", getMessagesController().config.keepAliveService.get());
                 SharedPreferences.Editor editor = preferences.edit();
                 editor.putBoolean("pushService", !enabled);
                 editor.commit();
@@ -1039,7 +1039,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                         SharedPreferences globalPreferences = MessagesController.getGlobalNotificationsSettings();
                         boolean enabled = globalPreferences.contains("pushService")
                                 ? globalPreferences.getBoolean("pushService", true)
-                                : preferences.getBoolean("pushService", getMessagesController().keepAliveService);
+                                : preferences.getBoolean("pushService", getMessagesController().config.keepAliveService.get());
                         checkCell.setTextAndValueAndCheck(getString("NotificationsService", R.string.NotificationsService), getString("NotificationsServiceInfo", R.string.NotificationsServiceInfo), enabled, true, true);
                     } else if (position == notificationsServiceConnectionRow) {
                         checkCell.setTextAndValueAndCheck(getString("NotificationsServiceConnection", R.string.NotificationsServiceConnection), getString("NotificationsServiceConnectionInfo", R.string.NotificationsServiceConnectionInfo), ConnectionsManager.getInstance(currentAccount).isPushConnectionEnabled(), true, true);

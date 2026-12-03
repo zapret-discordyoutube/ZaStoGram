@@ -243,7 +243,9 @@ def main() -> int:
     require(diagnostics, "ProxyPhasePolicy.isProxyUsableSuccessPhase", "ProxyCheckDiagnostics must delegate usable-success classification to ProxyPhasePolicy", failures)
 
     runtime_write_pattern = re.compile(
-        r"\.(?:lastCheckDiagnostic|lastCheckDiagnosticTime|available|availableCheckTime|checking|proxyCheckPingId|ping)\s*="
+        # `this.available` is a common view-state field (for example the new
+        # attach-sheet header), not a write to SharedConfig.ProxyInfo.
+        r"(?<!this)\.(?:lastCheckDiagnostic|lastCheckDiagnosticTime|available|availableCheckTime|checking|proxyCheckPingId|ping)\s*="
     )
     allowed_runtime_writers = {STATUS.resolve(), (MESSENGER / "SharedConfig.java").resolve()}
     unexpected_writers: list[str] = []
