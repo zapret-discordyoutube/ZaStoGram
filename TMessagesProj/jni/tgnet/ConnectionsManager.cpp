@@ -823,7 +823,6 @@ void ConnectionsManager::cleanUp(bool resetKeys, int32_t datacenterId) {
             if (engineMode) {
                 engineCancelRequest(request);
             }
-            DEBUG_D("1) erase request %d 0x%" PRIx64, request->requestToken, request->messageId);
             iter = runningRequests.erase(iter);
         }
         quickAckIdToRequestIds.clear();
@@ -1719,7 +1718,6 @@ bool ConnectionsManager::processRequestResult(Request *request, std::unique_ptr<
         }
         request->completed = true;
         removeRequestFromGuid(request->requestToken);
-        if (LOGS_ENABLED) DEBUG_D("5) erase request %d 0x%" PRIx64, request->requestToken, request->messageId);
     } else {
         request->messageId = 0;
         request->messageSeqNo = 0;
@@ -2451,6 +2449,7 @@ void ConnectionsManager::setUserId(int64_t userId) {
             // The push stand-in follows the user (engineSessionSleeps).
             engineApplyPause();
         }
+        // Push connection is created lazily via sendPing in select() loop
         if (LOGS_ENABLED) DEBUG_D("set user %lld", userId);
         if (currentUserId != 0 && !waitingLoginRequests.empty()) {
             for (auto iter = waitingLoginRequests.begin(); iter != waitingLoginRequests.end(); iter++) {
