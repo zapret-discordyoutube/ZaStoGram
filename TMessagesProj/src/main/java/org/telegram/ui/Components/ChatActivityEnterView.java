@@ -7261,14 +7261,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         return result;
     }
 
-    public boolean allowBlur = true;
     public boolean shouldDrawBackground = true;
     public boolean shouldDrawRecordedAudioPanelInParent;
     public boolean isStories;
 
     Paint backgroundPaint = new Paint();
     private float composeShadowAlpha = 1f;
-    private Rect blurBounds = new Rect();
     @Override
     protected void onDraw(Canvas canvas) {
         drawBackground(canvas, true);
@@ -7291,17 +7289,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             Theme.chat_composeShadowDrawable.draw(canvas);
         }
 
-        if (allowBlur) {
-            backgroundPaint.setColor(getThemedColor(Theme.key_chat_messagePanelBackground));
-            if (SharedConfig.chatBlurEnabled() && sizeNotifierLayout != null) {
-                blurBounds.set(0, bottom, getWidth(), getHeight());
-                sizeNotifierLayout.drawBlurRect(canvas, getTop(), blurBounds, backgroundPaint, false);
-            } else {
-                canvas.drawRect(0, bottom, getWidth(), getHeight(), backgroundPaint);
-            }
-        } else {
-            canvas.drawRect(0, bottom, getWidth(), getHeight(), getThemedPaint(Theme.key_paint_chatComposeBackground));
-        }
+        backgroundPaint.setColor(getThemedColor(Theme.key_chat_messagePanelBackground));
+        canvas.drawRect(0, bottom, getWidth(), getHeight(), backgroundPaint);
     }
 
     public float getVisualHeight() {
@@ -10210,6 +10199,16 @@ public class ChatActivityEnterView extends FrameLayout implements
     private int dictCircleMargin() {
         final View parent = messageEditText == null ? null : (View) messageEditText.getParent();
         if (parent == null || parent.getWidth() == 0 || audioVideoButtonContainer == null || audioVideoButtonContainer.getWidth() == 0) {
+            return dp(28);
+        }
+        if (sendButtonContainer != null && sendButtonContainer.getWidth() > 0
+            && parent.getParent() == sendButtonContainer.getParent()
+            && audioVideoButtonContainer.getParent() == sendButtonContainer) {
+            final float circleLeft = sendButtonContainer.getLeft() + audioVideoButtonContainer.getLeft()
+                + audioVideoButtonContainer.getWidth() / 2f - dpf2(41) - dp(8);
+            return Math.max(dp(2), Math.round(parent.getLeft() + parent.getWidth() - circleLeft));
+        }
+        if (!parent.isAttachedToWindow() || !audioVideoButtonContainer.isAttachedToWindow()) {
             return dp(28);
         }
         final int[] p = new int[2], b = new int[2];
@@ -13316,7 +13315,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 layoutParams.rightMargin = dp(2);
             }
         }
-        if (dictTypingIntoField() || dictHold() && recordingAudioVideo) {
+        if (dictHold() && recordingAudioVideo) {
             layoutParams.rightMargin = dictCircleMargin(); // [DICT-VOICE] the text stops before the send circle (paused too)
         }
         layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)));
