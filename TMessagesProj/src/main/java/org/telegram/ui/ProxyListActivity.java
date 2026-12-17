@@ -70,6 +70,7 @@ import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.ShadowSectionCell;
 import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
@@ -1352,7 +1353,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             VIEW_TYPE_TEXT_CHECK = 3,
             VIEW_TYPE_INFO = 4,
             VIEW_TYPE_PROXY_DETAIL = 5,
-            VIEW_TYPE_SLIDE_CHOOSER = 6;
+            VIEW_TYPE_SLIDE_CHOOSER = 6,
+            VIEW_TYPE_TEXT_DETAIL = 7;
 
         public static final int PAYLOAD_CHECKED_CHANGED = 0;
         public static final int PAYLOAD_SELECTION_CHANGED = 1;
@@ -1417,13 +1419,21 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     if (position == proxyAddRow) {
                         textCell.setText(getString(R.string.AddProxy), proxyStartRow != -1);
-                    } else if (position == warpScanRow) {
-                        textCell.setTextAndValue(getString(R.string.WarpScan), warpScanText(), true);
-                    } else if (position == pathTestRow) {
-                        textCell.setTextAndValue(getString(R.string.PathTest), getString(R.string.PathTestIdle), false);
                     } else if (position == deleteAllRow) {
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
+                    }
+                    break;
+                }
+                case VIEW_TYPE_TEXT_DETAIL: {
+                    // The scan status and the path test hint are sentences: as the value on the right of a
+                    // TextSettingsCell they ran over the title, so they go under it on as many lines as they need.
+                    TextDetailSettingsCell detailCell = (TextDetailSettingsCell) holder.itemView;
+                    detailCell.setMultilineDetail(true);
+                    if (position == warpScanRow) {
+                        detailCell.setTextAndValue(getString(R.string.WarpScan), warpScanText(), true);
+                    } else if (position == pathTestRow) {
+                        detailCell.setTextAndValue(getString(R.string.PathTest), getString(R.string.PathTestIdle), false);
                     }
                     break;
                 }
@@ -1660,6 +1670,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     view = new SlideChooseView(mContext);
                     ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
                     break;
+                case VIEW_TYPE_TEXT_DETAIL:
+                    view = new TextDetailSettingsCell(mContext);
+                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
+                    break;
                 case VIEW_TYPE_PROXY_DETAIL:
                 default:
                     view = new TextDetailProxyCell(mContext);
@@ -1746,8 +1760,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public int getItemViewType(int position) {
             if (position == useProxyShadowRow || position == proxyShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyAddRow || position == deleteAllRow || position == warpScanRow || position == pathTestRow) {
+            } else if (position == proxyAddRow || position == deleteAllRow) {
                 return VIEW_TYPE_TEXT_SETTING;
+            } else if (position == warpScanRow || position == pathTestRow) {
+                return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == useProxyRow || position == rotationRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow) {
                 return VIEW_TYPE_TEXT_CHECK;
             } else if (position == connectionsHeaderRow || position == wssTransportHeaderRow) {
