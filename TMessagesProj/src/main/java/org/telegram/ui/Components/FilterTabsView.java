@@ -1739,8 +1739,12 @@ public class FilterTabsView extends FrameLayout {
                 invalidated = false;
             } else {
                 // Tabs without an "All Chats" tab still need their positions for the swipe indicator.
-                if (additionalTabWidth != extraTabWidth) {
-                    additionalTabWidth = extraTabWidth;
+                // ZaStoGram: with "All Chats" hidden the folders fill the whole width too, like with it (tester report
+                // 2026-12-17: tabs were packed to the left); a caller's fixed extra width (NewsActivity) still wins.
+                final int fill = allTabsWidth < width ? (width - allTabsWidth) / tabs.size() : 0;
+                final int wanted = Math.max(extraTabWidth, fill);
+                if (additionalTabWidth != wanted) {
+                    additionalTabWidth = wanted;
                     ignoreLayout = true;
                     RecyclerView.ItemAnimator animator = listView.getItemAnimator();
                     listView.setItemAnimator(null);
