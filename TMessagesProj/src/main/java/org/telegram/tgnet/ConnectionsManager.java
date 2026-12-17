@@ -1029,7 +1029,12 @@ public class ConnectionsManager extends BaseController {
     }
 
     private static boolean isMtprotoEngineEnabled(int account) {
-        return org.telegram.messenger.AppGlobalConfig.mtprotoEngineAtStart(account);
+        // ZaStoGram: the Rust MTProto engine (13.4.6) opens its own sockets straight to the datacenters and never
+        // goes through ConnectionSocket, where WSS, Naive, WARP and our MTProxy transports live, so with it on
+        // every one of them is bypassed (dev 224: WSS enabled, all sessions direct, connect_timeout). It is on by
+        // default in DEBUG_VERSION builds, which our dev channel is, and the server key android_mtproto_engine may
+        // turn it on for anyone: keep it off whatever the key says, as Telegram's own release builds have it.
+        return false;
     }
 
     public static void setLangCode(String langCode) {
