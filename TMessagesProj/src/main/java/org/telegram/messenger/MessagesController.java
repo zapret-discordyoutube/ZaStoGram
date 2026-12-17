@@ -15717,6 +15717,9 @@ public class MessagesController extends BaseController implements NotificationCe
         } else {
             dialog.pinnedNum = 0;
         }
+        if (!pin) {
+            ZaStoLocalPins.remove(currentAccount, dialogId);
+        }
         sortDialogs(null);
         if (!pin && !dialogs.isEmpty() && dialogs.get(dialogs.size() - 1) == dialog && !dialogsEndReached.get(folderId)) {
             dialogs.remove(dialogs.size() - 1);
@@ -15753,9 +15756,24 @@ public class MessagesController extends BaseController implements NotificationCe
                     newTaskId = taskId;
                 }
 
+                final int pinnedNum = dialog.pinnedNum;
                 getConnectionsManager().sendRequest(req, (response, error) -> {
                     if (newTaskId != 0) {
                         getMessagesStorage().removePendingTask(newTaskId);
+                    }
+                    // ZaStoGram: what the server says about a pin is logged (the "unlimited pins" question of 2026-12-17);
+                    // a pin it refuses over the limit stays pinned on this device.
+                    FileLog.d("zasto_pins toggleDialogPin pin=" + pin + " dialog=" + dialogId + " folder=" + folderId
+                            + " answer=" + (error == null ? "ok" : error.code + " " + error.text)
+                            + " limit=" + config.maxPinnedDialogsCountDefault.get() + "/" + config.maxPinnedDialogsCountPremium.get());
+                    if (pin && error != null && error.text != null && error.text.startsWith("PINNED_")) {
+                        AndroidUtilities.runOnUIThread(() -> {
+                            ZaStoLocalPins.add(currentAccount, dialogId, folderId, pinnedNum);
+                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, org.telegram.ui.Components.Bulletin.TYPE_ERROR_SUBTITLE,
+                                    "Закреплено только на этом устройстве", "Сервер Telegram не даёт закрепить больше чатов (" + error.text + "), закреп хранится в ZaStoGram локально.");
+                        });
+                    } else if (pin && error == null) {
+                        AndroidUtilities.runOnUIThread(() -> ZaStoLocalPins.remove(currentAccount, dialogId));
                     }
                 });
             }
@@ -20888,6 +20906,8 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
             return;
         }
+        // ZaStoGram: pins over Telegram's limit live on this device (ZaStoLocalPins) and survive the server's list.
+        ZaStoLocalPins.apply(this);
         dialogsServerOnly.clear();
         dialogsCanAddUsers.clear();
         dialogsMyGroups.clear();

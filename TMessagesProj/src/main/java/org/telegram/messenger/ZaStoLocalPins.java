@@ -1,0 +1,70 @@
+package org.telegram.messenger;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.telegram.tgnet.TLRPC;
+
+/**
+ * ZaStoGram: pinned chats over Telegram's limit, kept on this device only.
+ * <p>
+ * The pin limit (5 chats, 10 with Premium) is checked by the client before the request and again by the server, which
+ * answers messages.toggleDialogPin with PINNED_DIALOGS_TOO_MUCH. Since the merge with Telegram 13.x the limits live in
+ * AppGlobalConfig, so the old "unlimited pins" plugins that patched MessagesController stopped working (tester report
+ * 2026-12-17). The client check is gone now (DialogsActivity); a pin the server refuses stays pinned here: its dialog id,
+ * folder and order are stored per account and put back by {@link #apply} every time the dialogs are sorted, so a reload of
+ * the server's pinned list does not drop it. Unpinning removes it.
+ */
+public final class ZaStoLocalPins {
+
+    private ZaStoLocalPins() {
+    }
+
+    private static SharedPreferences prefs(int account) {
+        return ApplicationLoader.applicationContext.getSharedPreferences("zasto_local_pins_" + account, Context.MODE_PRIVATE);
+    }
+
+    /** Stored as "dialogId" -> "folderId:pinnedNum". */
+    public static void add(int account, long dialogId, int folderId, int pinnedNum) {
+        prefs(account).edit().putString(Long.toString(dialogId), folderId + ":" + pinnedNum).apply();
+    }
+
+    public static void remove(int account, long dialogId) {
+        final SharedPreferences preferences = prefs(account);
+        if (preferences.contains(Long.toString(dialogId))) {
+            preferences.edit().remove(Long.toString(dialogId)).apply();
+        }
+    }
+
+    public static boolean contains(int account, long dialogId) {
+        return prefs(account).contains(Long.toString(dialogId));
+    }
+
+    /** Pins the stored dialogs again (the server's list resets every pin it does not know). Called before sorting. */
+    public static void apply(MessagesController controller) {
+        final java.util.Map<String, ?> all;
+        try {
+            all = prefs(controller.currentAccount).getAll();
+        } catch (Throwable t) {
+            return;
+        }
+        if (all.isEmpty()) {
+            return;
+        }
+        for (java.util.Map.Entry<String, ?> entry : all.entrySet()) {
+            try {
+                final long dialogId = Long.parseLong(entry.getKey());
+                final String[] value = String.valueOf(entry.getValue()).split(":");
+                final int folderId = Integer.parseInt(value[0]);
+                final int pinnedNum = Integer.parseInt(value[1]);
+                final TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+                if (dialog != null && dialog.folder_id == folderId && !dialog.pinned) {
+                    dialog.pinned = true;
+                    dialog.pinnedNum = pinnedNum;
+                }
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        }
+    }
+}

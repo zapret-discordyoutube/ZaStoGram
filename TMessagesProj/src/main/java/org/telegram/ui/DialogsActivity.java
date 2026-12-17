@@ -8742,6 +8742,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     maxPinnedCount = getMessagesController().config.maxPinnedDialogsCountDefault.get();
                 }
             }
+            // ZaStoGram: no client-side pin limit outside a folder's own include list; a pin the server refuses stays
+            // on this device (ZaStoLocalPins, tester request 2026-12-17).
+            if (!(containsFilter && filter != null)) {
+                maxPinnedCount = Integer.MAX_VALUE;
+            }
             hasPinAction[0] = !(newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount);
         }
 
@@ -9426,6 +9431,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             } else {
                 maxPinnedCount = getUserConfig().isPremium() ? getMessagesController().config.dialogFiltersPinnedLimitPremium.get() : getMessagesController().config.dialogFiltersPinnedLimitDefault.get();
+            }
+            // ZaStoGram: no client-side pin limit outside a folder's own include list (see ZaStoLocalPins).
+            if (!containsFilter) {
+                maxPinnedCount = Integer.MAX_VALUE;
             }
             if (newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount) {
                 if (folderId != 0 || filter != null) {
