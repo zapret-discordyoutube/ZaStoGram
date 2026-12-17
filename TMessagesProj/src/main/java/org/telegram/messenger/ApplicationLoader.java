@@ -867,6 +867,15 @@ public class ApplicationLoader extends Application {
         return force || updateChanged;
     }
 
+    /** ZaStoGram: the last update check reached no update source at all (git hosts and the channel). */
+    public boolean lastUpdateCheckFailed() {
+        return false;
+    }
+
+    /** ZaStoGram: the passcode screen was just dismissed: an update offer held back while it was shown appears now. */
+    public void onPasscodeUnlocked() {
+    }
+
     public String getCustomBuildVersionInfo() {
         return null;
     }

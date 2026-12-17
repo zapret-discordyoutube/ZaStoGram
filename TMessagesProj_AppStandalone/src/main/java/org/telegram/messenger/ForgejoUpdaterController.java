@@ -61,6 +61,10 @@ public final class ForgejoUpdaterController {
 
     private boolean checkingForUpdate;
     private boolean showPopupAfterCheck;
+    // The last check reached no source at all (no git host, no channel); a manual check says so instead of "latest".
+    private boolean lastCheckFailed;
+    // An offer that came while the passcode screen was up: shown after the unlock.
+    private boolean popupHeldForPasscode;
     private final ArrayList<Runnable> completionCallbacks = new ArrayList<>();
     private final Runnable scheduledUpdateCheck = () -> checkForUpdate(false, null);
 
@@ -240,6 +244,7 @@ public final class ForgejoUpdaterController {
                 + " force=" + force
                 + " url=" + getReleasesUrl());
         checkingForUpdate = true;
+        lastCheckFailed = false;
         if ("1".equals(testSetting("channel_only"))) {
             FileLog.d("zasto_update test seam: channel only");
             checkViaChannel();
@@ -346,6 +351,8 @@ public final class ForgejoUpdaterController {
             scheduleNextCheck();
         }));
         if (!started) {
+            FileLog.d("zasto_update check_failed: no git host answered and the channel route cannot run");
+            lastCheckFailed = true;
             checkingForUpdate = false;
             finishCheck(false);
             scheduleNextCheck();
@@ -731,6 +738,39 @@ public final class ForgejoUpdaterController {
             return false;
         }
         return true;
+    }
+
+    public boolean lastCheckFailed() {
+        return lastCheckFailed;
+    }
+
+    /** The passcode screen is up (or is about to be, on resume): an update offer would be dismissed by the digits. */
+    public static boolean passcodeShown() {
+        return SharedConfig.isWaitingForPasscodeEnter || AndroidUtilities.needShowPasscode();
+    }
+
+    public void holdPopupForPasscode() {
+        if (!popupHeldForPasscode) {
+            FileLog.d("zasto_update popup_held passcode tag=" + releaseTag);
+        }
+        popupHeldForPasscode = true;
+    }
+
+    public void onPasscodeUnlocked() {
+        if (!popupHeldForPasscode) {
+            return;
+        }
+        popupHeldForPasscode = false;
+        // After the unlock animation, so the offer is not under the closing passcode view.
+        AndroidUtilities.runOnUIThread(() -> {
+            BetaUpdate pendingUpdate = getUpdate();
+            if (pendingUpdate == null || isDownloading() || passcodeShown() || LaunchActivity.instance == null) {
+                return;
+            }
+            boolean shown = ApplicationLoader.applicationLoaderInstance.showCustomUpdateAppPopup(
+                    LaunchActivity.instance, pendingUpdate, UserConfig.selectedAccount);
+            FileLog.d("zasto_update popup_after_unlock tag=" + releaseTag + " shown=" + shown);
+        }, 700);
     }
 
     public void markUpdatePopupShown() {

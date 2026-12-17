@@ -105,6 +105,7 @@ import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.FloatingDebug.FloatingDebugController;
@@ -796,6 +797,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         // ZaStoGram — экран логов (всегда виден): просмотр, выборочная отправка, удаление.
         items.add(SettingCell.Factory.of(1005, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_logs, getString(R.string.ZaLogsTitle), "Просмотр и отправка логов"));
         // ZaStoGram — копии аккаунтов, которые Telegram удалил или заморозил.
+        // ZaStoGram — ручная проверка обновлений: «есть новая версия» (окно обновления) или «у вас последняя версия».
+        items.add(SettingCell.Factory.of(1011, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_data, "Проверить обновления", getVersionName()));
         items.add(SettingCell.Factory.of(1010, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_data, "Архив аккаунтов", ZaStoAccountArchive.hasUnseen() ? "Есть сохранённый аккаунт" : "Копии удалённых и замороженных аккаунтов"));
         items.add(UItem.asShadow(null));
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
@@ -990,6 +993,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case 1006:
                 Browser.openUrl(getParentActivity(), "https://t.me/bypassblock");
                 break;
+            case 1011: {
+                if (getParentActivity() instanceof LaunchActivity) {
+                    final Bulletin checking = BulletinFactory.of(this).createSimpleBulletin(R.raw.chats_infotip, "Проверяю обновления…");
+                    checking.show();
+                    ((LaunchActivity) getParentActivity()).checkAppUpdate(true, new Browser.Progress(null, checking::hide));
+                }
+                break;
+            }
             case 1007:
                 Browser.openUrl(getParentActivity(), "https://t.me/vpndiscordyooutube");
                 break;

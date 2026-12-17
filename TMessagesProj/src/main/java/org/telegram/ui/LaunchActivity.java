@@ -1505,6 +1505,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         SharedConfig.isWaitingForPasscodeEnter = true;
         PasscodeView.PasscodeViewDelegate delegate = view -> {
             SharedConfig.isWaitingForPasscodeEnter = false;
+            // ZaStoGram: an update offer held back while the passcode screen was up appears now.
+            ApplicationLoader.applicationLoaderInstance.onPasscodeUnlocked();
             if (passcodeSaveIntent != null) {
                 handleIntent(passcodeSaveIntent, passcodeSaveIntentIsNew, passcodeSaveIntentIsRestore, true, null, false, true);
                 passcodeSaveIntent = null;
@@ -6153,10 +6155,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 final BetaUpdate pendingUpdate = ApplicationLoader.applicationLoaderInstance.getUpdate();
                 if (progress != null) {
                     progress.end();
-                    if (pendingUpdate == null) {
-                        BaseFragment fragment = getLastFragment();
-                        if (fragment != null) {
+                    // ZaStoGram: a manual check always ends with a visible answer (tester report 2026-12-17: "nothing happens").
+                    BaseFragment fragment = getLastFragment();
+                    if (fragment != null) {
+                        if (pendingUpdate == null && ApplicationLoader.applicationLoaderInstance.lastUpdateCheckFailed()) {
+                            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, "Не удалось проверить обновления", "Серверы обновлений и канал @zastogram сейчас недоступны. Попробуйте позже или включите прокси.").show();
+                        } else if (pendingUpdate == null) {
                             BulletinFactory.of(fragment).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.YourVersionIsLatest)).show();
+                        } else if (ApplicationLoader.applicationLoaderInstance.isDownloadingUpdate()) {
+                            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.chats_infotip, "Обновление уже загружается").show();
                         }
                     }
                 }

@@ -150,7 +150,23 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     }
 
     @Override
+    public boolean lastUpdateCheckFailed() {
+        return ForgejoUpdaterController.getInstance().lastCheckFailed();
+    }
+
+    @Override
+    public void onPasscodeUnlocked() {
+        ForgejoUpdaterController.getInstance().onPasscodeUnlocked();
+    }
+
+    @Override
     public boolean showCustomUpdateAppPopup(Context context, BetaUpdate update, int account) {
+        // The offer came on resume exactly while the passcode screen was up: the digits typed then dismissed it and the
+        // offer was snoozed (tester report 2026-12-17). It waits for the unlock instead.
+        if (ForgejoUpdaterController.passcodeShown()) {
+            ForgejoUpdaterController.getInstance().holdPopupForPasscode();
+            return false;
+        }
         try {
             boolean shown = ForgejoUpdateAlertDialog.show(context, update);
             if (shown) {
