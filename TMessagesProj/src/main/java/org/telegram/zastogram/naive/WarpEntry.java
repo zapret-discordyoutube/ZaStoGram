@@ -11,8 +11,6 @@ import org.telegram.messenger.UserConfig;
 
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -30,9 +28,28 @@ import java.util.TimeZone;
 public final class WarpEntry {
 
     private static final String PREFS = "zsg_warp";
-    private static final String REGISTER_URL = "https://api.cloudflareclient.com/v0a2158/reg";
     private static final String API_HOST = "api.cloudflareclient.com";
-    private static final String MASQUE_API_PATH = "/v0a4471/reg";
+    private static final String REGISTER_PATH = "v0a2158/reg";
+    private static final String MASQUE_API_PATH = "v0a4471/reg";
+
+    // ZaStoGram's relay of the two API calls (CT 204, snippets/zsg-warp-relay.conf): many Russian providers drop
+    // api.cloudflareclient.com by name, so without a VPN the account was never registered (tester report 2026-12-17).
+    // By bare IP the TLS handshake carries no name at all; the relay answers with a wildcard certificate of one of
+    // RELAY_ZONES, checked like any other (chain + name), only the name is not the address we dialled.
+    private static final String RELAY_IP = "45.137.213.181";
+    private static final String RELAY_PATH = "/_zsg/warp/";
+    private static final int RELAY_NAME_TRIES = 3;
+    private static final String[] RELAY_ZONES = {"osjcpjzipyb.click", "fuckingspeedtest.com", "zapret.moe"};
+    // Mirror names of the zapret-links registry (any of them carries the relay); the live ones the updater has
+    // learnt (prefs forgejo_mirrors) are added, then a few are picked at random.
+    private static final String[] RELAY_NAMES = {
+            "vtfoqeedtq.osjcpjzipyb.click", "tficguhwsu.osjcpjzipyb.click",
+            "vaavlvfila.fuckingspeedtest.com", "mjzbydgnae.fuckingspeedtest.com", "saixydfoqd.fuckingspeedtest.com",
+            "fyqsaekyek.fuckingspeedtest.com", "pgxbleqsom.fuckingspeedtest.com",
+            "msfyrlxhog.zapret.moe", "oiwvldrhch.zapret.moe", "rbuospdqoh.zapret.moe", "sebbixcxvm.zapret.moe", "fmsitbedbv.zapret.moe",
+    };
+    /** The route to the API that answered last ("direct", "proxy", "tunnel", "relay ip", "relay <name>"): tried first next time. */
+    private static volatile String apiRoute = "";
     private static final int STATE_UP = 1;
 
     private static final Object lock = new Object();
@@ -381,7 +398,7 @@ public final class WarpEntry {
             body.put("key_type", "curve25519");
             body.put("tunnel_type", "wireguard");
             body.put("locale", "en-US");
-            String[] answer = httpsRequest("POST", MASQUE_API_PATH, null, body.toString(), socksPort);
+            String[] answer = apiRequest("POST", MASQUE_API_PATH, null, body.toString(), "WARP for Android", "a-6.35-4471", socksPort);
             if (answer == null || !answer[0].startsWith("2")) {
                 FileLog.e("zsg_warp masque device registration failed: " + (answer == null ? "no answer" : answer[0]));
                 return false;
@@ -397,7 +414,7 @@ public final class WarpEntry {
             patch.put("key_type", "secp256r1");
             patch.put("tunnel_type", "masque");
             patch.put("name", "Android");
-            answer = httpsRequest("PATCH", MASQUE_API_PATH + "/" + id, token, patch.toString(), socksPort);
+            answer = apiRequest("PATCH", MASQUE_API_PATH + "/" + id, token, patch.toString(), "WARP for Android", "a-6.35-4471", socksPort);
             if (answer == null || !answer[0].startsWith("2")) {
                 FileLog.e("zsg_warp masque enrollment failed: " + (answer == null ? "no answer" : answer[0]));
                 return false;
@@ -445,25 +462,193 @@ public final class WarpEntry {
         return false;
     }
 
-    /** A minimal HTTPS/1.1 client (any method, bearer token, JSON body): {status line, body} or null. */
-    private static String[] httpsRequest(String method, String path, String bearer, String body, int socksPort) throws Exception {
+    /** One way to the registration API (see RELAY_IP). */
+    private static final class Route {
+        final String label;
+        final String host;        // where the TLS connection goes
+        final String sni;         // the name in the handshake and the Host header; null: bare IP, no name at all
+        final String prefix;      // the API path is appended to it
+        final String proxyHost;   // a SOCKS5 proxy in front, or null
+        final int proxyPort;
+        final String proxyUser;
+        final String proxyPassword;
+
+        Route(String label, String host, String sni, String prefix, String proxyHost, int proxyPort, String proxyUser, String proxyPassword) {
+            this.label = label;
+            this.host = host;
+            this.sni = sni;
+            this.prefix = prefix;
+            this.proxyHost = proxyHost;
+            this.proxyPort = proxyPort;
+            this.proxyUser = proxyUser;
+            this.proxyPassword = proxyPassword;
+        }
+    }
+
+    /**
+     * Directly; through the user's own SOCKS5 proxy; through the WARP tunnel once it is up (it reaches the API from inside
+     * Cloudflare); through the relay by bare IP; through the relay on a few random mirror names. The route that answered last
+     * time goes first.
+     */
+    private static java.util.List<Route> apiRoutes(int tunnelSocksPort) {
+        final java.util.ArrayList<Route> routes = new java.util.ArrayList<>();
+        routes.add(new Route("direct", API_HOST, API_HOST, "/", null, 0, null, null));
+        try {
+            final org.telegram.messenger.SharedConfig.ProxyInfo proxy = org.telegram.messenger.SharedConfig.currentProxy;
+            if (org.telegram.messenger.SharedConfig.isProxyEnabled() && proxy != null
+                    && proxy.settings.getType() == org.telegram.proxy.ProxySettings.Type.SOCKS5
+                    && proxy.settings.getAddress() != null && !proxy.settings.getAddress().isEmpty() && proxy.settings.getPort() > 0) {
+                routes.add(new Route("proxy", API_HOST, API_HOST, "/", proxy.settings.getAddress(), proxy.settings.getPort(),
+                        proxy.settings.getUser(), proxy.settings.getPassword()));
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+        if (tunnelSocksPort > 0) {
+            routes.add(new Route("tunnel", API_HOST, API_HOST, "/", "127.0.0.1", tunnelSocksPort, null, null));
+        }
+        routes.add(new Route("relay ip", RELAY_IP, null, RELAY_PATH, null, 0, null, null));
+        final java.util.ArrayList<String> names = new java.util.ArrayList<>(java.util.Arrays.asList(RELAY_NAMES));
+        try {
+            final SharedPreferences mirrors = ApplicationLoader.applicationContext.getSharedPreferences("forgejo_mirrors", Context.MODE_PRIVATE);
+            final String learnt = mirrors.getString("names", "");
+            for (String name : learnt.split("\n")) {
+                name = name.trim().toLowerCase(Locale.ROOT);
+                if (isRelayName(name) && !name.equals("git.zapret.moe") && !names.contains(name)) {
+                    names.add(name);
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+        final java.security.SecureRandom random = new java.security.SecureRandom();
+        for (int i = 0; i < RELAY_NAME_TRIES && !names.isEmpty(); i++) {
+            final String name = names.remove(random.nextInt(names.size()));
+            routes.add(new Route("relay " + name, name, name, RELAY_PATH, null, 0, null, null));
+        }
+        final String remembered = apiRoute;
+        for (int i = 0; i < routes.size(); i++) {
+            if (routes.get(i).label.equals(remembered)) {
+                routes.add(0, routes.remove(i));
+                return routes;
+            }
+        }
+        if (remembered.startsWith("relay ") && !remembered.equals("relay ip")) {
+            final String name = remembered.substring(6);
+            routes.add(0, new Route(remembered, name, name, RELAY_PATH, null, 0, null, null));
+        }
+        return routes;
+    }
+
+    private static boolean isRelayName(String name) {
+        if (name.isEmpty() || !name.matches("[a-z0-9-]+(\\.[a-z0-9-]+)+")) {
+            return false;
+        }
+        for (String zone : RELAY_ZONES) {
+            if (name.endsWith("." + zone)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** One call of the registration API over the routes in turn: {status line, body} of the first 2xx answer, or null. */
+    private static String[] apiRequest(String method, String path, String bearer, String body, String userAgent, String clientVersion, int tunnelSocksPort) {
+        for (Route route : apiRoutes(tunnelSocksPort)) {
+            try {
+                final String[] answer = httpsRequest(route, method, path, bearer, body, userAgent, clientVersion);
+                FileLog.d("zsg_warp api " + method + " " + path + " via " + route.label + ": " + (answer == null ? "no answer" : answer[0]));
+                if (answer != null && answer[0].startsWith("2")) {
+                    apiRoute = route.label;
+                    return answer;
+                }
+            } catch (Throwable t) {
+                FileLog.d("zsg_warp api " + method + " " + path + " via " + route.label + " failed: " + t);
+            }
+        }
+        return null;
+    }
+
+    /** A SOCKS5 CONNECT by name (RFC 1928, user/password per RFC 1929) on an open socket. */
+    private static void socksConnect(java.net.Socket socket, String host, int port, String user, String password) throws java.io.IOException {
+        final OutputStream out = socket.getOutputStream();
+        final java.io.DataInputStream in = new java.io.DataInputStream(socket.getInputStream());
+        final boolean auth = user != null && !user.isEmpty();
+        out.write(auth ? new byte[]{5, 2, 0, 2} : new byte[]{5, 1, 0});
+        out.flush();
+        final byte[] choice = new byte[2];
+        in.readFully(choice);
+        if (choice[0] != 5 || (choice[1] != 0 && choice[1] != 2) || (choice[1] == 2 && !auth)) {
+            throw new java.io.IOException("socks method refused");
+        }
+        if (choice[1] == 2) {
+            final byte[] u = user.getBytes(StandardCharsets.UTF_8);
+            final byte[] p = (password == null ? "" : password).getBytes(StandardCharsets.UTF_8);
+            final java.io.ByteArrayOutputStream request = new java.io.ByteArrayOutputStream();
+            request.write(1);
+            request.write(u.length);
+            request.write(u, 0, u.length);
+            request.write(p.length);
+            request.write(p, 0, p.length);
+            out.write(request.toByteArray());
+            out.flush();
+            final byte[] status = new byte[2];
+            in.readFully(status);
+            if (status[1] != 0) {
+                throw new java.io.IOException("socks authentication failed");
+            }
+        }
+        final byte[] name = host.getBytes(StandardCharsets.US_ASCII);
+        final java.io.ByteArrayOutputStream connect = new java.io.ByteArrayOutputStream();
+        connect.write(new byte[]{5, 1, 0, 3}, 0, 4);
+        connect.write(name.length);
+        connect.write(name, 0, name.length);
+        connect.write((port >> 8) & 0xff);
+        connect.write(port & 0xff);
+        out.write(connect.toByteArray());
+        out.flush();
+        final byte[] reply = new byte[4];
+        in.readFully(reply);
+        if (reply[1] != 0) {
+            throw new java.io.IOException("socks connect failed: " + reply[1]);
+        }
+        final int skip = reply[3] == 1 ? 4 : reply[3] == 4 ? 16 : in.readUnsignedByte();
+        in.readFully(new byte[skip + 2]);
+    }
+
+    /** A minimal HTTPS/1.1 client (any method, bearer token, JSON body) over one route: {status line, body} or null. */
+    private static String[] httpsRequest(Route route, String method, String path, String bearer, String body, String userAgent, String clientVersion) throws Exception {
         final javax.net.ssl.SSLSocketFactory factory = (javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault();
-        // With |socksPort| the request goes out through the WARP tunnel itself (the provider drops this API by name on some
-        // networks, while a tunnel that is already up reaches it from inside Cloudflare's network).
-        final java.net.Socket plain = socksPort > 0
-                ? new java.net.Socket(new java.net.Proxy(java.net.Proxy.Type.SOCKS, new java.net.InetSocketAddress("127.0.0.1", socksPort)))
-                : new java.net.Socket();
-        plain.connect(socksPort > 0 ? java.net.InetSocketAddress.createUnresolved(API_HOST, 443) : new java.net.InetSocketAddress(API_HOST, 443), 20000);
-        try (javax.net.ssl.SSLSocket socket = (javax.net.ssl.SSLSocket) factory.createSocket(plain, API_HOST, 443, true)) {
-            socket.setSoTimeout(20000);
+        final java.net.Socket plain = new java.net.Socket();
+        if (route.proxyHost != null) {
+            plain.connect(new java.net.InetSocketAddress(route.proxyHost, route.proxyPort), 15000);
+            plain.setSoTimeout(15000);
+            socksConnect(plain, route.host, 443, route.proxyUser, route.proxyPassword);
+        } else {
+            plain.connect(new java.net.InetSocketAddress(route.host, 443), 15000);
+        }
+        // An IP literal as the peer host sends no SNI at all.
+        try (javax.net.ssl.SSLSocket socket = (javax.net.ssl.SSLSocket) factory.createSocket(plain, route.sni != null ? route.sni : route.host, 443, true)) {
+            socket.setSoTimeout(15000);
             socket.startHandshake();
-            if (!javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify(API_HOST, socket.getSession())) {
+            boolean nameOk = false;
+            if (route.sni != null) {
+                nameOk = javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify(route.sni, socket.getSession());
+            } else {
+                for (String zone : RELAY_ZONES) {
+                    if (javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify("warp." + zone, socket.getSession())) {
+                        nameOk = true;
+                        break;
+                    }
+                }
+            }
+            if (!nameOk) {
                 throw new java.io.IOException("host name mismatch");
             }
             final byte[] payload = body.getBytes(StandardCharsets.UTF_8);
             final StringBuilder head = new StringBuilder();
-            head.append(method).append(' ').append(path).append(" HTTP/1.1\r\nHost: ").append(API_HOST).append("\r\n");
-            head.append("User-Agent: WARP for Android\r\nCF-Client-Version: a-6.35-4471\r\nContent-Type: application/json\r\n");
+            head.append(method).append(' ').append(route.prefix).append(path).append(" HTTP/1.1\r\nHost: ").append(route.sni != null ? route.sni : route.host).append("\r\n");
+            head.append("User-Agent: ").append(userAgent).append("\r\nCF-Client-Version: ").append(clientVersion).append("\r\nContent-Type: application/json\r\n");
             if (bearer != null) {
                 head.append("Authorization: Bearer ").append(bearer).append("\r\n");
             }
@@ -520,7 +705,6 @@ public final class WarpEntry {
     }
 
     private static boolean register(SharedPreferences preferences) {
-        HttpURLConnection connection = null;
         try {
             final String[] keys = native_keypair();
             if (keys == null || keys.length != 2) {
@@ -536,31 +720,13 @@ public final class WarpEntry {
             body.put("model", "Android");
             body.put("type", "Android");
             body.put("locale", "en_US");
-            connection = (HttpURLConnection) new URL(REGISTER_URL).openConnection();
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(20000);
-            connection.setRequestMethod("POST");
-            connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type", "application/json");
-            connection.setRequestProperty("User-Agent", "okhttp/3.12.1");
-            connection.setRequestProperty("CF-Client-Version", "a-6.3-2158");
-            try (OutputStream out = connection.getOutputStream()) {
-                out.write(body.toString().getBytes(StandardCharsets.UTF_8));
-            }
-            final int code = connection.getResponseCode();
-            if (code / 100 != 2) {
-                FileLog.e("zsg_warp registration http " + code);
+            // The entry hop does not exist yet: directly, the user's proxy, then ZaStoGram's relay (apiRoutes).
+            final String[] answer = apiRequest("POST", REGISTER_PATH, null, body.toString(), "okhttp/3.12.1", "a-6.3-2158", 0);
+            if (answer == null) {
+                FileLog.e("zsg_warp registration failed on every route");
                 return false;
             }
-            final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-            try (InputStream in = connection.getInputStream()) {
-                final byte[] buffer = new byte[4096];
-                int read;
-                while ((read = in.read(buffer)) > 0) {
-                    bytes.write(buffer, 0, read);
-                }
-            }
-            final JSONObject config = new JSONObject(bytes.toString("UTF-8")).getJSONObject("config");
+            final JSONObject config = new JSONObject(answer[1]).getJSONObject("config");
             final JSONArray peers = config.getJSONArray("peers");
             final JSONObject peer = peers.getJSONObject(0);
             final JSONObject endpoint = peer.getJSONObject("endpoint");
@@ -597,10 +763,6 @@ public final class WarpEntry {
         } catch (Throwable t) {
             FileLog.e(t);
             return false;
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
         }
     }
 }
