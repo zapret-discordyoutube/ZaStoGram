@@ -538,8 +538,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private boolean openFoldersSelector(View anchor) {
         if (getContext() == null || getParentActivity() == null) return false;
-        final ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
-        if (filters == null || filters.size() <= 1) return false;
+        final ArrayList<MessagesController.DialogFilter> rawFilters = getMessagesController().getDialogFilters();
+        // ZaStoGram: the menu also holds Saved Messages and the archive, so it opens without custom folders too.
+        final ArrayList<MessagesController.DialogFilter> filters = rawFilters == null || rawFilters.size() <= 1 ? new ArrayList<>() : rawFilters;
 
         final ItemOptions o = ItemOptions.makeOptions(this, anchor);
         for (int i = 0; i < filters.size(); i++) {
@@ -587,6 +588,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             });
             o.addView(folderItem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
+        // ZaStoGram: with "All Chats" hidden (ZaStoPrivacy.HIDE_ALL_CHATS) the archive row lives only in that tab, so
+        // the archive was out of reach; Saved Messages and the archive are always here under the folders.
+        if (!filters.isEmpty()) {
+            o.addGap();
+        }
+        addFoldersSelectorItem(o, R.drawable.msg_saved, getString(R.string.SavedMessages), () -> {
+            final Bundle args = new Bundle();
+            args.putLong("user_id", getUserConfig().getClientUserId());
+            presentFragment(new ChatActivity(args));
+        });
+        addFoldersSelectorItem(o, R.drawable.msg_archive, getString(R.string.ArchivedChats), () -> {
+            final Bundle args = new Bundle();
+            args.putInt("folderId", 1);
+            presentFragment(new DialogsActivity(args));
+        });
 //        o.setBlur(true);
         o.translate(-dp(8), -dp(4));
         o.setMaxHeight(dp(400));
@@ -597,6 +613,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         o.show();
 
         return true;
+    }
+
+    private void addFoldersSelectorItem(ItemOptions o, int iconResId, CharSequence text, Runnable onClick) {
+        final ActionBarMenuSubItem item = new ActionBarMenuSubItem(getParentActivity(), 2, false, false, getResourceProvider());
+        item.setPadding(dp(18), 0, dp(18), 0);
+        item.setTextAndIcon(text, iconResId);
+        item.setMinimumWidth(160);
+        item.setOnClickListener(e -> {
+            o.dismiss();
+            onClick.run();
+        });
+        o.addView(item, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
     private boolean hasUnmutedUnreadDialogs(MessagesController.DialogFilter folder) {
