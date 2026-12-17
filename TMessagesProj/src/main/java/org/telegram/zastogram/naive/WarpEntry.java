@@ -249,6 +249,7 @@ public final class WarpEntry {
             }
             int last = -2;
             long startedAt = System.currentTimeMillis();
+            long waitingSince = startedAt;  // start (or the last drop) of the wait for the tunnel: "up in N ms" in the log
             int registrations = 1;
             while (current(mine)) {
                 final int state = native_state();
@@ -279,12 +280,17 @@ public final class WarpEntry {
                         }
                     }
                     startedAt = System.currentTimeMillis();
+                    waitingSince = startedAt;
                     last = -2;
                     continue;
                 }
                 if (state != last) {
                     if (state == STATE_UP) {
                         lastEnrollTry = 0;  // the tunnel reaches the API even where the provider does not: try the enrollment now
+                        FileLog.d("zsg_warp up in " + (System.currentTimeMillis() - waitingSince) + " ms, transport " + native_transport()
+                                + (native_transport() == 2 ? "" : " edge " + native_endpoint()));
+                    } else if (last == STATE_UP) {
+                        waitingSince = System.currentTimeMillis();
                     }
                     FileLog.d("zsg_warp tunnel state " + state + " transport " + native_transport() + " " + native_stats());
                     if (state == STATE_UP || last == STATE_UP) {

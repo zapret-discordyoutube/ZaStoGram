@@ -14,6 +14,11 @@ namespace naive {
  * returns true; the caller connects to |redirected| instead. Any thread. */
 bool WarpRedirect(const sockaddr_in &address, sockaddr_in *redirected);
 
+/* The tunnel is up (the state last read by the Java poll). While it is, tgnet connects over IPv4 only: only IPv4 goes
+ * through the tunnel, an IPv6 connection would go out directly and, where Telegram is blocked, hang until its timeout
+ * (the desktop sends everything through the tunnel's SOCKS5, where IPv6 is refused at once). Any thread. */
+bool WarpIsUp();
+
 bool RegisterWarpJni(JNIEnv *env);
 
 } // namespace naive

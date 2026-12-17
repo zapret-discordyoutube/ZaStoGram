@@ -40,6 +40,7 @@
 #include "Handshake.h"
 #include "mtproxy/MtProxyProbeCoordinator.h"
 #include "wss/WssPool.h"
+#include "../zsg_naive/WarpEntry.h"
 
 #ifdef ANDROID
 #include <jni.h>
@@ -2161,6 +2162,10 @@ void ConnectionsManager::sendPing(Datacenter *datacenter, bool usePushConnection
 }
 
 uint8_t ConnectionsManager::getIpStratagy() {
+    // ZaStoGram: with the WARP entry hop up only IPv4 is carried by the tunnel (see WarpIsUp).
+    if (tgnet::naive::WarpIsUp()) {
+        return USE_IPV4_ONLY;
+    }
     return ipStrategy;
 }
 

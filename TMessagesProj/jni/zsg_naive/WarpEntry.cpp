@@ -229,6 +229,10 @@ const JNINativeMethod kMethods[] = {
 
 }  // namespace
 
+bool WarpIsUp() {
+    return warpStateCache.load() == ZSG_WARP_UP;
+}
+
 bool WarpRedirect(const sockaddr_in &address, sockaddr_in *redirected) {
     // The state cache keeps the hot path (every connect) off the mutex while the tunnel is down or the setting is off.
     if (warpStateCache.load() != ZSG_WARP_UP || !IsPublicIpv4(address)) {
