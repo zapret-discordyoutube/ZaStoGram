@@ -81,7 +81,10 @@ final class SimBindDiagnostics {
 
     /** sim_bind_diagnostics of help.getAppConfig; may be read from any thread. */
     boolean isEnabled() {
-        return MessagesController.getInstance(account).config.simBindDiagnostics.get();
+        // ZaStoGram (owner decision 2026-12-17): never report the SIM state and carrier names to Telegram, whatever
+        // the server key sim_bind_diagnostics says. Off, nothing is queued or uploaded, the SIM listener is never
+        // registered, logout goes at once, and a queue saved by 1.1.33 is wiped on the next help.getAppConfig.
+        return false;
     }
 
     static String newId() {
