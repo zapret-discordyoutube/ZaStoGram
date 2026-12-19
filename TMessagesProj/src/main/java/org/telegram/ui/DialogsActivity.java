@@ -14215,7 +14215,30 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onParentScrollToTop() {
-        scrollToTop(true, true);
+        // ZaStoGram (tester 2026-12-17: «при нажатии "Чаты" список сдвигается вниз и появляется пустое место»):
+        // the Chats tab brings the first chat to the top. It no longer forces the stories strip open (an empty
+        // strip when there are no stories), and a hidden archive row stays hidden once the scroll has landed.
+        scrollToTop(true, false);
+        keepHiddenArchiveHidden();
+    }
+
+    private void keepHiddenArchiveHidden() {
+        if (viewPages == null || viewPages[0] == null || viewPages[0].listView == null) {
+            return;
+        }
+        final ViewPage page = viewPages[0];
+        page.listView.post(() -> {
+            if (page.dialogsType != DIALOGS_TYPE_DEFAULT || page.archivePullViewState != ARCHIVE_ITEM_STATE_HIDDEN || !hasHiddenArchive()) {
+                return;
+            }
+            if (page.layoutManager.findFirstVisibleItemPosition() == 0) {
+                page.layoutManager.scrollToPositionWithOffset(1, hasStories && !dialogStoriesCell.isExpanded() ? -dp(DialogStoriesCell.HEIGHT_IN_DP) : 0);
+                invalidateScrollY = true;
+                if (fragmentView != null) {
+                    fragmentView.invalidate();
+                }
+            }
+        });
     }
 
     private void switchTheme(Theme.ThemeInfo themeInfo, boolean toDark) {
