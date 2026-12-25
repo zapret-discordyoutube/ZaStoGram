@@ -91,7 +91,10 @@ def main() -> None:
 
     require("virtual bool canWriteApplicationData() const = 0" in transport_socket
             and "bool canWriteApplicationData() const override" in wss_socket_h
-            and "state == State::Ready && ioWait != IoWait::Read" in wss_socket_cpp,
+            and re.search(r"bool Socket::canWriteApplicationData\(\) const \{\s*return state == State::Ready;\s*\}",
+                          wss_socket_cpp) is not None
+            # The sans-I/O client (libzsgnaive) never makes a write wait for a read, so Ready is the whole condition.
+            and "ioWait" not in wss_socket_h + wss_socket_cpp,
             "WSS must expose whether queued app data can currently drive EPOLLOUT")
     adjust_write = method_body(connection_socket, "void ConnectionSocket::adjustWriteOp()", "void ConnectionSocket::setTimeout")
     require("if (isCurrentTransportWss())" in adjust_write

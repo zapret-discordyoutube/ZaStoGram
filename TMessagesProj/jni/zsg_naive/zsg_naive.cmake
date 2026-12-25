@@ -13,6 +13,13 @@ if(NOT EXISTS "${ZSG_NAIVE_CORE_DIR}/CMakeLists.txt" OR NOT EXISTS "${ZSG_BORING
     message(FATAL_ERROR "zsg_naive: set ZSG_NAIVE_CORE_DIR (${ZSG_NAIVE_CORE_DIR}) and ZSG_BORINGSSL_DIR (${ZSG_BORINGSSL_DIR}); see jni/zsg_naive/README.md")
 endif()
 
+# The CI log of the public repository is readable by anyone, and compiler messages quote source lines: there the output
+# of the private core's build goes to files in the build directory instead.
+set(ZSG_NAIVE_LOG_ARGS "")
+if(DEFINED ENV{CI})
+    set(ZSG_NAIVE_LOG_ARGS LOG_CONFIGURE 1 LOG_BUILD 1)
+endif()
+
 set(ZSG_NAIVE_BINARY_DIR "${CMAKE_BINARY_DIR}/zsg_naive_core")
 set(ZSG_NAIVE_LIBRARY "${ZSG_NAIVE_BINARY_DIR}/libzsgnaive.so")
 ExternalProject_Add(zsg_naive_ext
@@ -32,6 +39,7 @@ ExternalProject_Add(zsg_naive_ext
         BUILD_ALWAYS 1
         BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target zsgnaive
         INSTALL_COMMAND ""
+        ${ZSG_NAIVE_LOG_ARGS}
         BUILD_BYPRODUCTS "${ZSG_NAIVE_LIBRARY}")
 
 add_library(zsgnaive SHARED IMPORTED GLOBAL)

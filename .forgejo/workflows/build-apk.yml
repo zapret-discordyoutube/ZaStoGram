@@ -34,11 +34,29 @@ jobs:
             abi: x86
             artifact: ZaStoGram-standalone-x86
     steps:
-      - name: Checkout with submodules
+      - name: Checkout
         uses: https://data.forgejo.org/actions/checkout@v6
         with:
-          submodules: recursive
           persist-credentials: false
+
+      # naive-core is private: the job's own token cannot read it. The secret is
+      # a read-only token of a bot that sees nothing but that repository; the
+      # credential helper lives in a config file of this step alone.
+      - name: Fetch submodules
+        shell: bash
+        env:
+          NAIVE_CORE_READ_TOKEN: ${{ secrets.NAIVE_CORE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ -n "$NAIVE_CORE_READ_TOKEN" ]] || { echo "NAIVE_CORE_READ_TOKEN is not set"; exit 1; }
+          GIT_CONFIG_GLOBAL="$(mktemp)"
+          export GIT_CONFIG_GLOBAL GIT_TERMINAL_PROMPT=0
+          trap 'rm -f "$GIT_CONFIG_GLOBAL"' EXIT
+          git config --global --add safe.directory '*'
+          git config --global credential.https://git.zapret.moe.helper \
+            '!f() { [ "$1" = get ] && printf "username=zastogram-ci-reader\npassword=%s\n" "$NAIVE_CORE_READ_TOKEN"; }; f'
+          git submodule sync --recursive
+          git -c protocol.version=2 submodule update --init --force --depth=1 --recursive
 
       - name: Restore native compiler cache
         uses: https://data.forgejo.org/actions/cache@v4
