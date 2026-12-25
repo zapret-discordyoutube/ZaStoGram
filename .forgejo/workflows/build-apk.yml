@@ -152,9 +152,10 @@ jobs:
           # the installed one, and shows only "App not installed". A release
           # built with a lower build number is therefore dead on arrival.
           python3 Tools/check_apk_version_monotonic.py "$apk" --repo "${{ forgejo.repository }}"
-          # A changed signing certificate makes the update impossible to install
-          # and shows the user only "App not installed".
-          python3 Tools/check_apk_signing_identity.py "$apk"
+          # This APK is a compile proof, never a release: the release key is not
+          # given to CI, so it must carry the repository's dummy certificate.
+          # Releases are signed and checked against the release key locally.
+          python3 Tools/check_apk_signing_identity.py "$apk" --expect a08d7dc323ddf71ef3201944397e0d3cce7d40847263e11f328b68bbe19229ab
           cp "$apk" "dist/${{ matrix.artifact }}.apk"
           sha256sum "dist/${{ matrix.artifact }}.apk" > "dist/${{ matrix.artifact }}.apk.sha256"
           ccache --show-stats

@@ -11,9 +11,11 @@ Android отказывается ставить пакет с меньшим и�
     check_apk_version_monotonic.py <apk> [<apk> ...] --baseline <versionCode>
     check_apk_version_monotonic.py <apk> [<apk> ...] --repo zastogram/ZaStoGram
 
-Во втором варианте базовый versionCode берётся из последнего стабильного
-релиза Forgejo: скачивается его arm64-APK и читается versionCode. Требуется
-доступ к сети; при его отсутствии используйте --baseline.
+Во втором варианте базовый versionCode берётся из последнего выпуска того же
+приложения в Forgejo: dev (пакет с суффиксом .dev) и stable — разные приложения,
+они стоят рядом и нумеруются отдельно, поэтому dev сравнивается с последним
+dev-пререлизом, stable — с последним стабильным. Скачивается arm64-APK выпуска и
+читается versionCode. Требуется доступ к сети; без неё используйте --baseline.
 """
 from __future__ import annotations
 
@@ -33,7 +35,7 @@ def find_aapt() -> str:
     raise SystemExit("FAIL: не найден aapt в /opt/android-sdk/build-tools")
 
 
-def version_code(apk: Path, aapt: str) -> int:
+def identity(apk: Path, aapt: str) -> tuple[str, int]:
     if not apk.is_file():
         raise SystemExit(f"FAIL: нет файла {apk}")
     if not zipfile.is_zipfile(apk):
@@ -44,20 +46,33 @@ def version_code(apk: Path, aapt: str) -> int:
         text=True,
         check=True,
     ).stdout
-    match = re.search(r"versionCode='(\d+)'", out)
+    match = re.search(r"package: name='([^']+)' versionCode='(\d+)'", out)
     if match is None:
-        raise SystemExit(f"FAIL: в {apk.name} не найден versionCode")
-    return int(match.group(1))
+        raise SystemExit(f"FAIL: в {apk.name} не найдены имя пакета и versionCode")
+    return match.group(1), int(match.group(2))
 
 
-def published_baseline(repo: str, aapt: str) -> tuple[int, str]:
+def latest_release(repo: str, dev: bool):
     import json
+    import urllib.request
+
+    api = f"https://git.zapret.moe/api/v1/repos/{repo}/releases"
+    url = f"{api}?pre-release=true&draft=false&limit=20" if dev else f"{api}/latest"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        answer = json.load(response)
+    if not dev:
+        return answer
+    for release in answer:  # newest first
+        if release.get("prerelease") and re.fullmatch(r"zastogram-apk-\d+-\d+", release.get("tag_name", "")):
+            return release
+    raise SystemExit("FAIL: в Forgejo не найден dev-пререлиз для сравнения")
+
+
+def published_baseline(repo: str, aapt: str, package: str) -> tuple[int, str]:
     import tempfile
     import urllib.request
 
-    api = f"https://git.zapret.moe/api/v1/repos/{repo}/releases/latest"
-    with urllib.request.urlopen(api, timeout=30) as response:
-        release = json.load(response)
+    release = latest_release(repo, package.endswith(".dev"))
     tag = release.get("tag_name", "?")
     asset = next(
         (a for a in release.get("assets", []) if "arm64" in a.get("name", "")),
@@ -71,7 +86,10 @@ def published_baseline(repo: str, aapt: str) -> tuple[int, str]:
                 tmp.write(chunk)
         path = Path(tmp.name)
     try:
-        return version_code(path, aapt), tag
+        published_package, code = identity(path, aapt)
+        if published_package != package:
+            raise SystemExit(f"FAIL: релиз {tag} — это {published_package}, а проверяется {package}")
+        return code, tag
     finally:
         path.unlink(missing_ok=True)
 
@@ -87,15 +105,18 @@ def main() -> int:
         raise SystemExit("FAIL: укажите ровно одно из --baseline или --repo")
 
     aapt = find_aapt()
+    identities = [(apk, *identity(apk, aapt)) for apk in args.apks]
+    packages = {package for _, package, _ in identities}
+    if len(packages) != 1:
+        raise SystemExit(f"FAIL: APK разных приложений в одной проверке: {sorted(packages)}")
     if args.baseline is not None:
         baseline, source = args.baseline, "переданное значение"
     else:
-        baseline, tag = published_baseline(args.repo, aapt)
+        baseline, tag = published_baseline(args.repo, aapt, packages.pop())
         source = f"опубликованный релиз {tag}"
 
     failures = []
-    for apk in args.apks:
-        code = version_code(apk, aapt)
+    for apk, _, code in identities:
         status = "OK" if code > baseline else "НИЖЕ ИЛИ РАВЕН"
         print(f"{apk.name}: versionCode {code} — {status}")
         if code <= baseline:
