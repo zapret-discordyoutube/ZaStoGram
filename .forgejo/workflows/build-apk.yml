@@ -142,7 +142,12 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew --build-cache --no-configuration-cache --parallel --profile -PzastoAbiFilter=${{ matrix.abi }} ":TMessagesProj_AppStandalone:assemble${{ matrix.flavor }}Standalone" --stacktrace
+          # A job gets 4 CPUs of quota and 10 GB, but sees 16 CPUs: ninja started
+          # 36 compilers and the kernel killed the Gradle daemon. Pinned to four
+          # CPUs ninja starts as many as they can run. R8 peaks at 7.4 GB with a
+          # 6 GB heap (gradle.properties asks for 8 GB, for the release machine).
+          cpus="$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:4])))')"
+          taskset -c "$cpus" ./gradlew -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" -Pkotlin.compiler.execution.strategy=in-process --build-cache --no-configuration-cache --parallel --profile -PzastoAbiFilter=${{ matrix.abi }} ":TMessagesProj_AppStandalone:assemble${{ matrix.flavor }}Standalone" --stacktrace
           mkdir -p dist
           apk_dir="TMessagesProj_AppStandalone/build/outputs/apk/${{ matrix.flavor_dir }}/standalone"
           apk="$(find "$apk_dir" -type f -name '*.apk' -print -quit)"
