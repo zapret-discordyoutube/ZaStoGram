@@ -19,6 +19,10 @@ jobs:
       - name: Validate source whitespace
         run: git diff --check
 
+      # The plugin guards import the app's own Python runtime, which uses these two.
+      - name: Install Python packages of the plugin guards
+        run: python3 -m pip install --quiet --break-system-packages --disable-pip-version-check requests==2.32.5 packaging==25.0
+
       - name: Run architecture and compatibility guards
         shell: bash
         run: |

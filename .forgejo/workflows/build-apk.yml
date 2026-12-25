@@ -94,6 +94,10 @@ jobs:
           [[ "$TELEGRAM_API_HASH" =~ ^[0-9a-fA-F]{32}$ ]]
           [[ "${TELEGRAM_API_HASH,,}" != 014b35b6184100b085b0d0572f9b5103 ]]
 
+      # The plugin guards import the app's own Python runtime, which uses these two.
+      - name: Install Python packages of the plugin guards
+        run: python3 -m pip install --quiet --break-system-packages --disable-pip-version-check requests==2.32.5 packaging==25.0
+
       - name: Run release guards
         shell: bash
         run: |
