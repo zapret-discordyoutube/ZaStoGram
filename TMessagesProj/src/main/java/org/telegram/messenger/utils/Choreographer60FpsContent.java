@@ -10,7 +10,6 @@ import android.util.SparseArray;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.BuildConfig;
-import org.telegram.messenger.LiteMode;
 
 import me.vkryl.core.reference.ReferenceList;
 
@@ -76,7 +75,6 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
     private final ReferenceList<Drawable> mDrawablesToInvalidate      = new ReferenceList<>();
     private final ReferenceList<Drawable> mDrawablesToInvalidate30fps = new ReferenceList<>();
     private final ReferenceList<View>     mViewsToInvalidate          = new ReferenceList<>();
-    private final ReferenceList<View>     mViewsToInvalidate30fps     = new ReferenceList<>();
 
     /** Nanoseconds accumulated since the last dispatched 60fps frame. */
     private long mAccumulatedNs;
@@ -121,16 +119,6 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
     public void postInvalidateView(View view) {
         checkMainThread();
         mViewsToInvalidate.add(view);
-        schedule();
-    }
-
-    /**
-     * ZaStoGram: the next frame of an endless loading animation, called from its onDraw() instead of invalidate(). That
-     * goes at the full rate of the display, 120 Hz and more; here it is 60 fps, and 30 with all the effects off.
-     */
-    public void postInvalidateLoading(View view) {
-        checkMainThread();
-        (LiteMode.getValue() == 0 ? mViewsToInvalidate30fps : mViewsToInvalidate).add(view);
         schedule();
     }
 
@@ -323,7 +311,7 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         if (mViewsToInvalidate.hasReferences() || mDrawablesToInvalidate.hasReferences()) {
             return 0;
         }
-        long mask = mDrawablesToInvalidate30fps.hasReferences() || mViewsToInvalidate30fps.hasReferences() ? EVEN_TICKS_MASK : 0;
+        long mask = mDrawablesToInvalidate30fps.hasReferences() ? EVEN_TICKS_MASK : 0;
         for (int i = 0; i < mGroups.size(); i++) {
             final CallbackGroup group = mGroups.valueAt(i);
             if (!group.isEmpty()) {
@@ -385,10 +373,6 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
                 drawable.invalidateSelf();
             }
             mDrawablesToInvalidate30fps.clear();
-            for (View view : mViewsToInvalidate30fps) {
-                view.invalidate();
-            }
-            mViewsToInvalidate30fps.clear();
         }
 
         mCounter = (mCounter + ticks) % TARGET_FPS;

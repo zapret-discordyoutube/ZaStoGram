@@ -2430,7 +2430,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return;
         }
         raiseChat = chatActivity;
-        if (!sensorsStarted) {
+        if (!sensorsStarted && org.telegram.zastogram.power.RaiseSensors.areNeeded(playingMessageObject)) {
             gravity[0] = gravity[1] = gravity[2] = 0;
             linearAcceleration[0] = linearAcceleration[1] = linearAcceleration[2] = 0;
             gravityFast[0] = gravityFast[1] = gravityFast[2] = 0;
@@ -2468,6 +2468,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 stopRecording(fromChat ? 2 : 0, false, 0, false, 0);
             }
         }
+        if (!sensorsStarted && raiseChat == chatActivity) raiseChat = null; // ZaStoGram: a chat opened without the sensors (RaiseSensors)
         if (!sensorsStarted || ignoreOnPause || accelerometerSensor == null && (gravitySensor == null || linearAcceleration == null) || proximitySensor == null || raiseChat != chatActivity) {
             return;
         }

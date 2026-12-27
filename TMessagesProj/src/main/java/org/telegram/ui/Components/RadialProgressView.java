@@ -21,8 +21,8 @@ import androidx.annotation.Keep;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.zastogram.power.LoadingFrames;
 
 import java.util.HashSet;
 
@@ -165,10 +165,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
 
     private void updateAnimation() {
         long newTime = System.currentTimeMillis();
-        long dt = newTime - lastUpdateTime;
-        if (dt > 34) {
-            dt = 17;
-        }
+        long dt = LoadingFrames.limitFrameTime(newTime - lastUpdateTime);
         lastUpdateTime = newTime;
         updateAnimation(dt);
     }
@@ -242,7 +239,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
             }
             currentCircleLength = Math.max(4, 360 * animatedProgress);
         }
-        Choreographer60FpsContent.getInstance().postInvalidateLoading(this);
+        LoadingFrames.next(this);
     }
 
     public void setSize(int value) {

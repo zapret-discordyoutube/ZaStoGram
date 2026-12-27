@@ -41,12 +41,16 @@ refuse(clock, r"private Choreographer60FpsContent\(\) \{\s*mChoreographer\.postF
 need(JAVA / "ui/Components/EllipsizeSpanAnimator.java", "new StatusDots(ellSpans, ellipsizedViews)",
      why='the dots of "Connecting..." must not draw the window at the full rate of the display')
 refuse(JAVA / "ui/Components/EllipsizeSpanAnimator.java", r"ValueAnimator\.of", "the same")
-need(JAVA / "ui/Components/RadialProgressView.java", "stoppedByAlpha = true;", "postInvalidateLoading(this)",
+need(JAVA / "ui/Components/RadialProgressView.java", "stoppedByAlpha = true;", "LoadingFrames.next(this)",
      why="a transparent spinner must not ask for frames")
-need(JAVA / "ui/Components/FlickerLoadingView.java", "postInvalidateLoading(this)",
+need(JAVA / "ui/Components/FlickerLoadingView.java", "LoadingFrames.next(this)",
      why="loading placeholders are limited to 60 fps")
 need(JAVA / "ui/Components/Premium/GLIcon/GLIconTextureView.java", "onVisibilityAggregated", "!visibleToUser",
      why="the 3D icon must not animate while it is hidden")
+need(JAVA / "ui/Cells/ChatMessageCell.java", "LoadingFrames.next(this)",
+     why="the clock of a message being sent does not draw the chat at the full rate")
+need(JAVA / "messenger/MediaController.java", "RaiseSensors.areNeeded(playingMessageObject)",
+     why="an open chat must not listen to the motion sensors while no voice message plays")
 need(JAVA / "ui/IntroActivity.java", "if (drawPaused) {", "drawPaused = true;",
      why="the 3D logo must not be drawn behind another app")
 

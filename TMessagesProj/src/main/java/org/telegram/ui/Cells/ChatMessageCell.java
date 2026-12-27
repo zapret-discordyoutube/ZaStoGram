@@ -22618,7 +22618,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (useScale) {
                 canvas.restore();
             }
-            invalidate();
+            org.telegram.zastogram.power.LoadingFrames.next(this); // ZaStoGram: the clock needs no full rate
         }
         if (drawCheck2) {
             if (shouldDrawTimeOnMedia()) {
