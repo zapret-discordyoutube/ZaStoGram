@@ -140,9 +140,13 @@ def main() -> int:
     python_start = plugins.find("ensurePythonStarted();", staged_start)
     require(init_start >= 0 and staged_start > init_start and python_start > staged_start,
             "plugin metadata discovery and CPython startup must remain separate phases", errors)
-    require("if (!hasEnabledCompatiblePlugin)" in plugins
+    skipped = plugins.find("if (!hasEnabledCompatiblePlugin()) {", staged_start)
+    require(staged_start < skipped < plugins.find("queue().postRunnable(", staged_start) < python_start
             and "python startup skipped, no enabled compatible plugins" in plugins,
             "CPython must stay unloaded when no compatible plugin is enabled", errors)
+    require(plugins.count('new DispatchQueue("zasto_plugins")') == 1
+            and "queue()" not in plugins[init_start:staged_start],
+            "without plugins their thread must not start", errors)
     require("startEnabledPlugins();" in app,
             "plugin runtime startup must happen only after Telegram initialization", errors)
 

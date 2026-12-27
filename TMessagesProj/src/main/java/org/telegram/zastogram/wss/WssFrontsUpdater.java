@@ -1,6 +1,7 @@
 package org.telegram.zastogram.wss;
 
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 
 import java.io.ByteArrayOutputStream;
@@ -42,9 +43,9 @@ public final class WssFrontsUpdater {
     private WssFrontsUpdater() {
     }
 
-    /** Called when the connection manager starts; cheap when the file is fresh or an attempt is already running. */
+    /** Called when the connection manager starts; does nothing with WSS off, cheap when the file is fresh. */
     public static void start(String configPath) {
-        if (configPath == null || configPath.isEmpty()) {
+        if (!SharedConfig.wssTransportEnabled || configPath == null || configPath.isEmpty()) {
             return;
         }
         final File target = new File(configPath, FILE_NAME);

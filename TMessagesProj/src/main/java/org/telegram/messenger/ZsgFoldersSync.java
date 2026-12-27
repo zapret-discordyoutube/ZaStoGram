@@ -1,5 +1,6 @@
 package org.telegram.messenger;
 
+import android.os.SystemClock;
 import android.util.Base64;
 import android.widget.Toast;
 
@@ -37,6 +38,7 @@ public class ZsgFoldersSync extends BaseController {
     private static final long DEBOUNCE = 4000;
     private static final long START_DELAY = 8000;
     private static final long POLL_EVERY = 15 * 60 * 1000;
+    private static final long UNUSED_CHECK_EVERY = 60 * 60 * 1000;
     private static final long RETRY_DELAY = 60 * 1000;
     private static final long INCOMPLETE_RETRY_DELAY = 5000;
     private static final int INCOMPLETE_RETRIES = 3;
@@ -71,7 +73,10 @@ public class ZsgFoldersSync extends BaseController {
     private int incompleteRetries;
     private int notifiedTooLargeKb;
     private final Runnable syncRunnable = this::sync;
+    // The poll runs only while somebody uses the folders: there are some here or in Saved Messages.
+    private boolean polling;
     private boolean missedPoll;
+    private long checkedAt;
     private final Runnable pollRunnable = new Runnable() {
         @Override
         public void run() {
@@ -79,10 +84,11 @@ public class ZsgFoldersSync extends BaseController {
                 // In the background a periodic request would wake the radio every 15 minutes
                 // for nothing: nobody looks at the folders. Catch up when the app comes back.
                 missedPoll = true;
+                polling = false;
             } else {
                 sync();
+                AndroidUtilities.runOnUIThread(this, POLL_EVERY);
             }
-            AndroidUtilities.runOnUIThread(this, POLL_EVERY);
         }
     };
 
@@ -99,14 +105,27 @@ public class ZsgFoldersSync extends BaseController {
         ZsgFolders.getInstance(currentAccount).load();
         getMessagesController().applyLocalFolders();
         schedule(START_DELAY);
-        AndroidUtilities.runOnUIThread(pollRunnable, POLL_EVERY);
     }
 
-    /** Called when the app returns to the foreground: runs the poll that was skipped in the background. */
+    /**
+     * Called when the app returns to the foreground: runs the poll that was skipped in the background, and without
+     * folders looks from time to time whether another device made the first one.
+     */
     public void onAppForeground() {
-        if (started && missedPoll) {
+        if (started && (missedPoll || !polling && checkedAt != 0 && SystemClock.elapsedRealtime() - checkedAt > UNUSED_CHECK_EVERY)) {
             missedPoll = false;
             schedule(START_DELAY / 4);
+        }
+    }
+
+    private void setPolling(boolean value) {
+        checkedAt = SystemClock.elapsedRealtime();
+        if (polling != value) {
+            polling = value;
+            AndroidUtilities.cancelRunOnUIThread(pollRunnable);
+            if (value) {
+                AndroidUtilities.runOnUIThread(pollRunnable, POLL_EVERY);
+            }
         }
     }
 
@@ -306,6 +325,7 @@ public class ZsgFoldersSync extends BaseController {
         final boolean hasFolders = desired.contains("\"uid\"");
         final boolean same = !remoteJson.isEmpty() && desired.equals(ZsgFolders.canonical(remoteJson));
         final int[] requests = new int[1];
+        setPolling(hasFolders || !best.isEmpty());
 
         if (same || (!hasFolders && best.isEmpty())) {
             deleteIds(stale, requests);

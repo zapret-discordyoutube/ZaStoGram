@@ -49,7 +49,8 @@ public class PluginsController {
     private static volatile PluginsController instance;
 
     private Context appContext;
-    private DispatchQueue queue;
+    private DispatchQueue queue; // see queue()
+    private final Object queueLock = new Object();
 
     private volatile boolean pythonStarted;
     private volatile boolean startupRequested;
@@ -74,6 +75,27 @@ public class PluginsController {
     private PluginsController() {
     }
 
+    /** The thread of the plugins: it starts with the first work, without plugins there is none. */
+    private DispatchQueue queue() {
+        synchronized (queueLock) {
+            if (queue == null) {
+                queue = new DispatchQueue("zasto_plugins");
+            }
+            return queue;
+        }
+    }
+
+    private boolean hasEnabledCompatiblePlugin() {
+        synchronized (plugins) {
+            for (PluginInfo info : plugins) {
+                if (info.enabled && isCompatible(info)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------------ lifecycle
 
     /** Called once from ApplicationLoader.onCreate(). Discovers plugins without starting Python. */
@@ -86,8 +108,6 @@ public class PluginsController {
             return;
         }
         appContext = context.getApplicationContext();
-        queue = new DispatchQueue("zasto_plugins");
-        registerAppLifecycle();
         // Build the metadata list synchronously (cheap, pure Java) so the UI is ready early.
         try {
             scanInstalled();
@@ -116,28 +136,19 @@ public class PluginsController {
 
     /** Starts the runtime after Telegram startup, and only if it has useful work to do. */
     public void startEnabledPlugins() {
-        if (appContext == null || queue == null || startupRequested) {
+        if (appContext == null || startupRequested) {
             return;
         }
         startupRequested = true;
-        queue.postRunnable(() -> {
+        if (!hasEnabledCompatiblePlugin()) {
+            FileLog.d("zasto plugins: python startup skipped, no enabled compatible plugins");
+            return;
+        }
+        queue().postRunnable(() -> {
             try {
                 List<PluginInfo> snapshot;
                 synchronized (plugins) {
                     snapshot = new ArrayList<>(plugins);
-                }
-                boolean hasEnabledCompatiblePlugin = false;
-                for (PluginInfo info : snapshot) {
-                    if (info.enabled && isCompatible(info)) {
-                        hasEnabledCompatiblePlugin = true;
-                        break;
-                    }
-                }
-                if (!hasEnabledCompatiblePlugin) {
-                    FileLog.d("zasto plugins: python startup skipped, no enabled compatible plugins");
-                    refreshRequestHooks();
-                    notifyChanged();
-                    return;
                 }
                 ensurePythonStarted();
                 awaitFirstFragment();
@@ -165,6 +176,7 @@ public class PluginsController {
             loader = Python.getInstance().getModule("_plugin_loader");
             loader.callAttr("configure", new File(appContext.getFilesDir(), "plugin_libs").getAbsolutePath());
             pythonStarted = true;
+            registerAppLifecycle();
             PluginCrashGuard.install();
         } catch (Throwable t) {
             FileLog.e("zasto plugins: failed to start python", t);
@@ -305,7 +317,7 @@ public class PluginsController {
      * engine to reload; normal ZaStoGram imports continue to use {@code .plugin}.
      */
     public void reloadPluginsFromDisk() {
-        if (appContext == null || queue == null) {
+        if (appContext == null) {
             return;
         }
         List<PluginInfo> oldSnapshot;
@@ -318,7 +330,7 @@ public class PluginsController {
             FileLog.e(t);
             return;
         }
-        queue.postRunnable(() -> {
+        queue().postRunnable(() -> {
             for (PluginInfo old : oldSnapshot) {
                 unloadPluginInternal(old);
             }
@@ -650,7 +662,7 @@ public class PluginsController {
             persistIndex();
             final PluginInfo toUnload = existing;
             final PluginInfo toLoad = meta;
-            queue.postRunnable(() -> {
+            queue().postRunnable(() -> {
                 ensurePythonStarted();
                 if (toUnload != null) {
                     unloadPluginInternal(toUnload); // unload OLD on the queue thread, never off it
@@ -705,7 +717,7 @@ public class PluginsController {
         }
         info.enabled = enabled;
         persistIndex();
-        queue.postRunnable(() -> {
+        queue().postRunnable(() -> {
             if (enabled) {
                 ensurePythonStarted();
                 if (isCompatible(info)) {
@@ -729,7 +741,7 @@ public class PluginsController {
         }
         persistIndex();
         prefs().edit().remove("enabled_" + id).apply();
-        queue.postRunnable(() -> {
+        queue().postRunnable(() -> {
             unloadPluginInternal(info);
             try {
                 File f = new File(info.filePath);
