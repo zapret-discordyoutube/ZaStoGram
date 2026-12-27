@@ -1219,7 +1219,7 @@ public class ChangeUsernameActivity extends BaseFragment {
     public void onResume() {
         super.onResume();
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        boolean animations = preferences.getBoolean("view_animations", false);
+        boolean animations = preferences.getBoolean("view_animations", true);
         if (!animations) {
             focusUsernameField(false);
         }

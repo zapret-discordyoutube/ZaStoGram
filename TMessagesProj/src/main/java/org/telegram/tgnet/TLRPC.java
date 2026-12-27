@@ -43930,7 +43930,7 @@ public class TLRPC {
 
     public static class TL_messages_translatedRichMessage extends TLObject {
         public static final int constructor = 0x4203998f;
-
+        
         public ArrayList<TL_iv.RichMessage> result = new ArrayList<>();
 
         public static TL_messages_translatedRichMessage TLdeserialize(InputSerializedData stream, int constructor, boolean exception) {

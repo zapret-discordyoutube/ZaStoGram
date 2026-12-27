@@ -6707,7 +6707,7 @@ public class ChatActivity extends BaseFragment implements
         paddingTopHeight = 0;
         botDraftHeightController.setRecyclerView(chatListView);
         invalidateChatListViewTopPadding();
-        if (MessagesController.getGlobalMainSettings().getBoolean("view_animations", false)) {
+        if (MessagesController.getGlobalMainSettings().getBoolean("view_animations", true)) {
             chatListItemAnimator = new ChatListItemAnimator(this, chatListView, themeDelegate) {
 
                 Runnable finishRunnable;

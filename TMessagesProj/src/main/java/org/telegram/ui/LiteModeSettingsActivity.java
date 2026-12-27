@@ -150,7 +150,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             } else if (item.viewType == VIEW_TYPE_SWITCH2) {
                 if (item.type == SWITCH_TYPE_SMOOTH_TRANSITIONS) {
                     SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-                    boolean animations = preferences.getBoolean("view_animations", false);
+                    boolean animations = preferences.getBoolean("view_animations", true);
                     SharedPreferences.Editor editor = preferences.edit();
                     editor.putBoolean("view_animations", !animations);
                     SharedConfig.setAnimationsEnabled(!animations);
@@ -432,7 +432,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
                 TextCell textCell = (TextCell) holder.itemView;
                 if (item.type == SWITCH_TYPE_SMOOTH_TRANSITIONS) {
                     SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-                    boolean animations = preferences.getBoolean("view_animations", false);
+                    boolean animations = preferences.getBoolean("view_animations", true);
                     textCell.setTextAndCheck(item.text, animations, false);
                 } else if (item.type == SWITCH_TYPE_PROFILE_AVATAR_BLUR) {
                     textCell.setTextAndCheck(item.text, SharedConfig.profileAvatarBlur, false);

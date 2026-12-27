@@ -411,7 +411,7 @@ public class ThemeSetUrlActivity extends BaseFragment implements NotificationCen
     public void onResume() {
         super.onResume();
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        boolean animations = preferences.getBoolean("view_animations", false);
+        boolean animations = preferences.getBoolean("view_animations", true);
         if (!animations && creatingNewTheme) {
             linkField.requestFocus();
             AndroidUtilities.showKeyboard(linkField);

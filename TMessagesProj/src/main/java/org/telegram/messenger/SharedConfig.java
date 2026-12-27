@@ -750,13 +750,6 @@ public class SharedConfig {
             }
 
             preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
-            if (!preferences.getBoolean("view_animations_opt_in_v1", false)) {
-                preferences.edit()
-                        .putBoolean("view_animations", false)
-                        .putBoolean("view_animations_opt_in_v1", true)
-                        .apply();
-                animationsEnabled = false;
-            }
             SaveToGallerySettingsHelper.load(preferences);
             mapPreviewType = preferences.getInt("mapPreviewType", 2);
             searchEngineType = preferences.getInt("searchEngineType", 0);
@@ -1978,7 +1971,7 @@ public class SharedConfig {
 
     public static boolean animationsEnabled() {
         if (animationsEnabled == null) {
-            animationsEnabled = MessagesController.getGlobalMainSettings().getBoolean("view_animations", false);
+            animationsEnabled = MessagesController.getGlobalMainSettings().getBoolean("view_animations", true);
         }
         return animationsEnabled;
     }

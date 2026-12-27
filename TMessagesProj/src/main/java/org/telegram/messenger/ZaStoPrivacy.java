@@ -109,7 +109,19 @@ public final class ZaStoPrivacy {
             GHOST_NO_ONLINE = p.getBoolean(KEY_GHOST_NO_ONLINE, false);
             GHOST_NO_TYPING = p.getBoolean(KEY_GHOST_NO_TYPING, false);
             LOCAL_PREMIUM_EMOJI = p.getBoolean(KEY_LOCAL_PREMIUM_EMOJI, true);
+            turnTransitionsOffOnce();
         } catch (Exception ignore) {
+        }
+    }
+
+    /**
+     * The transitions between screens are off until the person turns them on. The value is written once, before anybody
+     * reads it, so Telegram's own files keep their default ("true" for an absent key).
+     */
+    private static void turnTransitionsOffOnce() {
+        SharedPreferences main = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
+        if (!main.getBoolean("view_animations_opt_in_v1", false)) {
+            main.edit().putBoolean("view_animations", false).putBoolean("view_animations_opt_in_v1", true).apply();
         }
     }
 

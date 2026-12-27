@@ -2071,7 +2071,7 @@ public class ItemOptions {
             }
         }
     }
-
+    
     private Integer gapBackgroundColor;
     public ItemOptions setGapBackgroundColor(int color) {
         gapBackgroundColor = color;
