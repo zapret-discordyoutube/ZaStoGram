@@ -89,6 +89,7 @@ import org.telegram.ui.Components.TypefaceSpan;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.ViewGroupPartRenderer;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
+import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.Components.inset.WindowAnimatedInsetsProvider;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
@@ -358,7 +359,8 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         fragmentView = contentView = new FrameLayout(context) {
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
-                if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null) {
+                // ZaStoGram: nothing draws the capture with the blur off
+                if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null && GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
                     blur3_InvalidateBlur();
                     final int width = getMeasuredWidth();
                     final int height = getMeasuredHeight();
@@ -1867,7 +1869,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
     }
 
     private void blur3_InvalidateBlur() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
             return;
         }
 

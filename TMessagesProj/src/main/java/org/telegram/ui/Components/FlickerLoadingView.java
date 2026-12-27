@@ -921,7 +921,7 @@ public class FlickerLoadingView extends View implements Theme.Colorable {
             rectF.inset(dp(3.33f), dp(4));
             canvas.drawRoundRect(rectF, dp(11), dp(11), paint);
         }
-        invalidate();
+        org.telegram.messenger.utils.Choreographer60FpsContent.getInstance().postInvalidateLoading(this);
     }
 
     public void updateGradient() {

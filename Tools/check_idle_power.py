@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Guard: an idle or hidden app does not wake the processor.
+
+Telegram's own code runs animations nobody sees. Each rule below is a fix measured on 2026-12-27 (wakeups of the process
+per second with nothing touched): in the background 71 -> 1, the chat list under "Connecting..." 340 -> 8. An upstream
+merge that brings the old code back fails here.
+"""
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
+JNI = ROOT / "TMessagesProj/jni"
+
+errors = []
+
+
+def read(path):
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def need(path, *snippets, why):
+    text = read(path)
+    for snippet in snippets:
+        if snippet not in text:
+            errors.append(f"{path.relative_to(ROOT)}: missing {snippet!r}: {why}")
+
+
+def refuse(path, pattern, why):
+    if re.search(pattern, read(path)):
+        errors.append(f"{path.relative_to(ROOT)}: found {pattern!r}: {why}")
+
+
+clock = JAVA / "messenger/utils/Choreographer60FpsContent.java"
+need(clock, "private int getTicksToNextWork()", "postFrameCallbackDelayed(this, delayMs)",
+     why="the animation clock must stop without subscribers and sleep between slow ones")
+refuse(clock, r"private Choreographer60FpsContent\(\) \{\s*mChoreographer\.postFrameCallback",
+       "the animation clock must not start by itself: it wakes the main thread on every vsync for ever")
+
+need(JAVA / "ui/Components/EllipsizeSpanAnimator.java", "new StatusDots(ellSpans, ellipsizedViews)",
+     why='the dots of "Connecting..." must not draw the window at the full rate of the display')
+refuse(JAVA / "ui/Components/EllipsizeSpanAnimator.java", r"ValueAnimator\.of", "the same")
+need(JAVA / "ui/Components/RadialProgressView.java", "stoppedByAlpha = true;", "postInvalidateLoading(this)",
+     why="a transparent spinner must not ask for frames")
+need(JAVA / "ui/Components/FlickerLoadingView.java", "postInvalidateLoading(this)",
+     why="loading placeholders are limited to 60 fps")
+need(JAVA / "ui/Components/Premium/GLIcon/GLIconTextureView.java", "onVisibilityAggregated", "!visibleToUser",
+     why="the 3D icon must not animate while it is hidden")
+need(JAVA / "ui/IntroActivity.java", "if (drawPaused) {", "drawPaused = true;",
+     why="the 3D logo must not be drawn behind another app")
+
+for name, source in (
+    ("ui/DialogsActivity.java", "iBlur3SourceColor"),
+    ("ui/TopicsFragment.java", "iBlur3SourceColor"),
+    ("ui/Components/EmojiView.java", "blurredBackgroundSourceColor"),
+):
+    path = JAVA / name
+    need(path, "GlassEngine.getCurrentGlassSettings().isBlurEnabled", why="no capture with the blur off")
+    for match in re.finditer(r"new BlurredBackgroundDrawableViewFactory\(([^;]*)\);", read(path)):
+        arguments = [argument.strip() for argument in match.group(1).split(",")]
+        if len(arguments) == 1 and arguments[0] != source:
+            errors.append(f"{name}: a glass factory with the only source {arguments[0]}: it is blurred with the blur off too")
+need(JAVA / "ui/GroupCreateActivity.java", "GlassEngine.getCurrentGlassSettings().isBlurEnabled",
+     why="no capture with the blur off")
+
+launch = read(JAVA / "ui/LaunchActivity.java")
+if "setPreferredMaxRefreshRate(getWindow())" in launch:
+    errors.append("ui/LaunchActivity.java: the main window must not pin the display at the maximum refresh rate")
+need(JAVA / "messenger/AndroidUtilities.java", "LiteMode.getValue() == 0 ? 0 : screenMaxRefreshRate",
+     why="no window asks for the maximum refresh rate with every effect off")
+
+need(JNI / "tgnet/ConnectionsManager.cpp", "PAUSED_MAX_SLEEP_MS;", 'wssPool->clear("paused")',
+     why="a paused account must not wake its network thread every second")
+
+if errors:
+    print("Idle power guard failed:")
+    for error in errors:
+        print(" -", error)
+    sys.exit(1)
+print("Idle power guard passed.")

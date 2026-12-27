@@ -118,6 +118,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private String[] messages;
     private int currentViewPagerPage;
     private EGLThread eglThread;
+    // ZaStoGram: the 3D logo is not drawn behind another app (it kept its thread and the GPU busy there)
+    private volatile boolean drawPaused;
     private long currentDate;
     private boolean justEndDragging;
     private boolean dragging;
@@ -443,6 +445,13 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     @Override
     public void onResume() {
         super.onResume();
+        if (drawPaused) {
+            drawPaused = false;
+            if (eglThread != null) {
+                eglThread.cancelRunnable(eglThread.drawRunnable);
+                eglThread.postRunnable(eglThread.drawRunnable);
+            }
+        }
         if (justCreated) {
             if (LocaleController.isRTL) {
                 viewPager.setCurrentItem(6);
@@ -459,6 +468,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     @Override
     public void onPause() {
         super.onPause();
+        drawPaused = true;
         AndroidUtilities.unlockOrientation(getParentActivity());
     }
 
@@ -877,6 +887,9 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                     maxRefreshRate = maxRate;
                 }
 
+                if (drawPaused) {
+                    return;
+                }
                 long drawMs = System.currentTimeMillis() - current;
                 postRunnable(drawRunnable, Math.max((long) (1000 / maxRefreshRate) - drawMs, 0));
             }

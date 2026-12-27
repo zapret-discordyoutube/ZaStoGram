@@ -21,6 +21,7 @@ import androidx.annotation.Keep;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.util.HashSet;
@@ -165,7 +166,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
     private void updateAnimation() {
         long newTime = System.currentTimeMillis();
         long dt = newTime - lastUpdateTime;
-        if (dt > 17) {
+        if (dt > 34) {
             dt = 17;
         }
         lastUpdateTime = newTime;
@@ -178,12 +179,12 @@ public class RadialProgressView extends View implements Theme.Colorable {
         radOffset -= count * 360;
 
         if (toCircle && toCircleProgress != 1f) {
-            toCircleProgress += 16 / 220f;
+            toCircleProgress += dt / 220f;
             if (toCircleProgress > 1f) {
                 toCircleProgress = 1f;
             }
         } else if (!toCircle && toCircleProgress != 0f) {
-            toCircleProgress -= 16 / 400f;
+            toCircleProgress -= dt / 400f;
             if (toCircleProgress < 0) {
                 toCircleProgress = 0f;
             }
@@ -241,7 +242,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
             }
             currentCircleLength = Math.max(4, 360 * animatedProgress);
         }
-        invalidate();
+        Choreographer60FpsContent.getInstance().postInvalidateLoading(this);
     }
 
     public void setSize(int value) {
@@ -265,8 +266,27 @@ public class RadialProgressView extends View implements Theme.Colorable {
         }
     }
 
+    // ZaStoGram: transparent and waiting for setAlpha() to go on
+    private boolean stoppedByAlpha;
+
+    /** Called for every way to change the alpha, View.animate() included. */
+    @Override
+    protected boolean onSetAlpha(int alpha) {
+        if (alpha > 0 && stoppedByAlpha) {
+            stoppedByAlpha = false;
+            invalidate();
+        }
+        return super.onSetAlpha(alpha);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (getAlpha() <= 0) {
+            // ZaStoGram: hidden with the alpha, e.g. in a button until it is pressed. It asked for the next frame
+            // here all the same, and the whole window was drawn at the full rate of the display for nothing.
+            stoppedByAlpha = true;
+            return;
+        }
         int x = (getMeasuredWidth() - size) / 2;
         int y = (getMeasuredHeight() - size) / 2;
         cicleRect.set(x, y, x + size, y + size);

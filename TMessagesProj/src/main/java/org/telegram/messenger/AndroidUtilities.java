@@ -2944,8 +2944,16 @@ public class AndroidUtilities {
         }
     }
 
+    /**
+     * ZaStoGram: 0 leaves the refresh rate to the system. With every effect off (or the power saving on) there is
+     * nothing to show at 120 Hz, and a window asking for it keeps the display there even when nothing moves.
+     */
+    private static float getPreferredMaxRefreshRate() {
+        return LiteMode.getValue() == 0 ? 0 : screenMaxRefreshRate;
+    }
+
     public static void setPreferredMaxRefreshRate(Window window) {
-        setPreferredMaxRefreshRate(window, screenMaxRefreshRate);
+        setPreferredMaxRefreshRate(window, getPreferredMaxRefreshRate());
     }
 
     public static void setPreferredMaxRefreshRate(Window window, float rate) {
@@ -2963,8 +2971,9 @@ public class AndroidUtilities {
 
     public static void setPreferredMaxRefreshRate(WindowManager wm, View windowView, WindowManager.LayoutParams params) {
         if (wm == null) return;
-        if (Math.abs(params.preferredRefreshRate - screenMaxRefreshRate) > 0.2) {
-            params.preferredRefreshRate = screenMaxRefreshRate;
+        final float rate = getPreferredMaxRefreshRate();
+        if (Math.abs(params.preferredRefreshRate - rate) > 0.2) {
+            params.preferredRefreshRate = rate;
             if (windowView.isAttachedToWindow()) {
                 try {
                     wm.updateViewLayout(windowView, params);

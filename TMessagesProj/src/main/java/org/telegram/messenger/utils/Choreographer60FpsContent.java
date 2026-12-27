@@ -10,6 +10,7 @@ import android.util.SparseArray;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.BuildConfig;
+import org.telegram.messenger.LiteMode;
 
 import me.vkryl.core.reference.ReferenceList;
 
@@ -19,6 +20,11 @@ import me.vkryl.core.reference.ReferenceList;
  *
  * <p>Callbacks with the same fps share a single schedule — they always fire
  * on the same tick, minimising the number of screen invalidations.
+ *
+ * <p>ZaStoGram: the clock runs only while somebody is subscribed, and between the ticks of slow
+ * subscribers (the 2 fps blinking cursor) it sleeps without asking for a vsync. Telegram's own version
+ * posts a frame callback for ever, which wakes the main thread on every vsync of the display until the
+ * process dies, in the background too.
  *
  * <p>Must be used on the main thread only.
  */
@@ -31,6 +37,15 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
 
     /** Duration of one target frame in nanoseconds (~16.67 ms). */
     private static final long FRAME_INTERVAL_NS = 1_000_000_000L / TARGET_FPS;
+
+    /** How early a vsync may come and still count as a tick: 60 Hz displays jitter around 16.67 ms. */
+    private static final long TICK_TOLERANCE_NS = 1_000_000L;
+
+    /** Work closer than this many ticks waits for the next vsync, anything later sleeps on a timer. */
+    private static final int  MIN_SLEEP_TICKS   = 3;
+
+    /** The even ticks: the schedule of the legacy 30fps drawables. */
+    private static final long EVEN_TICKS_MASK   = 0x5555555555555555L;
 
     /** Fixed schedules indexed by fps - 1. */
     private static final long[] FRAME_MASKS = buildFrameMasks();
@@ -61,12 +76,20 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
     private final ReferenceList<Drawable> mDrawablesToInvalidate      = new ReferenceList<>();
     private final ReferenceList<Drawable> mDrawablesToInvalidate30fps = new ReferenceList<>();
     private final ReferenceList<View>     mViewsToInvalidate          = new ReferenceList<>();
+    private final ReferenceList<View>     mViewsToInvalidate30fps     = new ReferenceList<>();
 
     /** Nanoseconds accumulated since the last dispatched 60fps frame. */
     private long mAccumulatedNs;
 
-    /** Timestamp of the previous VSYNC event; 0 means "not started yet". */
+    /** Timestamp of the previous VSYNC event; 0 means the clock is stopped. */
     private long mLastVsyncNs;
+
+    /** A frame callback is posted to the choreographer, right for the next vsync or with a delay. */
+    private boolean mPosted;
+    private boolean mPostedWithDelay;
+
+    /** Callbacks are running: what they add or remove is picked up when they are done. */
+    private boolean mDispatching;
 
     /** Current tick in the repeating 60-tick cycle; also used for legacy 30fps drawables. */
     private int mCounter;
@@ -86,16 +109,29 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
     public void postInvalidateDrawable(Drawable drawable) {
         checkMainThread();
         mDrawablesToInvalidate.add(drawable);
+        schedule();
     }
 
     public void postInvalidateDrawable30fps(Drawable drawable) {
         checkMainThread();
         mDrawablesToInvalidate30fps.add(drawable);
+        schedule();
     }
 
     public void postInvalidateView(View view) {
         checkMainThread();
         mViewsToInvalidate.add(view);
+        schedule();
+    }
+
+    /**
+     * ZaStoGram: the next frame of an endless loading animation, called from its onDraw() instead of invalidate(). That
+     * goes at the full rate of the display, 120 Hz and more; here it is 60 fps, and 30 with all the effects off.
+     */
+    public void postInvalidateLoading(View view) {
+        checkMainThread();
+        (LiteMode.getValue() == 0 ? mViewsToInvalidate30fps : mViewsToInvalidate).add(view);
+        schedule();
     }
 
     /**
@@ -124,6 +160,7 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
             group.runnableCallbacksOnce = new ReferenceList<>();
         }
         group.runnableCallbacksOnce.add(callback);
+        schedule();
     }
 
 
@@ -141,6 +178,7 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         fps = Math.max(1, Math.min(fps, TARGET_FPS));
         removeFrameCallback(callback); // remove from any existing group first
         getOrCreateGroup(fps).runnableCallbacks.add(callback);
+        schedule();
     }
 
     /**
@@ -158,6 +196,7 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         fps = Math.max(1, Math.min(fps, TARGET_FPS));
         removeFrameCallback(callback); // remove from any existing group first
         getOrCreateGroup(fps).callbacks.add(callback);
+        schedule();
     }
 
     /**
@@ -210,29 +249,105 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
     // ── Private implementation ────────────────────────────────────────────────
 
     private Choreographer60FpsContent() {
-        mChoreographer.postFrameCallback(this);
     }
 
     @Override
     public void doFrame(long frameTimeNanos) {
-        if (mLastVsyncNs == 0) {
-            mLastVsyncNs = frameTimeNanos;
-        } else {
-            mAccumulatedNs += frameTimeNanos - mLastVsyncNs;
-            mLastVsyncNs    = frameTimeNanos;
+        mPosted = false;
 
+        final int ticks;
+        if (mLastVsyncNs == 0) {
+            mAccumulatedNs = 0;
+            ticks = 1;
+        } else {
+            mAccumulatedNs += Math.max(0, frameTimeNanos - mLastVsyncNs);
             if (mAccumulatedNs >= FRAME_INTERVAL_NS) {
+                ticks = (int) Math.min(TARGET_FPS, mAccumulatedNs / FRAME_INTERVAL_NS);
                 mAccumulatedNs %= FRAME_INTERVAL_NS;
-                dispatchFrame(frameTimeNanos);
+            } else if (mAccumulatedNs >= FRAME_INTERVAL_NS - TICK_TOLERANCE_NS) {
+                ticks = 1;
+                mAccumulatedNs = 0;
+            } else {
+                ticks = 0;
             }
         }
+        mLastVsyncNs = frameTimeNanos;
 
+        if (ticks > 0) {
+            mDispatching = true;
+            try {
+                dispatchFrame(frameTimeNanos, ticks);
+            } finally {
+                mDispatching = false;
+            }
+        }
+        schedule();
+    }
+
+    /** Asks for the frame the subscribers need next; with no subscribers the clock stops. */
+    private void schedule() {
+        if (mDispatching || mPosted && !mPostedWithDelay) {
+            return;
+        }
+
+        final int ticks = getTicksToNextWork();
+        if (mPosted) {
+            if (ticks < 0) {
+                return; // nobody left: the posted frame comes once and stops the clock
+            }
+            mChoreographer.removeFrameCallback(this);
+            mPosted = false;
+        }
+        if (ticks < 0) {
+            mLastVsyncNs = 0;
+            return;
+        }
+
+        mPosted = true;
+        mPostedWithDelay = false;
+        if (mLastVsyncNs != 0 && ticks >= MIN_SLEEP_TICKS) {
+            // half a tick earlier, to be in time for the vsync of that tick
+            final long dueNs = mLastVsyncNs - mAccumulatedNs + (ticks + 1) * FRAME_INTERVAL_NS - FRAME_INTERVAL_NS / 2;
+            final long delayMs = (dueNs - System.nanoTime()) / 1_000_000L;
+            if (delayMs > 0) {
+                mPostedWithDelay = true;
+                mChoreographer.postFrameCallbackDelayed(this, delayMs);
+                return;
+            }
+        }
         mChoreographer.postFrameCallback(this);
     }
 
-    private void dispatchFrame(long frameTimeNanos) {
-        // All groups use a fixed schedule on the same repeating 60-tick cycle.
-        final long tickMask = 1L << mCounter;
+    /** 0 is the next tick, -1 is never. */
+    private int getTicksToNextWork() {
+        if (mViewsToInvalidate.hasReferences() || mDrawablesToInvalidate.hasReferences()) {
+            return 0;
+        }
+        long mask = mDrawablesToInvalidate30fps.hasReferences() || mViewsToInvalidate30fps.hasReferences() ? EVEN_TICKS_MASK : 0;
+        for (int i = 0; i < mGroups.size(); i++) {
+            final CallbackGroup group = mGroups.valueAt(i);
+            if (!group.isEmpty()) {
+                mask |= group.frameMask;
+            }
+        }
+        if (mask == 0) {
+            return -1;
+        }
+        for (int i = 0; i < TARGET_FPS; i++) {
+            if ((mask & (1L << ((mCounter + i) % TARGET_FPS))) != 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void dispatchFrame(long frameTimeNanos, int ticks) {
+        // All groups use a fixed schedule on the same repeating 60-tick cycle. After a sleep or a slow
+        // frame several ticks are due at once: everything of theirs fires, once.
+        long tickMask = 0;
+        for (int i = 0; i < ticks; i++) {
+            tickMask |= 1L << ((mCounter + i) % TARGET_FPS);
+        }
         for (int i = 0; i < mGroups.size(); i++) {
             CallbackGroup group = mGroups.valueAt(i);
             final boolean fire = (group.frameMask & tickMask) != 0;
@@ -265,17 +380,18 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         mDrawablesToInvalidate.clear();
 
         // Legacy 30fps drawables.
-        if (mCounter % 2 == 0) {
+        if ((tickMask & EVEN_TICKS_MASK) != 0) {
             for (Drawable drawable : mDrawablesToInvalidate30fps) {
                 drawable.invalidateSelf();
             }
             mDrawablesToInvalidate30fps.clear();
+            for (View view : mViewsToInvalidate30fps) {
+                view.invalidate();
+            }
+            mViewsToInvalidate30fps.clear();
         }
 
-        mCounter++;
-        if (mCounter == TARGET_FPS) {
-            mCounter = 0;
-        }
+        mCounter = (mCounter + ticks) % TARGET_FPS;
     }
 
     private CallbackGroup getOrCreateGroup(int fps) {
@@ -362,6 +478,11 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
 
         CallbackGroup(long frameMask) {
             this.frameMask = frameMask;
+        }
+
+        boolean isEmpty() {
+            return callbacks.isEmpty() && runnableCallbacks.isEmpty()
+                    && (runnableCallbacksOnce == null || runnableCallbacksOnce.isEmpty());
         }
     }
 

@@ -708,6 +708,33 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
     }
 
 
+    // ZaStoGram: the view, its parents and the window are visible
+    private boolean visibleToUser;
+
+    /**
+     * The idle animation goes only while it can be seen. It is a chain of animators, each starts the next one: on a
+     * hidden page or behind another app it kept waking the main thread on every frame.
+     */
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (visibleToUser == isVisible) {
+            return;
+        }
+        visibleToUser = isVisible;
+        if (isVisible) {
+            scheduleIdleAnimation(idleDelay);
+        } else {
+            cancelIdleAnimation();
+            cancelAnimatons();
+            if (mRenderer != null) {
+                mRenderer.angleX = 0;
+                mRenderer.angleY = 0;
+                mRenderer.angleX2 = 0;
+            }
+        }
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -755,7 +782,7 @@ public class GLIconTextureView extends TextureView implements TextureView.Surfac
 
     public void scheduleIdleAnimation(long time) {
         AndroidUtilities.cancelRunOnUIThread(idleAnimation);
-        if (dialogIsVisible || !idleAnimationEnabled) {
+        if (dialogIsVisible || !idleAnimationEnabled || !visibleToUser) {
             return;
         }
         AndroidUtilities.runOnUIThread(idleAnimation, time);

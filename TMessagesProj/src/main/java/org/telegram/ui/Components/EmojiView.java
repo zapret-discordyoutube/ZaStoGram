@@ -2879,7 +2879,7 @@ public class EmojiView extends FrameLayout implements
             blurredBackgroundSourceRenderNode.setUnderSource(blurredBackgroundSourceColor);
             blurredBackgroundSourceRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
 
-            blurredBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(blurredBackgroundSourceRenderNode);
+            blurredBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(blurredBackgroundSourceRenderNode, blurredBackgroundSourceRenderNode, blurredBackgroundSourceColor);
             blurredBackgroundDrawableFactory.setLiquidGlassEffectAllowed(true);
             blurredBackgroundDrawableFactory.setOutset(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? dp(8) : dp(48));
             blurredBackgroundDrawableFactory.setGlassEngine(glassEngine);
@@ -4683,6 +4683,9 @@ public class EmojiView extends FrameLayout implements
         if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
             GlassPositionsArray glassPositionsArray = glassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged();
             scrollableViewNoiseSuppressor.setupRenderNodes(glassPositionsArray);
+        }
+        if (!GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            return; // ZaStoGram: nothing draws the capture with the blur off
         }
 
         scrollableViewNoiseSuppressor.invalidateResultRenderNodes(blurCaptureMethod, getWidth(),getHeight());

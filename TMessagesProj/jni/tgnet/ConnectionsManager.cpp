@@ -55,6 +55,8 @@ static bool done = false;
 namespace {
 const int64_t TL_UNMAPPED_CONSTRUCTOR_LOG_INTERVAL_MS = 30 * 1000;
 const int64_t TL_UNMAPPED_SUMMARY_INTERVAL_MS = 60 * 1000;
+// The longest sleep of the network thread of a paused account with nothing to wait for.
+const int32_t PAUSED_MAX_SLEEP_MS = 60 * 1000;
 
 struct UnmappedConstructorDebugStats {
     int64_t lastLogTime = 0;
@@ -240,6 +242,20 @@ ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
 }
 
 int ConnectionsManager::callEvents(int64_t now) {
+    int32_t sleepTime = 1000;
+    if (networkPaused) {
+        if (!engineMode && (!pushConnectionEnabled || lastPushPingTime == 0) && activeConnections.empty()) {
+            // ZaStoGram: no push connection to keep alive (it is off, or the account is not signed in). Telegram takes
+            // this for an overdue ping and wakes the thread of every account once a second for as long as the process
+            // lives. A task or a socket wakes epoll by itself, so sleep.
+            sleepTime = PAUSED_MAX_SLEEP_MS;
+        } else {
+            auto timeToPushPing = (int32_t) ((sendingPushPing ? 30000 : nextPingTimeOffset) - llabs(now - lastPushPingTime));
+            if (timeToPushPing > 0) {
+                sleepTime = timeToPushPing;
+            }
+        }
+    }
     if (!events.empty()) {
         for (auto iter = events.begin(); iter != events.end();) {
             EventObject *eventObject = (*iter);
@@ -247,19 +263,12 @@ int ConnectionsManager::callEvents(int64_t now) {
                 iter = events.erase(iter);
                 eventObject->onEvent(0);
             } else {
-                int diff = (int) (eventObject->time - now);
-                return diff > 1000 || diff < 0 ? 1000 : diff;
+                int64_t diff = eventObject->time - now;
+                return diff > sleepTime ? sleepTime : (int) diff;
             }
         }
     }
-    if (!networkPaused) {
-        return 1000;
-    }
-    auto timeToPushPing = (int32_t) ((sendingPushPing ? 30000 : nextPingTimeOffset) - llabs(now - lastPushPingTime));
-    if (timeToPushPing <= 0) {
-        return 1000;
-    }
-    return timeToPushPing;
+    return sleepTime;
 }
 
 void ConnectionsManager::checkPendingTasks() {
@@ -409,6 +418,8 @@ void ConnectionsManager::select() {
                 }
             }
             networkPaused = true;
+            // The spare sockets are of no use until the app is back; the next tick may be minutes away.
+            wssPool->clear("paused");
             return;
         } else {
             lastPauseTime = now;

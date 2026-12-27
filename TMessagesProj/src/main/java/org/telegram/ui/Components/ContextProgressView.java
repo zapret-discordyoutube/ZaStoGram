@@ -105,6 +105,6 @@ public class ContextProgressView extends View implements Theme.Colorable {
         cicleRect.set(x, y, x + AndroidUtilities.dp(18), y + AndroidUtilities.dp(18));
         canvas.drawCircle(getMeasuredWidth() / 2, getMeasuredHeight() / 2, AndroidUtilities.dp(9), innerPaint);
         canvas.drawArc(cicleRect, -90 + radOffset, 90, false, outerPaint);
-        invalidate();
+        org.telegram.messenger.utils.Choreographer60FpsContent.getInstance().postInvalidateLoading(this);
     }
 }

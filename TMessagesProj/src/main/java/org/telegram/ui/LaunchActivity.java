@@ -7415,7 +7415,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void onConfigurationChanged(Configuration newConfig) {
         AndroidUtilities.checkDisplaySize(this, newConfig);
         orientationController.update();
-        AndroidUtilities.setPreferredMaxRefreshRate(getWindow());
+        // ZaStoGram: the main window does not ask for the maximum refresh rate. Telegram did it here, so a rotation or
+        // a theme change pinned the display at 120 Hz for as long as the app was open.
         super.onConfigurationChanged(newConfig);
         PipCoordinator.getInstance().onConfigurationChanged(newConfig);
         AndroidUtilities.resetTabletFlag();
