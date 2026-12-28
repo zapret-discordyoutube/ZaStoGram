@@ -49,6 +49,18 @@ need(JAVA / "ui/Components/Premium/GLIcon/GLIconTextureView.java", "onVisibility
      why="the 3D icon must not animate while it is hidden")
 need(JAVA / "ui/Cells/ChatMessageCell.java", "LoadingFrames.next(this)",
      why="the clock of a message being sent does not draw the chat at the full rate")
+need(JAVA / "ui/Components/MediaActionDrawable.java", "LoadingFrames.next(this)", "LoadingFrames.limitFrameTime(dt)",
+     why="a picture that waits for the network must not draw the open chat at the full rate (312 wakeups a second)")
+need(JAVA / "ui/Components/LoadingDrawable.java", "LoadingFrames.next(this)", why="loading placeholders are limited to 60 fps")
+need(JAVA / "ui/Stories/UploadingDotsSpannable.java", "LoadingFrames.nextUnlessStill(parent)",
+     why="the dots of a story being sent do not draw at the full rate")
+need(JAVA / "ui/Components/spoilers/SpoilerEffect2.java", "LoadingFrames.pauseThread()",
+     why="the spoiler over a picture has its own drawing thread")
+need(JAVA / "ui/Components/StatusDrawable.java", "LiteMode.getValue() == 0) return;",
+     why='with the effects off "typing" stands still')
+need(JAVA / "messenger/SharedConfig.java", "zastogram.power.Motion.apply()",
+     why='the "Animations" switch turns every animation off')
+need(JAVA / "ui/Components/AnimatedFloat.java", "zastogram.power.Motion.isOff()", why="the same")
 need(JAVA / "messenger/MediaController.java", "RaiseSensors.areNeeded(playingMessageObject)",
      why="an open chat must not listen to the motion sensors while no voice message plays")
 need(JAVA / "ui/IntroActivity.java", "if (drawPaused) {", "drawPaused = true;",

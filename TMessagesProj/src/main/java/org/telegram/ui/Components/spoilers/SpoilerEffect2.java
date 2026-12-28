@@ -370,6 +370,7 @@ public class SpoilerEffect2 {
 
                 checkResize();
                 drawFrame((float) dt);
+                org.telegram.zastogram.power.LoadingFrames.pauseThread(); // ZaStoGram: with the effects off 2 frames a second
 
                 AndroidUtilities.cancelRunOnUIThread(this.invalidate);
                 AndroidUtilities.runOnUIThread(this.invalidate);

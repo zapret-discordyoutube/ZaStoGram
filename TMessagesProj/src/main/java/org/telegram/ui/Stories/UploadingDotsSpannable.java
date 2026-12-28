@@ -75,7 +75,7 @@ public class UploadingDotsSpannable extends ReplacementSpan {
             canvas.drawCircle(cx, cy, textThickness, paint);
         }
         if (parent != null) {
-            parent.invalidate();
+            org.telegram.zastogram.power.LoadingFrames.nextUnlessStill(parent); // ZaStoGram: not at the full rate of the display
         }
     }
 

@@ -49,9 +49,17 @@ public final class FileOpen {
      * while the same file installs from Downloads. Copies it there first and opens the MediaStore entry instead.
      */
     public static boolean apkThroughDownloads(File f, String fileName, Activity activity) {
-        if (Build.VERSION.SDK_INT < 29 || activity == null || !"xiaomi".equalsIgnoreCase(Build.MANUFACTURER)) {
-            return false;
-        }
+        final boolean throughDownloads = Build.VERSION.SDK_INT >= 29 && activity != null && "xiaomi".equalsIgnoreCase(Build.MANUFACTURER);
+        return ApkInstall.update(f, activity, () -> {
+            if (throughDownloads) {
+                copyToDownloads(f, fileName, activity);
+            } else {
+                openInstaller(null, f, activity);
+            }
+        }) || throughDownloads && copyToDownloads(f, fileName, activity);
+    }
+
+    private static boolean copyToDownloads(File f, String fileName, Activity activity) {
         final String name = fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".apk") ? fileName : f.getName();
         Utilities.globalQueue.postRunnable(() -> {
             final ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
@@ -85,17 +93,19 @@ public final class FileOpen {
                 saved = null;
             }
             final Uri uri = saved;
-            AndroidUtilities.runOnUIThread(() -> {
-                final Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                intent.setDataAndType(uri != null ? uri : FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), APK_MIME_TYPE);
-                try {
-                    activity.startActivityForResult(intent, 500);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-            });
+            AndroidUtilities.runOnUIThread(() -> openInstaller(uri, f, activity));
         });
         return true;
+    }
+
+    private static void openInstaller(Uri uri, File f, Activity activity) {
+        final Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        intent.setDataAndType(uri != null ? uri : FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), APK_MIME_TYPE);
+        try {
+            activity.startActivityForResult(intent, 500);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
     }
 }

@@ -1,5 +1,8 @@
 package org.telegram.zastogram.power;
 
+import android.graphics.drawable.Drawable;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 
 import org.telegram.messenger.LiteMode;
@@ -20,9 +23,16 @@ public final class LoadingFrames {
 
     private static final ReferenceList<View> views = new ReferenceList<>();
     private static final ReferenceList<View> steppedViews = new ReferenceList<>();
+    private static final ReferenceList<Drawable> steppedDrawables = new ReferenceList<>();
     // fields: the choreographer keeps weak references
     private static final Runnable flush = () -> invalidate(views);
     private static final Runnable flushStepped = () -> invalidate(steppedViews);
+    private static final Runnable flushDrawables = () -> {
+        for (Drawable drawable : steppedDrawables) {
+            drawable.invalidateSelf();
+        }
+        steppedDrawables.clear();
+    };
 
     private LoadingFrames() {
     }
@@ -34,6 +44,34 @@ public final class LoadingFrames {
         list.add(view);
         if (first) {
             Choreographer60FpsContent.getInstance().addFrameCallbackOnce(stepped ? flushStepped : flush, stepped ? STEP_FPS : FPS);
+        }
+    }
+
+    public static void next(Drawable drawable) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            drawable.invalidateSelf();
+        } else if (LiteMode.getValue() != 0) {
+            Choreographer60FpsContent.getInstance().postInvalidateDrawable(drawable);
+        } else {
+            final boolean first = !steppedDrawables.hasReferences();
+            steppedDrawables.add(drawable);
+            if (first) {
+                Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flushDrawables, STEP_FPS);
+            }
+        }
+    }
+
+    /** For an animation that means nothing standing still: with all the effects off it does not move. */
+    public static void nextUnlessStill(View view) {
+        if (LiteMode.getValue() != 0) {
+            next(view);
+        }
+    }
+
+    /** The same for a thread that draws by itself. */
+    public static void pauseThread() {
+        if (LiteMode.getValue() == 0) {
+            SystemClock.sleep(1000 / STEP_FPS);
         }
     }
 

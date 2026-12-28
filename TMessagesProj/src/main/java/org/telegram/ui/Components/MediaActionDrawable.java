@@ -858,9 +858,7 @@ public class MediaActionDrawable extends Drawable {
 
         long newTime = System.currentTimeMillis();
         long dt = newTime - lastAnimationTime;
-        if (dt > 17) {
-            dt = 17;
-        }
+        dt = org.telegram.zastogram.power.LoadingFrames.limitFrameTime(dt); // ZaStoGram: it was 17
         lastAnimationTime = newTime;
 
         if (currentIcon == ICON_CANCEL || currentIcon == ICON_CANCEL_FILL || currentIcon == ICON_NONE && nextIcon == ICON_CANCEL_FILL || currentIcon == ICON_EMPTY || currentIcon == ICON_CANCEL_PERCENT) {
@@ -880,7 +878,7 @@ public class MediaActionDrawable extends Drawable {
                     }
                 }
             }
-            invalidateSelf();
+            org.telegram.zastogram.power.LoadingFrames.next(this); // ZaStoGram: not at the full rate of the display
         }
 
         if (animatingTransition) {

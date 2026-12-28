@@ -1967,6 +1967,7 @@ public class SharedConfig {
 
     public static void setAnimationsEnabled(boolean b) {
         animationsEnabled = b;
+        org.telegram.zastogram.power.Motion.apply(); // ZaStoGram: the switch turns every animation off
     }
 
     public static boolean animationsEnabled() {

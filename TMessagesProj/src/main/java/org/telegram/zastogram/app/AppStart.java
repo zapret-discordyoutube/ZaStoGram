@@ -1,5 +1,6 @@
 package org.telegram.zastogram.app;
 
+import android.app.Application;
 import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.Intent;
@@ -9,6 +10,8 @@ import android.os.Build;
 
 import androidx.annotation.NonNull;
 
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.DeviceResourcePolicy;
 import org.telegram.messenger.FileLog;
@@ -18,11 +21,22 @@ import org.telegram.messenger.ProcessExitDiagnostics;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.ZaStoPrivacy;
 import org.telegram.plugins.PluginsController;
+import org.telegram.zastogram.power.Motion;
+
+import java.util.regex.Pattern;
 
 /** What ZaStoGram adds to the start of the process, called from ApplicationLoader. */
 public final class AppStart {
 
+    /** What the chat list prepares for other screens waits until the start is over; they make it themselves when opened sooner. */
+    public static final long LATER_MS = 4000;
+
     private AppStart() {
+    }
+
+    /** The pattern of links (AndroidUtilities.WEB_URL): the longest work of the static start of the app. */
+    public static void compileWebUrl(String regex) {
+        new Thread(() -> AndroidUtilities.WEB_URL = Pattern.compile(regex), "webUrlPattern").start();
     }
 
     /** First of all, before anybody reads the settings and before the first line of the log. */
@@ -57,6 +71,7 @@ public final class AppStart {
 
     /** After Telegram's accounts and databases. */
     public static void afterInit() {
+        Motion.init((Application) ApplicationLoader.applicationContext);
         try {
             PluginsController.getInstance().startEnabledPlugins();
         } catch (Throwable t) {

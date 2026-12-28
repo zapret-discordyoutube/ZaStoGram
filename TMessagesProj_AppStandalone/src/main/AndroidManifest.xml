@@ -25,5 +25,12 @@
             android:exported="true"
             android:foregroundServiceType="dataSync|remoteMessaging"
         />
+
+        <!-- ZaStoGram -->
+        <receiver android:name="org.telegram.zastogram.update.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

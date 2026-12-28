@@ -287,7 +287,7 @@ public class ApplicationLoader extends Application {
         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
         // frame does not wait for it.
         AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
-            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+            // ZaStoGram: no WidgetSandboxSession.prewarmEngine(applicationContext), the process of the widgets starts with the first one
             org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
         }), 3000);
         org.telegram.zastogram.app.AppStart.afterInit(); // ZaStoGram

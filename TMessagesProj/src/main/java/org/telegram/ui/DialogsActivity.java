@@ -3135,7 +3135,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         maximumVelocity = ViewConfiguration.get(context).getScaledMaximumFlingVelocity();
 
-        AndroidUtilities.runOnUIThread(() -> Theme.createChatResources(context, false));
+        AndroidUtilities.runOnUIThread(() -> Theme.createChatResources(context, false), org.telegram.zastogram.app.AppStart.LATER_MS); // ZaStoGram: not before the first frame
 
         authHintCell = null;
         activeGiftAuctionsHintCell = null;
@@ -7393,7 +7393,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             canShowStoryHint = false;
             storyHint.show();
         }
-        AndroidUtilities.runOnUIThread(this::createSearchViewPager, 200);
+        AndroidUtilities.runOnUIThread(this::createSearchViewPager, org.telegram.zastogram.app.AppStart.LATER_MS); // ZaStoGram: 200, during the start
     }
 
     private void showArchiveHelp() {

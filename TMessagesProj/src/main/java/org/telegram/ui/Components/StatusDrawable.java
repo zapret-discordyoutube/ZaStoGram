@@ -20,6 +20,7 @@ public abstract class StatusDrawable extends Drawable {
     public abstract void setColor(int color);
 
     public void invalidateLimited() {
+        if (org.telegram.messenger.LiteMode.getValue() == 0) return; // ZaStoGram: with the effects off "typing" stands still
         Choreographer60FpsContent.getInstance().postInvalidateDrawable30fps(this);
     }
 }

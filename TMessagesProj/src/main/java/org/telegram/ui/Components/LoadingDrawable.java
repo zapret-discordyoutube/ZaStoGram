@@ -362,7 +362,7 @@ public class LoadingDrawable extends Drawable {
         }
 
         if (!isDisappeared()) {
-            invalidateSelf();
+            org.telegram.zastogram.power.LoadingFrames.next(this); // ZaStoGram: not at the full rate of the display
         }
     }
 

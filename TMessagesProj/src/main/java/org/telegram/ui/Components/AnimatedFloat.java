@@ -147,7 +147,7 @@ public class AnimatedFloat {
     }
 
     public float set(float mustBe, boolean force) {
-        if (force || transitionDuration <= 0 || firstSet) {
+        if (force || transitionDuration <= 0 || firstSet || org.telegram.zastogram.power.Motion.isOff()) { // ZaStoGram
             value = targetValue = mustBe;
             transition = false;
             firstSet = false;
