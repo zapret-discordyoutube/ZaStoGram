@@ -178,6 +178,9 @@ public class PluginsActivity extends BaseFragment implements NotificationCenter.
      * Called on the UI thread from AndroidUtilities.openForView.
      */
     public static boolean offerInstall(android.app.Activity activity, File file) {
+        if (org.telegram.zastogram.app.Edition.explainNoPlugins(activity)) {
+            return true;
+        }
         if (activity == null || file == null || !file.exists()) {
             return false;
         }

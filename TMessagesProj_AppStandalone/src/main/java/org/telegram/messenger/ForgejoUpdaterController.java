@@ -445,8 +445,7 @@ public final class ForgejoUpdaterController {
         if (assets == null) {
             return null;
         }
-        for (String abi : Build.SUPPORTED_ABIS) {
-            String expectedName = "ZaStoGram-standalone-" + abi + ".apk";
+        for (String expectedName : org.telegram.zastogram.update.UpdateApk.names()) {
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject asset = assets.optJSONObject(i);
                 if (asset == null || !expectedName.equals(asset.optString("name", ""))) {

@@ -79,6 +79,15 @@ def main() -> int:
     ):
         require(loader, literal, "Standalone loader must fully own app updates", failures)
 
+    update_apk = read(ROOT / "TMessagesProj_AppStandalone/src/main/java/org/telegram/zastogram/update/UpdateApk.java")
+    for literal in (
+        'for (String abi : Build.SUPPORTED_ABIS)',
+        '"ZaStoGram-standalone-" + abi + suffix',
+        'wantsPlugins() ? "-plugins.apk" : ".apk"',
+        '!PluginsController.getInstance().getPlugins().isEmpty()',
+    ):
+        require(update_apk, literal, "People with plugins must get the APK with plugins, the others the usual one", failures)
+
     for literal in (
         'org.telegram.messenger.web.R.string.ZastoForgejoRepository',
         'String base = "https://git.zapret.moe/api/v1/repos/" + repository + "/releases";',
@@ -86,8 +95,7 @@ def main() -> int:
         'release.optBoolean("draft", false)',
         'release.optBoolean("prerelease", false) != expectPrerelease',
         'asset.optString("browser_download_url", "")',
-        'for (String abi : Build.SUPPORTED_ABIS)',
-        '"ZaStoGram-standalone-" + abi + ".apk"',
+        'for (String expectedName : org.telegram.zastogram.update.UpdateApk.names())',
         'candidate.releaseTag.equals(getInstalledReleaseTag())',
         'ApplicationLoader.getApplicationId().equals(packageInfo.packageName)',
         'file.length() != assetSize',

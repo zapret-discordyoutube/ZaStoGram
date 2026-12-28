@@ -4,6 +4,15 @@ apply plugin: 'org.telegram.build-app-plugin'
 def zastoReleaseIdentity = rootProject.ext.zastoReleaseIdentity
 def zastoUpdateChannel = zastoReleaseIdentity.updateChannel
 def zastoBuildNumber = zastoReleaseIdentity.buildNumber
+// -PzastoEdition: "light" has no Python and only the code that is used, "plugins" is the APK for people with plugins,
+// "full" is the same content under the usual name.
+def zastoEdition = (findProperty("zastoEdition") ?: "full").toString()
+if (!(zastoEdition in ["full", "light", "plugins"])) {
+    throw new GradleException("Unknown zastoEdition: " + zastoEdition)
+}
+def zastoHasPlugins = zastoEdition != "light"
+def zastoProguardFiles = ['../TMessagesProj/proguard-zastogram.pro'] +
+        (zastoHasPlugins ? ['../TMessagesProj/proguard-zastogram-plugins.pro'] : [])
 def zastoApplicationId = zastoUpdateChannel == "dev" ? "${APP_PACKAGE}.dev" : APP_PACKAGE
 def zastoApplicationName = zastoUpdateChannel == "dev" ? "ZaStoGram Dev" : "ZaStoGram"
 
@@ -102,6 +111,9 @@ android {
 
     androidResources {
         noCompress += "pack"
+        if (!zastoHasPlugins) {
+            ignoreAssetsPatterns.add("!<dir>chaquopy")
+        }
         localeFilters += ["zz"]
     }
 
@@ -124,6 +136,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            if (!zastoHasPlugins) {
+                excludes.addAll(["**/libpython3*.so", "**/lib*_python.so", "**/libchaquopy_java.so", "**/libpine.so"])
+            }
         }
     }
 
@@ -147,9 +162,10 @@ android {
             // ZaStoGram plugins look up Telegram resources by name at runtime, so
             // resource shrinking stays off: code-unreferenced drawables/strings
             // must survive in the standalone APK.
-            shrinkResources false
+            shrinkResources !zastoHasPlugins
             multiDexEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
+            proguardFiles(*zastoProguardFiles)
             ndk.debugSymbolLevel = 'FULL'
         }
     }
@@ -232,6 +248,7 @@ android {
         // Keep identity in resources rather than BuildConfig. BuildConfig always embeds the
         // changing VERSION_CODE, which would invalidate the expensive R8 output each release.
         resValue "string", "ZastoUpdateChannel", zastoUpdateChannel
+        resValue "string", "ZastoEdition", zastoEdition
         resValue "string", "ZastoReleaseTag", zastoReleaseIdentity.releaseTag
         resValue "string", "ZastoForgejoRepository", zastoReleaseIdentity.forgejoRepository
         resValue "integer", "ZastoBuildNumber", zastoBuildNumber.toString()
@@ -311,7 +328,7 @@ zastoStandaloneAbiApks.each { flavor, spec ->
                 archive.close()
             }
 
-            if (!foreignEntries.isEmpty() || !hasExpectedNative || !hasExpectedChaquopy) {
+            if (!foreignEntries.isEmpty() || !hasExpectedNative || hasExpectedChaquopy != zastoHasPlugins) {
                 throw new GradleException(
                         "APK ABI isolation failed for ${apkFile}: foreign ABI payload=${foreignEntries.take(12)}, " +
                                 "expected native=${hasExpectedNative}, expected Chaquopy=${hasExpectedChaquopy}"

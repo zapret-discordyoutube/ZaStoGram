@@ -938,6 +938,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 presentSettingFragment(new ZaStoPrivacySettingsActivity());
                 break;
             case 1003:
+                if (org.telegram.zastogram.app.Edition.explainNoPlugins(getParentActivity())) break;
                 presentSettingFragment(new org.telegram.ui.Plugins.PluginsActivity());
                 break;
             case 1004:

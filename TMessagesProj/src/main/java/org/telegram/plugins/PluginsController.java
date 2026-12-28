@@ -14,6 +14,7 @@ import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.zastogram.app.Edition;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -86,6 +87,9 @@ public class PluginsController {
     }
 
     private boolean hasEnabledCompatiblePlugin() {
+        if (!Edition.hasPlugins()) {
+            return false;
+        }
         synchronized (plugins) {
             for (PluginInfo info : plugins) {
                 if (info.enabled && isCompatible(info)) {
@@ -166,7 +170,7 @@ public class PluginsController {
     }
 
     private synchronized void ensurePythonStarted() {
-        if (pythonStarted) {
+        if (pythonStarted || !Edition.hasPlugins()) {
             return;
         }
         try {

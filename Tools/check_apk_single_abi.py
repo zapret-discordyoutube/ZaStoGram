@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -61,8 +62,10 @@ def main() -> int:
         failures.append(f"foreign ABI payload is present:\n  {sample}{suffix}")
     if not seen_expected_native:
         failures.append(f"no native libraries found for expected ABI {expected_abi}")
-    if not seen_expected_chaquopy:
-        failures.append(f"no Chaquopy bootstrap runtime found for expected ABI {expected_abi}")
+    # The light edition (-PzastoEdition=light) is the APK without Python.
+    light = os.environ.get("ORG_GRADLE_PROJECT_zastoEdition") == "light"
+    if seen_expected_chaquopy == light:
+        failures.append(f"Python in the light APK" if light else f"no Chaquopy bootstrap runtime found for expected ABI {expected_abi}")
 
     if failures:
         print(f"APK ABI isolation check failed for {apk}:", file=sys.stderr)

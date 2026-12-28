@@ -49,10 +49,10 @@ public class NotificationsService extends Service {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationManager != null) {
                 NotificationChannel channel = new NotificationChannel(
                         CHANNEL_ID,
-                        getString(R.string.NotificationsBackgroundConnectionChannel),
+                        LocaleController.getString(R.string.NotificationsBackgroundConnectionChannel),
                         NotificationManager.IMPORTANCE_LOW
                 );
-                channel.setDescription(getString(R.string.NotificationsBackgroundConnectionChannelInfo));
+                channel.setDescription(LocaleController.getString(R.string.NotificationsBackgroundConnectionChannelInfo));
                 channel.setShowBadge(false);
                 notificationManager.createNotificationChannel(channel);
             }
@@ -68,8 +68,8 @@ public class NotificationsService extends Service {
             );
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                     .setSmallIcon(R.drawable.notification)
-                    .setContentTitle(getString(R.string.AppName))
-                    .setContentText(getString(R.string.NotificationsBackgroundConnectionActive))
+                    .setContentTitle(LocaleController.getString(R.string.AppName))
+                    .setContentText(LocaleController.getString(R.string.NotificationsBackgroundConnectionActive))
                     .setContentIntent(contentIntent)
                     .setCategory(NotificationCompat.CATEGORY_SERVICE)
                     .setPriority(NotificationCompat.PRIORITY_LOW)

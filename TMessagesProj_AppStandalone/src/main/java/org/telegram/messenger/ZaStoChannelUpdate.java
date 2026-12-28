@@ -243,8 +243,7 @@ final class ZaStoChannelUpdate implements NotificationCenter.NotificationCenterD
                 }
             }
             TLRPC.Document found = null;
-            for (String abi : android.os.Build.SUPPORTED_ABIS) {
-                final String name = "ZaStoGram-standalone-" + abi + ".apk";
+            for (String name : org.telegram.zastogram.update.UpdateApk.names()) {
                 for (TLRPC.Message other : messages) {
                     boolean sameAlbum = message.grouped_id != 0 ? other.grouped_id == message.grouped_id : other == message;
                     if (sameAlbum && other.media instanceof TLRPC.TL_messageMediaDocument && other.media.document != null
