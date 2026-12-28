@@ -181,7 +181,7 @@ def check_library_gradle(gradle_text: str) -> list[str]:
         'System.getenv("ZASTO_ABI_FILTER")',
         'System.getenv("ZASTO_ABI_FILTERS")',
         "zastoSingleAbiFilter != zastoTaskAbiFilter",
-        "abiFilters(*(zastoRequestedAbiFilter ? [zastoRequestedAbiFilter] : zastoAllNativeAbis))",
+        "abiFilters(*(zastoRequestedAbiFilter ? [zastoRequestedAbiFilter] : (zastoSplitAbis ?: zastoAllNativeAbis)))",
         "CMAKE_C_COMPILER_LAUNCHER=ccache",
         "CMAKE_CXX_COMPILER_LAUNCHER=ccache",
     ]
