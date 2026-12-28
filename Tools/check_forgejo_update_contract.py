@@ -84,7 +84,7 @@ def main() -> int:
         'for (String abi : Build.SUPPORTED_ABIS)',
         '"ZaStoGram-standalone-" + abi + suffix',
         'wantsPlugins() ? "-plugins.apk" : ".apk"',
-        '!PluginsController.getInstance().getPlugins().isEmpty()',
+        '"full".equals(edition) && !PluginsController.getInstance().getPlugins().isEmpty()',
     ):
         require(update_apk, literal, "People with plugins must get the APK with plugins, the others the usual one", failures)
 

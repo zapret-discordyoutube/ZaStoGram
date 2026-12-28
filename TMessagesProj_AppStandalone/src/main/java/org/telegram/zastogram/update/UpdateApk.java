@@ -25,9 +25,13 @@ public final class UpdateApk {
         return names;
     }
 
-    /** The person chose the APK with the plugins, or has some installed. */
+    /**
+     * The update is of the same kind as the installed APK: the person chose it, even if files of plugins are left from
+     * before. The full APK (one for all, before there were two) gives way to the kind the person needs.
+     */
     private static boolean wantsPlugins() {
         final String edition = ApplicationLoader.applicationContext.getString(org.telegram.messenger.web.R.string.ZastoEdition);
-        return "plugins".equals(edition) || !PluginsController.getInstance().getPlugins().isEmpty();
+        return "plugins".equals(edition)
+                || "full".equals(edition) && !PluginsController.getInstance().getPlugins().isEmpty();
     }
 }
