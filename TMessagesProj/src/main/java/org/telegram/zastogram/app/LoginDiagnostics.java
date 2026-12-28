@@ -52,7 +52,7 @@ public final class LoginDiagnostics {
                 }
             }
             sb.append("; proxy=").append(proxy);
-            sb.append("; wss=").append(ConnectionsManager.isWssTransportActive() ? "on" : SharedConfig.wssTransportEnabled ? "suspended" : "off");
+            sb.append("; wss=").append(org.telegram.zastogram.net.WssRoute.isWssTransportActive() ? "on" : SharedConfig.wssTransportEnabled ? "suspended" : "off");
             if (full) {
                 sb.append("; vpn=").append(NetworkWatch.isVpnActive() ? "yes" : "no");
                 sb.append("; network=").append(ApplicationLoader.isNetworkOnline() ? "online" : "offline");

@@ -125,34 +125,8 @@ public class ConnectionsManager extends BaseController {
     public final static byte USE_IPV6_ONLY = 1;
     public final static byte USE_IPV4_IPV6_RANDOM = 2;
 
-    public final static int MT_PROXY_TLS_PROFILE_AUTO = 0;
-    public final static int MT_PROXY_TLS_PROFILE_FIREFOX = 1;
-    public final static int MT_PROXY_TLS_PROFILE_ANDROID_CHROME = 2;
-    public final static int MT_PROXY_TLS_PROFILE_YANDEX = 3;
-    public final static int MT_PROXY_TLS_PROFILE_FIREFOX_ANDROID = 4;
-    public final static int MT_PROXY_TLS_PROFILE_ANDROID_OKHTTP = 5;
-    public final static int MT_PROXY_TLS_PROFILE_AUTO_ROTATE = 6;
-    public final static int MT_PROXY_TLS_PROFILE_CHROME_MODERN = 7;
-    public final static int MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF = 0;
-    public final static int MT_PROXY_CLIENT_HELLO_FRAGMENTATION_SOFT = 1;
-    public final static int MT_PROXY_RECORD_SIZING_OFF = 0;
-    public final static int MT_PROXY_RECORD_SIZING_CONSERVATIVE = 1;
-    public final static int MT_PROXY_RECORD_SIZING_VARIED = 2;
-    public final static int MT_PROXY_TIMING_OFF = 0;
-    public final static int MT_PROXY_TIMING_GENTLE = 1;
-    public final static int MT_PROXY_TIMING_BALANCED = 2;
-    public final static int MT_PROXY_STARTUP_COVER_OFF = 0;
-    public final static int MT_PROXY_STARTUP_COVER_SOFT = 1;
-    public final static int MT_PROXY_STARTUP_COVER_STRICT = 2;
-    public final static int MT_PROXY_CONNECTION_PATTERN_OFF = 0;
-    public final static int MT_PROXY_CONNECTION_PATTERN_SOFT = 1;
-    public final static int MT_PROXY_CONNECTION_PATTERN_QUIET = 2;
-    public final static int MT_PROXY_CONNECTION_PATTERN_STRICT = 3;
-    public final static int MT_PROXY_CONNECTION_PATTERN_BROWSER = 4;
     public static final String BACKGROUND_NETWORK_ALWAYS_ON = "backgroundNetworkAlwaysOn";
 
-    private static final String MT_PROXY_TLS_PROFILE_PREFS = "mtproxy_tls_profile";
-    private static final String MT_PROXY_TLS_PROFILE_OVERRIDE = "profile_override";
     private static long lastDnsRequestTime;
 
     public final static int DEFAULT_DATACENTER_ID = Integer.MAX_VALUE;
@@ -730,7 +704,7 @@ public class ConnectionsManager extends BaseController {
             FileLog.d("selected ip strategy " + selectedStrategy);
         }
         native_setIpStrategy(currentAccount, selectedStrategy);
-        native_setWssTransportEnabled(currentAccount, isWssTransportActive());
+        native_setWssTransportEnabled(currentAccount, org.telegram.zastogram.net.WssRoute.isWssTransportActive());
         native_setNetworkAvailable(currentAccount, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), ApplicationLoader.isConnectionSlow());
     }
 
@@ -770,7 +744,7 @@ public class ConnectionsManager extends BaseController {
             }
         }
         org.telegram.zastogram.naive.WarpEntry.init();  // ZaStoGram: opt-in Cloudflare WARP entry hop
-        applyWssTransport(legacyProxyEnabled);
+        org.telegram.zastogram.net.WssRoute.applyWssTransport(legacyProxyEnabled);
         if (!legacyProxyEnabled || proxySettings.getType() != ProxySettings.Type.NAIVE) {
             org.telegram.zastogram.naive.NaiveWebProxy.apply(null);  // ZaStoGram: mini apps through a Naive entry while the chats use another transport
         }
@@ -852,59 +826,6 @@ public class ConnectionsManager extends BaseController {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             native_setRegId(a, pushString);
         }
-    }
-
-    private static boolean isMtProxySoftMuxEnabled() {
-        if (!SharedConfig.mtProxySoftMux) {
-            return false;
-        }
-        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        if (!preferences.getBoolean("proxy_enabled", false)) {
-            return false;
-        }
-        // Soft mux is an MTProto-proxy policy; a WEB proxy keeps stock Telegram behaviour.
-        ProxySettings settings = ProxySettings.fromSharedPreferences(preferences);
-        return settings.getType() == ProxySettings.Type.MTPROTO
-                && !TextUtils.isEmpty(settings.getAddress())
-                && !TextUtils.isEmpty(settings.getSecret());
-    }
-
-    // The classic pair of download connections. Soft mux folds it into one; a WEB
-    // proxy keeps it as is, because its carrier windows, not the number of
-    // connections, bound what is queued.
-    public static int getMtProxySoftMuxDownloadConnectionType(int requestIndex) {
-        if (isMtProxySoftMuxEnabled()) {
-            return ConnectionTypeDownload;
-        }
-        return (requestIndex & 1) == 0 ? ConnectionTypeDownload : ConnectionTypeDownload2;
-    }
-
-    // Upstream's wider download pool (DownloadConnectionsCount, for premium users)
-    // is only used on a direct or plain proxy route. Through a WEB proxy or with
-    // MTProxy soft mux downloads keep the classic pair.
-    public static int limitDownloadConnections(int wanted) {
-        if (wanted <= 2) {
-            return wanted;
-        }
-        if (isMtProxySoftMuxEnabled()) {
-            return 2;
-        }
-        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        if (preferences.getBoolean("proxy_enabled", false)
-                && ProxySettings.fromSharedPreferences(preferences).getType() == ProxySettings.Type.WEB) {
-            return 2;
-        }
-        return wanted;
-    }
-
-    public static int getMtProxySoftMuxUploadConnectionType(int directConnectionType) {
-        if (isMtProxySoftMuxEnabled()) {
-            return ConnectionTypeUpload;
-        }
-        // Through a WEB proxy too: the carrier's adaptive upload window, not
-        // the number of upload connections, bounds what waits in front of a
-        // chat request (WebProxyEngine).
-        return directConnectionType;
     }
 
     // Called by tgnet on its network thread right after a connect() to the WEB
@@ -1326,7 +1247,7 @@ public class ConnectionsManager extends BaseController {
         org.telegram.zastogram.naive.NaiveWebProxy.apply(hasSelectedProxy ? settings : null);  // ZaStoGram: WebViews through the Naive proxy
         // The WSS toggle is a preference, not a mode: a selected proxy only
         // suspends it, and turning the proxy off falls back to WSS again.
-        applyWssTransport(hasSelectedProxy);
+        org.telegram.zastogram.net.WssRoute.applyWssTransport(hasSelectedProxy);
         ProxyConnectionEvent.Origin activationOrigin = origin == null ? ProxyConnectionEvent.Origin.SETTINGS_CHANGE : origin;
         int activationGeneration = hasSelectedProxy ? ProxyRuntimeStateStore.noteProxySettingsActivation(activationOrigin) : 0;
         // WEB proxy keeps plain obfuscated2 to the local bridge: no FakeTLS, no
@@ -1348,122 +1269,6 @@ public class ConnectionsManager extends BaseController {
                 accountInstance.getMessagesController().checkPromoInfo(true);
             }
         }
-    }
-
-    public static void setWssTransportEnabled() {
-        applyWssTransport(SharedConfig.isProxyEnabled() && !ProxyWssFallback.isEngaged());
-    }
-
-    // The proxy stays selected in settings; only the native route drops it while
-    // ProxyWssFallback probes it in the background.
-    public static void applyWssFallbackRoute() {
-        WebProxyTransport.stop();
-        applyWssTransport(false);
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            native_setProxySettings(a, "", 1080, "", "", "", MtProxyOptions.disabled(), 0, ProxyConnectionEvent.Origin.SETTINGS_CHANGE.wireName);
-        }
-    }
-
-    private static void applyWssTransport(boolean proxyActive) {
-        boolean enabled = SharedConfig.wssTransportEnabled
-                && !proxyActive
-                && !org.telegram.zastogram.app.NetworkWatch.isVpnActive();
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            native_setWssTransportEnabled(a, enabled);
-        }
-    }
-
-    public static boolean isWssTransportActive() {
-        return SharedConfig.wssTransportEnabled
-                && (!SharedConfig.isProxyEnabled() || ProxyWssFallback.isEngaged())
-                && !org.telegram.zastogram.app.NetworkWatch.isVpnActive();
-    }
-
-    public static boolean supportsCdnFileRedirects() {
-        // Public Telegram WebSocket relays address the five regular DCs, not
-        // the separate CDN DC ids. With WSS selected, ask the source DC to
-        // serve the file through its media relay instead of redirecting it.
-        return !isWssTransportActive();
-    }
-
-    static int resolveMtProxyClientHelloFragmentationMode() {
-        return SharedConfig.mtProxyClientHelloFragmentation
-                ? MT_PROXY_CLIENT_HELLO_FRAGMENTATION_SOFT
-                : MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF;
-    }
-
-    static int resolveMtProxyConnectionPatternMode() {
-        int mode = SharedConfig.mtProxyConnectionPatternMode;
-        if (mode >= MT_PROXY_CONNECTION_PATTERN_OFF && mode <= MT_PROXY_CONNECTION_PATTERN_BROWSER) {
-            return mode;
-        }
-        return MT_PROXY_CONNECTION_PATTERN_OFF;
-    }
-
-    static int resolveMtProxyRecordSizingMode() {
-        int mode = SharedConfig.mtProxyRecordSizingMode;
-        if (mode >= MT_PROXY_RECORD_SIZING_OFF && mode <= MT_PROXY_RECORD_SIZING_VARIED) {
-            return mode;
-        }
-        return MT_PROXY_RECORD_SIZING_OFF;
-    }
-
-    static int resolveMtProxyTimingMode() {
-        int mode = SharedConfig.mtProxyTimingMode;
-        if (mode >= MT_PROXY_TIMING_OFF && mode <= MT_PROXY_TIMING_BALANCED) {
-            return mode;
-        }
-        return MT_PROXY_TIMING_OFF;
-    }
-
-    static int resolveMtProxyStartupCoverMode() {
-        int mode = SharedConfig.mtProxyStartupCoverMode;
-        if (mode >= MT_PROXY_STARTUP_COVER_OFF && mode <= MT_PROXY_STARTUP_COVER_STRICT) {
-            return mode;
-        }
-        return MT_PROXY_STARTUP_COVER_OFF;
-    }
-
-    private static int normalizeMtProxyTlsProfileOverride(int profile) {
-        if (profile == MT_PROXY_TLS_PROFILE_AUTO) {
-            return MT_PROXY_TLS_PROFILE_AUTO;
-        }
-        if (profile == MT_PROXY_TLS_PROFILE_AUTO_ROTATE) {
-            return MT_PROXY_TLS_PROFILE_AUTO_ROTATE;
-        }
-        if (profile == MT_PROXY_TLS_PROFILE_CHROME_MODERN
-                || profile == MT_PROXY_TLS_PROFILE_ANDROID_CHROME) {
-            return MT_PROXY_TLS_PROFILE_AUTO;
-        }
-        if (profile == MT_PROXY_TLS_PROFILE_FIREFOX
-                || profile == MT_PROXY_TLS_PROFILE_YANDEX
-                || profile == MT_PROXY_TLS_PROFILE_FIREFOX_ANDROID
-                || profile == MT_PROXY_TLS_PROFILE_ANDROID_OKHTTP) {
-            return profile;
-        }
-        return MT_PROXY_TLS_PROFILE_AUTO;
-    }
-
-    public static int getMtProxyTlsProfileOverride() {
-        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(MT_PROXY_TLS_PROFILE_PREFS, Context.MODE_PRIVATE);
-        return normalizeMtProxyTlsProfileOverride(preferences.getInt(MT_PROXY_TLS_PROFILE_OVERRIDE, MT_PROXY_TLS_PROFILE_AUTO));
-    }
-
-    public static void setMtProxyTlsProfileOverride(int profile) {
-        profile = normalizeMtProxyTlsProfileOverride(profile);
-        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(MT_PROXY_TLS_PROFILE_PREFS, Context.MODE_PRIVATE);
-        preferences.edit().putInt(MT_PROXY_TLS_PROFILE_OVERRIDE, profile).apply();
-    }
-
-    static int resolveMtProxyTlsProfile(String address, int port, String secret) {
-        int override = getMtProxyTlsProfileOverride();
-        if (override != MT_PROXY_TLS_PROFILE_AUTO) {
-            return override;
-        }
-        // Keep Android on the same measured-safe default as tdesktop. Exact
-        // Chromium-shaped profiles remain available as legacy IDs only and
-        // are withheld by the native wire policy as a second line of defence.
-        return MT_PROXY_TLS_PROFILE_YANDEX;
     }
 
     public static native void native_switchBackend(int currentAccount, boolean restart);

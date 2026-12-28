@@ -42,7 +42,6 @@ import java.io.OutputStreamWriter;
 import java.lang.reflect.Field;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -58,7 +57,6 @@ public class FileLog {
     private File networkFile = null;
     private File tonlibFile = null;
     private boolean initied;
-    private long lastLogRotation;
     private boolean initiing;
     public static boolean databaseIsMalformed = false;
 
@@ -358,156 +356,10 @@ public class FileLog {
             e.printStackTrace();
         }
         initied = true;
-        lastLogRotation = System.currentTimeMillis();
-        if (logQueue != null) {
-            logQueue.postRunnable(() -> pruneOldLogs(getMaxLogFiles()));
-        }
     }
 
     public static void ensureInitied() {
         getInstance().init();
-    }
-
-    // ZaStoGram — минимальный интервал между ротациями лога, чтобы быстрые
-    // переключения фон/передний план (диалоги разрешений, поворот экрана и т.п.)
-    // не плодили пустые файлы.
-    private final static long MIN_LOG_ROTATION_INTERVAL = 10_000;
-
-    /**
-     * ZaStoGram: начинает новый файл лога (и mtproto-лога), закрывая текущий.
-     * Вызывается при каждом выходе приложения на передний план, чтобы логи
-     * разных запусков не смешивались в одном файле. Защищено от дребезга.
-     */
-    public static void rotateLog() {
-        rotateLog(false);
-    }
-
-    public static void rotateLog(boolean force) {
-        if (!BuildVars.LOGS_ENABLED) {
-            return;
-        }
-        final FileLog instance = getInstance();
-        instance.init();
-        if (!instance.initied || instance.logQueue == null) {
-            return;
-        }
-        final long now = System.currentTimeMillis();
-        synchronized (FileLog.class) {
-            if (!force && now - instance.lastLogRotation < MIN_LOG_ROTATION_INTERVAL) {
-                return;
-            }
-            instance.lastLogRotation = now;
-        }
-        instance.logQueue.postRunnable(() -> instance.rotateLogInternal(force));
-    }
-
-    public static File getCurrentLogFile() {
-        FileLog instance = Instance;
-        return instance != null ? instance.currentFile : null;
-    }
-
-    // ZaStoGram — сколько последних файлов логов хранить (0 = без ограничения).
-    public static final int DEFAULT_MAX_LOG_FILES = 50;
-
-    public static int getMaxLogFiles() {
-        try {
-            return ApplicationLoader.applicationContext
-                    .getSharedPreferences("systemConfig", Context.MODE_PRIVATE)
-                    .getInt("logsMaxFiles", DEFAULT_MAX_LOG_FILES);
-        } catch (Exception e) {
-            return DEFAULT_MAX_LOG_FILES;
-        }
-    }
-
-    /**
-     * ZaStoGram: удаляет старые файлы логов, оставляя только maxFiles самых свежих.
-     * Файлы текущей живой сессии никогда не удаляются. maxFiles &lt;= 0 — без ограничения.
-     * Делает только файловые операции — можно вызывать с любого фонового потока.
-     */
-    public static void pruneOldLogs(int maxFiles) {
-        if (maxFiles <= 0) {
-            return;
-        }
-        try {
-            File dir = AndroidUtilities.getLogsDir();
-            if (dir == null) {
-                return;
-            }
-            File current = getCurrentLogFile();
-            String prefix = null;
-            if (current != null) {
-                String name = current.getName();
-                int dot = name.indexOf('.');
-                prefix = dot > 0 ? name.substring(0, dot) : name;
-            }
-            File[] arr = dir.listFiles();
-            if (arr == null) {
-                return;
-            }
-            ArrayList<File> all = new ArrayList<>();
-            for (File f : arr) {
-                if (f != null && f.isFile() && !"logs.zip".equals(f.getName())
-                        && !ProcessExitDiagnostics.isCrashReportFile(f)) {
-                    all.add(f);
-                }
-            }
-            Collections.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-            int kept = 0;
-            for (File f : all) {
-                if (kept < maxFiles) {
-                    kept++;
-                    continue;
-                }
-                if (prefix != null && f.getName().startsWith(prefix)) {
-                    continue;
-                }
-                try {
-                    f.delete();
-                } catch (Exception ignore) {
-                }
-            }
-        } catch (Throwable e) {
-            e.printStackTrace();
-        }
-    }
-
-    // Выполняется строго на logQueue, поэтому не конфликтует с записью строк лога.
-    private void rotateLogInternal(boolean diagnosticSession) {
-        try {
-            File dir = AndroidUtilities.getLogsDir();
-            if (dir == null) {
-                return;
-            }
-            if (streamWriter != null) {
-                try {
-                    streamWriter.write("-----end log-----\n");
-                    streamWriter.flush();
-                    streamWriter.close();
-                } catch (Exception ignore) {}
-            }
-            if (tlStreamWriter != null) {
-                try {
-                    tlStreamWriter.flush();
-                    tlStreamWriter.close();
-                } catch (Exception ignore) {}
-            }
-            String date = fileDateFormat.format(System.currentTimeMillis());
-            currentFile = new File(dir, date + ".txt");
-            tlRequestsFile = new File(dir, date + "_mtproto.txt");
-            currentFile.createNewFile();
-            streamWriter = new OutputStreamWriter(new FileOutputStream(currentFile));
-            streamWriter.write("-----start log " + date + "-----\n");
-            if (diagnosticSession) {
-                streamWriter.write(dateFormat.format(System.currentTimeMillis()) + " D proxy_diagnostic_session event=start reason=forced_log_rotation file=" + currentFile.getName() + "\n");
-            }
-            streamWriter.flush();
-            tlStreamWriter = new OutputStreamWriter(new FileOutputStream(tlRequestsFile));
-            tlStreamWriter.write("-----start log " + date + "-----\n");
-            tlStreamWriter.flush();
-            pruneOldLogs(getMaxLogFiles());
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
     }
 
     public static String getNetworkLogPath() {
@@ -544,114 +396,45 @@ public class FileLog {
         return "";
     }
 
-    private static String sanitizeLogMessage(String message) {
-        if (message == null) {
-            return "null";
-        }
-        return message.replace("\n", "\\n").replace("\r", "\\r");
-    }
-
-    private static void writeLogLine(final String level, final String message) {
-        if (getInstance().streamWriter == null) {
-            return;
-        }
-        getInstance().logQueue.postRunnable(() -> {
-            try {
-                writeLogLineLocked(level, message);
-            } catch (Exception e) {
-                e.printStackTrace();
-                if (AndroidUtilities.isENOSPC(e)) {
-                    LaunchActivity.checkFreeDiscSpaceStatic(1);
-                }
-            }
-        });
-    }
-
-    private static void writeExceptionLogLine(final String level, final String message, final Throwable throwable) {
-        if (getInstance().streamWriter == null) {
-            return;
-        }
-        getInstance().logQueue.postRunnable(() -> {
-            try {
-                String stack = throwable == null ? "" : Log.getStackTraceString(throwable);
-                writeLogLineLocked(level, message + " " + stack);
-            } catch (Exception e) {
-                e.printStackTrace();
-                if (AndroidUtilities.isENOSPC(e)) {
-                    LaunchActivity.checkFreeDiscSpaceStatic(1);
-                }
-            }
-        });
-    }
-
-    private static void writeExceptionLogLineSync(final String level, final String message, final Throwable throwable) {
-        if (getInstance().streamWriter == null) {
-            return;
-        }
-        try {
-            String stack = throwable == null ? "" : Log.getStackTraceString(throwable);
-            writeLogLineLocked(level, message + " " + stack);
-        } catch (Throwable writeError) {
-            Log.e(tag, "failed to persist fatal exception", writeError);
-        }
-    }
-
-    /** Writes evidence which must survive another early process death before logQueue drains. */
-    public static void persistDiagnostic(final String message) {
-        if (!BuildVars.LOGS_ENABLED) {
-            return;
-        }
-        ensureInitied();
-        Log.d(tag, message);
-        synchronized (FileLog.class) {
-            try {
-                writeLogLineLocked("D", message);
-                if (getInstance().streamWriter != null) {
-                    getInstance().streamWriter.flush();
-                    lastStreamFlushMs = System.currentTimeMillis();
-                }
-            } catch (Throwable writeError) {
-                Log.e(tag, "failed to persist diagnostic", writeError);
-            }
-        }
-    }
-
-    private static long lastStreamFlushMs;
-
-    private static synchronized void writeLogLineLocked(String level, String message) throws IOException {
-        String line = getInstance().dateFormat.format(System.currentTimeMillis()) + " " + level + "/tmessages: " + sanitizeLogMessage(message);
-        getInstance().streamWriter.write(line);
-        getInstance().streamWriter.write('\n');
-        // Per-line flush turns a log burst into one syscall per line and dominated the 30.06
-        // firehose. Errors still hit disk immediately (crash evidence); debug/warning lines ride
-        // the writer buffer and flush at most once per second, so a hard kill loses <=1s of tail.
-        long now = System.currentTimeMillis();
-        if ("E".equals(level) || "FATAL".equals(level) || now - lastStreamFlushMs >= 1000) {
-            getInstance().streamWriter.flush();
-            lastStreamFlushMs = now;
-        }
-    }
-
     public static void e(final String message, final Throwable exception) {
         if (!BuildVars.LOGS_ENABLED) {
             return;
         }
         ensureInitied();
         Log.e(tag, message, exception);
-        writeExceptionLogLine("E", message, exception);
+        if (getInstance().streamWriter != null) {
+            getInstance().logQueue.postRunnable(() -> {
+                try {
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + message + "\n");
+                    getInstance().streamWriter.write(exception.toString());
+                    StackTraceElement[] stack = exception.getStackTrace();
+                    for (int a = 0; a < stack.length; a++) {
+                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
+                    }
+                    getInstance().streamWriter.flush();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            });
+        }
     }
 
     public static void e(final String message) {
         if (!BuildVars.LOGS_ENABLED) {
             return;
         }
-        if (message != null && message.startsWith("FileStreamLoadOperation ")) { // ZaStoGram: the life of a video stream is not an error
-            d(message);
-            return;
-        }
         ensureInitied();
         Log.e(tag, message);
-        writeLogLine("E", message);
+        if (getInstance().streamWriter != null) {
+            getInstance().logQueue.postRunnable(() -> {
+                try {
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + message + "\n");
+                    getInstance().streamWriter.flush();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            });
+        }
     }
 
     public static void e(final Throwable e) {
@@ -683,7 +466,26 @@ public class FileLog {
         ensureInitied();
         e.printStackTrace();
         if (getInstance().streamWriter != null) {
-            writeExceptionLogLine("E", String.valueOf(e), e);
+            getInstance().logQueue.postRunnable(() -> {
+                try {
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + e + "\n");
+                    StackTraceElement[] stack = e.getStackTrace();
+                    for (int a = 0; a < stack.length; a++) {
+                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
+                    }
+                    Throwable cause = e.getCause();
+                    if (cause != null) {
+                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: Caused by " + cause + "\n");
+                        stack = cause.getStackTrace();
+                        for (int a = 0; a < stack.length; a++) {
+                            getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
+                        }
+                    }
+                    getInstance().streamWriter.flush();
+                } catch (Exception e1) {
+                    e1.printStackTrace();
+                }
+            });
         } else {
             e.printStackTrace();
         }
@@ -720,16 +522,15 @@ public class FileLog {
         }
 
         FileLog.e("ANR thread dump\n" + sb.toString());
-        // No automatic heap dump here: writing a 150 MB hprof suspends the
-        // whole VM for seconds on top of the freeze being reported (users saw
-        // it as the app dying) and bloated log archives to ~50 MB. The thread
-        // dump above is what explains an ANR; a heap dump stays available
-        // from the debug menu.
+        getInstance().dumpMemory(false);
     }
 
     public static void fatal(final Throwable e, boolean logToAppCenter) {
         if (!BuildVars.LOGS_ENABLED) {
             return;
+        }
+        if (e instanceof OutOfMemoryError) {
+            getInstance().dumpMemory(false);
         }
         if (logToAppCenter && BuildVars.DEBUG_VERSION && needSent(e)) {
             AndroidUtilities.appCenterLog(e);
@@ -737,18 +538,30 @@ public class FileLog {
         ensureInitied();
         e.printStackTrace();
         if (getInstance().streamWriter != null) {
-            // An uncaught-exception handler cannot rely on logQueue: Android may terminate the
-            // process immediately after the handler returns. Persist and flush on this thread.
-            writeExceptionLogLineSync("FATAL", String.valueOf(e), e);
-            // HPROF generation is deliberately private-debug only. Trying to dump a production
-            // 128 MiB heap after OutOfMemoryError can erase the compact evidence and worsen death.
-            if (e instanceof OutOfMemoryError && BuildVars.DEBUG_PRIVATE_VERSION
-                    && !DeviceResourcePolicy.isConstrainedDevice()) {
-                getInstance().dumpMemory(false);
-            }
-            if (BuildVars.DEBUG_PRIVATE_VERSION) {
-                System.exit(2);
-            }
+            getInstance().logQueue.postRunnable(() -> {
+                try {
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " FATAL/tmessages: " + e + "\n");
+                    StackTraceElement[] stack = e.getStackTrace();
+                    for (int a = 0; a < stack.length; a++) {
+                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " FATAL/tmessages: \tat " + stack[a] + "\n");
+                    }
+                    Throwable cause = e.getCause();
+                    if (cause != null) {
+                        getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: Caused by " + cause + "\n");
+                        stack = cause.getStackTrace();
+                        for (int a = 0; a < stack.length; a++) {
+                            getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
+                        }
+                    }
+                    getInstance().streamWriter.flush();
+                } catch (Exception e1) {
+                    e1.printStackTrace();
+                }
+
+                if (BuildVars.DEBUG_PRIVATE_VERSION) {
+                    System.exit(2);
+                }
+            });
         } else {
             e.printStackTrace();
             if (BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -765,12 +578,24 @@ public class FileLog {
     }
 
     public static void d(final String message) {
-        if (!BuildVars.LOGS_ENABLED || message != null && message.startsWith("get file path ")) { // ZaStoGram: one per every picture shown
+        if (!BuildVars.LOGS_ENABLED) {
             return;
         }
         ensureInitied();
         Log.d(tag, message);
-        writeLogLine("D", message);
+        if (getInstance().streamWriter != null) {
+            getInstance().logQueue.postRunnable(() -> {
+                try {
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " D/tmessages: " + message + "\n");
+                    getInstance().streamWriter.flush();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    if (AndroidUtilities.isENOSPC(e)) {
+                        LaunchActivity.checkFreeDiscSpaceStatic(1);
+                    }
+                }
+            });
+        }
     }
 
     public static void w(final String message) {
@@ -779,19 +604,39 @@ public class FileLog {
         }
         ensureInitied();
         Log.w(tag, message);
-        writeLogLine("W", message);
+        if (getInstance().streamWriter != null) {
+            getInstance().logQueue.postRunnable(() -> {
+                try {
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " W/tmessages: " + message + "\n");
+                    getInstance().streamWriter.flush();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            });
+        }
     }
 
     public static void cleanupLogs() {
-        if (!BuildVars.LOGS_ENABLED) {
+        ensureInitied();
+        File dir = AndroidUtilities.getLogsDir();
+        if (dir == null) {
             return;
         }
-        try {
-            // Keep prior sessions: they contain the fatal tail which the next process must export.
-            // Size remains bounded by the existing user-configurable retention limit.
-            pruneOldLogs(getMaxLogFiles());
-        } catch (Throwable e) {
-            Log.w(tag, "failed to prune log files", e);
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (int a = 0; a < files.length; a++) {
+                File file = files[a];
+                if (getInstance().currentFile != null && file.getAbsolutePath().equals(getInstance().currentFile.getAbsolutePath())) {
+                    continue;
+                }
+                if (getInstance().networkFile != null && file.getAbsolutePath().equals(getInstance().networkFile.getAbsolutePath())) {
+                    continue;
+                }
+                if (getInstance().tonlibFile != null && file.getAbsolutePath().equals(getInstance().tonlibFile.getAbsolutePath())) {
+                    continue;
+                }
+                file.delete();
+            }
         }
     }
 

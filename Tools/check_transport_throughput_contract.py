@@ -70,7 +70,7 @@ def main() -> None:
         "public static boolean isWssTransportActive()",
         "public static boolean supportsCdnFileRedirects()")
     require("SharedConfig.wssTransportEnabled" in effective
-            and "!org.telegram.zastogram.app.NetworkWatch.isVpnActive()" in effective,
+            and "!NetworkWatch.isVpnActive()" in effective,
             "effective WSS must keep the user preference but bypass WSS on the active VPN route")
     setter = method_body(
         connections_java,
@@ -79,14 +79,14 @@ def main() -> None:
     require("applyWssTransport(SharedConfig.isProxyEnabled() && !ProxyWssFallback.isEngaged())" in setter
             and "SharedConfig.wssTransportEnabled" in setter
             and "!proxyActive" in setter
-            and "!org.telegram.zastogram.app.NetworkWatch.isVpnActive()" in setter
+            and "!NetworkWatch.isVpnActive()" in setter
             and "native_setWssTransportEnabled(a, enabled)" in setter,
             "native WSS propagation must use the effective transport state")
     check_connection = method_body(
         connections_java,
         "public void checkConnection()",
         "public void setPushConnectionEnabled")
-    require("native_setWssTransportEnabled(currentAccount, isWssTransportActive())" in check_connection,
+    require("native_setWssTransportEnabled(currentAccount, org.telegram.zastogram.net.WssRoute.isWssTransportActive())" in check_connection,
             "every published network snapshot must reapply effective WSS before network availability")
     cdn = method_body(
         connections_java,

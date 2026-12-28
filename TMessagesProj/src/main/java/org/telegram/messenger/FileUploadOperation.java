@@ -574,7 +574,7 @@ public class FileUploadOperation {
                 }
             }
             connectionType = ConnectionsManager.ConnectionTypeUpload | (connectionNum << 16);
-            connectionType = ConnectionsManager.getMtProxySoftMuxUploadConnectionType(connectionType);
+            connectionType = org.telegram.zastogram.net.MtProxyModes.getMtProxySoftMuxUploadConnectionType(connectionType);
         }
         final int requestConnectionNum = connectionType >> 16;
         uploadRequestsPerConnection[requestConnectionNum]++;

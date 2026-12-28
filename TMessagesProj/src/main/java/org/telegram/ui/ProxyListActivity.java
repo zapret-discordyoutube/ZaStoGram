@@ -26,7 +26,6 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -47,16 +46,10 @@ import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
-import org.telegram.messenger.ProxyConnectionEvent;
-import org.telegram.messenger.ProxyCheckDiagnostics;
-import org.telegram.messenger.ProxyCheckScheduler;
-import org.telegram.messenger.ProxyGeoIp;
 import org.telegram.messenger.ProxyRotationController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.messenger.StatsController;
 import org.telegram.utils.proxy.ProxySettings;
-import org.telegram.utils.proxy.ProxyWssFallback;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
@@ -70,10 +63,8 @@ import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.ShadowSectionCell;
 import org.telegram.ui.Cells.TextCheckCell;
-import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
-import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
@@ -89,36 +80,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private final static boolean IS_PROXY_ROTATION_AVAILABLE = true;
     private static final int MENU_DELETE = 0;
     private static final int MENU_SHARE = 1;
-    private static final int[] MT_PROXY_TLS_PROFILE_OPTIONS = new int[] {
-            ConnectionsManager.MT_PROXY_TLS_PROFILE_AUTO,
-            ConnectionsManager.MT_PROXY_TLS_PROFILE_AUTO_ROTATE,
-            ConnectionsManager.MT_PROXY_TLS_PROFILE_FIREFOX_ANDROID,
-            ConnectionsManager.MT_PROXY_TLS_PROFILE_YANDEX,
-            ConnectionsManager.MT_PROXY_TLS_PROFILE_ANDROID_OKHTTP,
-            ConnectionsManager.MT_PROXY_TLS_PROFILE_FIREFOX,
-    };
-    private static final int[] MT_PROXY_RECORD_SIZING_OPTIONS = new int[] {
-            ConnectionsManager.MT_PROXY_RECORD_SIZING_OFF,
-            ConnectionsManager.MT_PROXY_RECORD_SIZING_CONSERVATIVE,
-            ConnectionsManager.MT_PROXY_RECORD_SIZING_VARIED,
-    };
-    private static final int[] MT_PROXY_TIMING_OPTIONS = new int[] {
-            ConnectionsManager.MT_PROXY_TIMING_OFF,
-            ConnectionsManager.MT_PROXY_TIMING_GENTLE,
-            ConnectionsManager.MT_PROXY_TIMING_BALANCED,
-    };
-    private static final int[] MT_PROXY_STARTUP_COVER_OPTIONS = new int[] {
-            ConnectionsManager.MT_PROXY_STARTUP_COVER_OFF,
-            ConnectionsManager.MT_PROXY_STARTUP_COVER_SOFT,
-            ConnectionsManager.MT_PROXY_STARTUP_COVER_STRICT,
-    };
-    private static final int[] MT_PROXY_CONNECTION_PATTERN_OPTIONS = new int[] {
-            ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_OFF,
-            ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_SOFT,
-            ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_BROWSER,
-            ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_QUIET,
-            ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_STRICT,
-    };
+
     private ListAdapter listAdapter;
     private RecyclerListView listView;
     @SuppressWarnings("FieldCanBeLocal")
@@ -141,28 +103,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int rotationRow;
     private int rotationTimeoutRow;
     private int rotationTimeoutInfoRow;
-    private int tlsProfileRow;
-    private int tlsProfileInfoRow;
-    private int clientHelloFragmentationRow;
-    private int clientHelloFragmentationInfoRow;
-    private int mtProxySoftMuxRow;
-    private int mtProxySoftMuxInfoRow;
-    private int mtProxyConnectionPatternRow;
-    private int mtProxyConnectionPatternInfoRow;
-    private int mtProxyRecordSizingRow;
-    private int mtProxyRecordSizingInfoRow;
-    private int mtProxyTimingRow;
-    private int mtProxyTimingInfoRow;
-    private int mtProxyStartupCoverRow;
-    private int mtProxyStartupCoverInfoRow;
-    private int wssTransportHeaderRow;
-    private int wssTransportRow;
-    private int callRelayTcpTlsRow;
-    private int naiveWebAppsRow;
-    private int warpEntryRow;
-    private int warpScanRow;
-    private int pathTestRow;
-    private int wssTransportInfoRow;
     private int deleteAllRow;
 
     private ItemTouchHelper itemTouchHelper;
@@ -172,7 +112,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private List<SharedConfig.ProxyInfo> selectedItems = new ArrayList<>();
     private List<SharedConfig.ProxyInfo> proxyList = new ArrayList<>();
     private boolean wasCheckedAllList;
-    private boolean skipNextProxySettingsChangedLayout;
 
     public class TextDetailProxyCell extends FrameLayout implements Theme.Colorable {
 
@@ -198,10 +137,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         private TextView textView;
         private TextView valueTextView;
         private ImageView checkImageView;
-        private ImageView moveImageView;
         private SharedConfig.ProxyInfo currentInfo;
         private Drawable checkDrawable;
-        private boolean reorderAllowed;
 
         private CheckBox2 checkBox;
         private boolean isSelected;
@@ -220,7 +157,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             textView.setSingleLine(true);
             textView.setEllipsize(TextUtils.TruncateAt.END);
             textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-            addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 104 : 21), 10, (LocaleController.isRTL ? 21 : 104), 0));
+            addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 56 : 21), 10, (LocaleController.isRTL ? 21 : 56), 0));
 
             valueTextView = new TextView(context);
             valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
@@ -231,22 +168,15 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             valueTextView.setCompoundDrawablePadding(AndroidUtilities.dp(6));
             valueTextView.setEllipsize(TextUtils.TruncateAt.END);
             valueTextView.setPadding(0, 0, 0, 0);
-            addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 104 : 21), 35, (LocaleController.isRTL ? 21 : 104), 0));
+            addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 56 : 21), 35, (LocaleController.isRTL ? 21 : 56), 0));
 
             checkImageView = new ImageView(context);
             checkImageView.setImageResource(R.drawable.msg_info);
             ThemeBind.colorFilter(checkImageView, Theme.key_windowBackgroundWhiteGrayText3, PorterDuff.Mode.MULTIPLY);
             checkImageView.setScaleType(ImageView.ScaleType.CENTER);
             checkImageView.setContentDescription(getString(R.string.Edit));
-            addView(checkImageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, LocaleController.isRTL ? 56 : 8, 8, LocaleController.isRTL ? 8 : 56, 0));
+            addView(checkImageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, 8, 8, 8, 0));
             checkImageView.setOnClickListener(v -> presentFragment(new ProxySettingsActivity(currentInfo)));
-
-            moveImageView = new ImageView(context);
-            moveImageView.setImageResource(R.drawable.msg_reorder);
-            moveImageView.setScaleType(ImageView.ScaleType.CENTER);
-            moveImageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3), PorterDuff.Mode.MULTIPLY));
-            moveImageView.setContentDescription(getString(R.string.FilterReorder));
-            addView(moveImageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, 8, 8, 8, 0));
 
             checkBox = new CheckBox2(context, 21);
             checkBox.setColor(Theme.key_checkbox, Theme.key_radioBackground, Theme.key_checkboxCheck);
@@ -270,9 +200,38 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         }
 
         public void updateStatus() {
-            boolean currentProxyEnabled = isProxyActiveForCurrentMode(currentInfo);
-            int colorKey = ProxyCheckDiagnostics.statusColorKey(currentInfo, currentProxyEnabled, currentConnectionState);
-            valueTextView.setText(ProxyCheckDiagnostics.statusText(currentInfo, currentProxyEnabled, currentConnectionState));
+            int colorKey;
+            if (SharedConfig.currentProxy == currentInfo && useProxySettings) {
+                if (currentConnectionState == ConnectionsManager.ConnectionStateConnected || currentConnectionState == ConnectionsManager.ConnectionStateUpdating) {
+                    colorKey = Theme.key_windowBackgroundWhiteBlueText6;
+                    if (currentInfo.ping != 0) {
+                        valueTextView.setText(getString(R.string.Connected) + ", " + LocaleController.formatString("Ping", R.string.Ping, currentInfo.ping));
+                    } else {
+                        valueTextView.setText(getString(R.string.Connected));
+                    }
+                    if (!currentInfo.checking && !currentInfo.available) {
+                        currentInfo.availableCheckTime = 0;
+                    }
+                } else {
+                    colorKey = Theme.key_windowBackgroundWhiteGrayText2;
+                    valueTextView.setText(getString(R.string.Connecting));
+                }
+            } else {
+                if (currentInfo.checking) {
+                    valueTextView.setText(getString(R.string.Checking));
+                    colorKey = Theme.key_windowBackgroundWhiteGrayText2;
+                } else if (currentInfo.available) {
+                    if (currentInfo.ping != 0) {
+                        valueTextView.setText(getString(R.string.Available) + ", " + LocaleController.formatString("Ping", R.string.Ping, currentInfo.ping));
+                    } else {
+                        valueTextView.setText(getString(R.string.Available));
+                    }
+                    colorKey = Theme.key_windowBackgroundWhiteGreenText;
+                } else {
+                    valueTextView.setText(getString(R.string.Unavailable));
+                    colorKey = Theme.key_text_RedRegular;
+                }
+            }
             color = Theme.getColor(colorKey);
             valueTextView.setTag(colorKey);
             valueTextView.setTextColor(color);
@@ -298,11 +257,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 checkImageView.setAlpha(1f);
                 checkImageView.setScaleX(1f);
                 checkImageView.setScaleY(1f);
-                moveImageView.setTranslationX(x);
-                moveImageView.setVisibility(enabled || !reorderAllowed ? GONE : VISIBLE);
-                moveImageView.setAlpha(1f);
-                moveImageView.setScaleX(1f);
-                moveImageView.setScaleY(1f);
                 checkBox.setVisibility(enabled ? VISIBLE : GONE);
                 checkBox.setAlpha(1f);
                 checkBox.setScaleX(1f);
@@ -327,12 +281,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     checkImageView.setScaleX(scale);
                     checkImageView.setScaleY(scale);
                     checkImageView.setAlpha(1f - val);
-                    moveImageView.setTranslationX(x);
-                    if (reorderAllowed) {
-                        moveImageView.setScaleX(scale);
-                        moveImageView.setScaleY(scale);
-                        moveImageView.setAlpha(1f - val);
-                    }
                 });
                 animator.addListener(new AnimatorListenerAdapter() {
                     @Override
@@ -343,10 +291,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                         } else {
                             checkImageView.setAlpha(0f);
                             checkImageView.setVisibility(VISIBLE);
-                            if (reorderAllowed) {
-                                moveImageView.setAlpha(0f);
-                                moveImageView.setVisibility(VISIBLE);
-                            }
                         }
                     }
 
@@ -354,7 +298,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     public void onAnimationEnd(Animator animation) {
                         if (enabled) {
                             checkImageView.setVisibility(GONE);
-                            moveImageView.setVisibility(GONE);
                         } else {
                             checkBox.setVisibility(GONE);
                         }
@@ -370,17 +313,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             }
             isSelected = selected;
             checkBox.setChecked(selected, animated);
-        }
-
-        public void setReorderAllowed(boolean allowed) {
-            reorderAllowed = allowed;
-            if (!isSelectionEnabled) {
-                moveImageView.setVisibility(allowed ? VISIBLE : GONE);
-            }
-        }
-
-        public void setReorderTouchListener(View.OnTouchListener listener) {
-            moveImageView.setOnTouchListener(listener);
         }
 
         public void setChecked(boolean checked) {
@@ -417,72 +349,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         }
     }
 
-    private void swapProxies(int fromIndex, int toIndex) {
-        if (fromIndex < 0 || toIndex < 0 || fromIndex >= proxyList.size() || toIndex >= proxyList.size()) {
-            return;
-        }
-        SharedConfig.ProxyInfo a = proxyList.get(fromIndex);
-        SharedConfig.ProxyInfo b = proxyList.get(toIndex);
-        Collections.swap(proxyList, fromIndex, toIndex);
-        int sa = SharedConfig.proxyList.indexOf(a);
-        int sb = SharedConfig.proxyList.indexOf(b);
-        if (sa >= 0 && sb >= 0) {
-            Collections.swap(SharedConfig.proxyList, sa, sb);
-        }
-    }
-
-    private class TouchHelperCallback extends ItemTouchHelper.Callback {
-        @Override
-        public boolean isLongPressDragEnabled() {
-            return false;
-        }
-
-        @Override
-        public int getMovementFlags(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
-            if (viewHolder.getItemViewType() != ListAdapter.VIEW_TYPE_PROXY_DETAIL || !selectedItems.isEmpty()) {
-                return makeMovementFlags(0, 0);
-            }
-            return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
-        }
-
-        @Override
-        public boolean onMove(RecyclerView recyclerView, RecyclerView.ViewHolder source, RecyclerView.ViewHolder target) {
-            int from = source.getAdapterPosition();
-            int to = target.getAdapterPosition();
-            if (from < proxyStartRow || from >= proxyEndRow || to < proxyStartRow || to >= proxyEndRow) {
-                return false;
-            }
-            swapProxies(from - proxyStartRow, to - proxyStartRow);
-            listAdapter.notifyItemMoved(from, to);
-            return true;
-        }
-
-        @Override
-        public boolean canDropOver(RecyclerView recyclerView, RecyclerView.ViewHolder current, RecyclerView.ViewHolder target) {
-            int pos = target.getAdapterPosition();
-            return pos >= proxyStartRow && pos < proxyEndRow;
-        }
-
-        @Override
-        public void onSwiped(RecyclerView.ViewHolder viewHolder, int direction) {
-        }
-
-        @Override
-        public void onSelectedChanged(RecyclerView.ViewHolder viewHolder, int actionState) {
-            super.onSelectedChanged(viewHolder, actionState);
-            if (viewHolder != null && actionState != ItemTouchHelper.ACTION_STATE_IDLE) {
-                viewHolder.itemView.setPressed(true);
-            }
-        }
-
-        @Override
-        public void clearView(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
-            super.clearView(recyclerView, viewHolder);
-            viewHolder.itemView.setPressed(false);
-            SharedConfig.saveProxyList();
-        }
-    }
-
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
@@ -493,12 +359,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.proxyChangedByRotation);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.proxySettingsChanged);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.proxyCheckDone);
-        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.proxyConnectionStageChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.didUpdateConnectionState);
 
         final SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         useProxySettings = preferences.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty();
-        markConnectedCurrentProxyIfNeeded();
 
         updateRows(true);
 
@@ -508,14 +372,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
-        stopProxySpeedSampler();
-        ConnectionsManager.getInstance(currentAccount).setLivePingInterval(0);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxyChangedByRotation);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxySettingsChanged);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxyCheckDone);
-        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.proxyConnectionStageChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.didUpdateConnectionState);
-        ProxyCheckScheduler.cancelOwner(this);
     }
 
     @Override
@@ -528,7 +388,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         simpleActionBar.setTitle(getString(R.string.ProxySettings));
-        updateProxyActionBarStatus();
         if (parentLayout != null && parentLayout.isLayersLayout()) {
             simpleActionBar.setOccupyStatusBar(false);
         }
@@ -555,8 +414,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
         listView.setAdapter(listAdapter);
-        itemTouchHelper = new ItemTouchHelper(new TouchHelperCallback());
-        itemTouchHelper.attachToRecyclerView(listView);
         listView.setOnItemClickListener((view, position) -> {
             if (position == useProxyRow) {
                 if (SharedConfig.currentProxy == null) {
@@ -585,10 +442,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 editor.putBoolean("proxy_enabled", useProxySettings);
                 editor.commit();
 
-                if (useProxySettings) {
-                    ProxyCheckScheduler.markConnectionStarting(SharedConfig.currentProxy, ProxyConnectionEvent.Origin.SETTINGS_CHANGE);
-                }
-                ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings, ProxyConnectionEvent.Origin.SETTINGS_CHANGE);
+                ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
                 NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
                 NotificationCenter.getGlobalInstance().addWeakObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
@@ -607,48 +461,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 SharedConfig.saveConfig();
 
                 updateRows(true);
-            } else if (position == clientHelloFragmentationRow) {
-                SharedConfig.mtProxyClientHelloFragmentation = !SharedConfig.mtProxyClientHelloFragmentation;
-                TextCheckCell textCheckCell = (TextCheckCell) view;
-                textCheckCell.setChecked(SharedConfig.mtProxyClientHelloFragmentation);
-                SharedConfig.saveConfig();
-                reapplyCurrentProxySettings();
-            } else if (position == mtProxySoftMuxRow) {
-                SharedConfig.mtProxySoftMux = !SharedConfig.mtProxySoftMux;
-                TextCheckCell textCheckCell = (TextCheckCell) view;
-                textCheckCell.setChecked(SharedConfig.mtProxySoftMux);
-                SharedConfig.saveConfig();
-                reapplyCurrentProxySettings();
-            } else if (position == wssTransportRow) {
-                boolean enabled = !isWssTransportSelected();
-                if (enabled) {
-                    disableLegacyProxyForWss();
-                }
-                SharedConfig.setWssTransportEnabled(enabled);
-                ((TextCheckCell) view).setChecked(enabled);
-                ConnectionsManager.setWssTransportEnabled();
-                updateRows(true);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
-            } else if (position == callRelayTcpTlsRow) {
-                boolean enabled = !SharedConfig.callRelayTcpTlsEnabled;
-                SharedConfig.setCallRelayTcpTlsEnabled(enabled);
-                ((TextCheckCell) view).setChecked(enabled);
-            } else if (position == naiveWebAppsRow) {
-                boolean enabled = !SharedConfig.naiveWebAppsEnabled;
-                SharedConfig.setNaiveWebAppsEnabled(enabled);
-                ((TextCheckCell) view).setChecked(enabled);
-                org.telegram.zastogram.naive.NaiveWebProxy.apply(useProxySettings && SharedConfig.currentProxy != null ? SharedConfig.currentProxy.settings : null);
-            } else if (position == warpEntryRow) {
-                boolean enabled = !org.telegram.zastogram.naive.WarpEntry.isEnabled();
-                org.telegram.zastogram.naive.WarpEntry.setEnabled(enabled);
-                ((TextCheckCell) view).setChecked(enabled);
-            } else if (position == warpScanRow) {
-                if (!org.telegram.zastogram.naive.WarpEntry.scanNow()) {
-                    BulletinFactory.of(ProxyListActivity.this).createSimpleBulletin(R.raw.info, getString(R.string.WarpScanNotNow)).show();
-                }
-                listAdapter.notifyItemChanged(warpScanRow);
-            } else if (position == pathTestRow) {
-                org.telegram.zastogram.pathtest.PathTestUi.showStartDialog(ProxyListActivity.this);
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 if (!selectedItems.isEmpty()) {
                     listAdapter.toggleSelected(position);
@@ -661,7 +473,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 editor.putBoolean("proxy_enabled", useProxySettings);
                 editor.commit();
                 SharedConfig.currentProxy = info;
-                ProxyCheckScheduler.markConnectionStarting(SharedConfig.currentProxy, ProxyConnectionEvent.Origin.USER_SELECT);
                 for (int a = proxyStartRow; a < proxyEndRow; a++) {
                     RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(a);
                     if (holder != null) {
@@ -676,7 +487,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                     textCheckCell.setChecked(true);
                 }
-                ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings, ProxyConnectionEvent.Origin.USER_SELECT);
+                ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
             } else if (position == proxyAddRow) {
                 presentFragment(new ProxySettingsActivity());
             } else if (position == deleteAllRow) {
@@ -798,132 +609,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         return super.onBackPressed(invoked);
     }
 
-    private int getMtProxyTlsProfileOptionIndex() {
-        int profile = ConnectionsManager.getMtProxyTlsProfileOverride();
-        for (int i = 0; i < MT_PROXY_TLS_PROFILE_OPTIONS.length; i++) {
-            if (MT_PROXY_TLS_PROFILE_OPTIONS[i] == profile) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    private void reapplyCurrentProxySettings() {
-        if (useProxySettings && SharedConfig.currentProxy != null) {
-            ProxyCheckScheduler.markConnectionStarting(SharedConfig.currentProxy, ProxyConnectionEvent.Origin.SETTINGS_CHANGE);
-            updateCurrentProxyStatusCell();
-            ConnectionsManager.setProxySettings(true, SharedConfig.currentProxy.settings, ProxyConnectionEvent.Origin.SETTINGS_CHANGE);
-        }
-    }
-
-    private void disableLegacyProxyForWss() {
-        if (!useProxySettings) {
-            return;
-        }
-        useProxySettings = false;
-        SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
-        editor.putBoolean("proxy_enabled", false);
-        editor.apply();
-        ConnectionsManager.setProxySettings(false, null, ProxyConnectionEvent.Origin.SETTINGS_CHANGE);
-    }
-
-    private boolean isWssTransportSelected() {
-        return SharedConfig.wssTransportEnabled && !useProxySettings;
-    }
-
-    private boolean isProxySelectedForCurrentMode(SharedConfig.ProxyInfo info) {
-        return SharedConfig.currentProxy == info;
-    }
-
-    private boolean isProxyActiveForCurrentMode(SharedConfig.ProxyInfo info) {
-        return SharedConfig.currentProxy == info && useProxySettings;
-    }
-
-    private String[] getMtProxyTlsProfileOptionLabels() {
-        return new String[] {
-                getString(R.string.MtProxyTlsProfileAuto),
-                getString(R.string.MtProxyTlsProfileAutoRotate),
-                getString(R.string.MtProxyTlsProfileFirefoxAndroid),
-                getString(R.string.MtProxyTlsProfileYandex),
-                getString(R.string.MtProxyTlsProfileAndroidOkHttp),
-                getString(R.string.MtProxyTlsProfileFirefox),
-        };
-    }
-
-    private int getMtProxyRecordSizingIndex() {
-        for (int i = 0; i < MT_PROXY_RECORD_SIZING_OPTIONS.length; i++) {
-            if (MT_PROXY_RECORD_SIZING_OPTIONS[i] == SharedConfig.mtProxyRecordSizingMode) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    private String[] getMtProxyRecordSizingLabels() {
-        return new String[] {
-                getString(R.string.MtProxyRecordSizingOff),
-                getString(R.string.MtProxyRecordSizingConservative),
-                getString(R.string.MtProxyRecordSizingVaried),
-        };
-    }
-
-    private int getMtProxyTimingIndex() {
-        for (int i = 0; i < MT_PROXY_TIMING_OPTIONS.length; i++) {
-            if (MT_PROXY_TIMING_OPTIONS[i] == SharedConfig.mtProxyTimingMode) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    private String[] getMtProxyTimingLabels() {
-        return new String[] {
-                getString(R.string.MtProxyTimingOff),
-                getString(R.string.MtProxyTimingGentle),
-                getString(R.string.MtProxyTimingBalanced),
-        };
-    }
-
-    private int getMtProxyStartupCoverIndex() {
-        for (int i = 0; i < MT_PROXY_STARTUP_COVER_OPTIONS.length; i++) {
-            if (MT_PROXY_STARTUP_COVER_OPTIONS[i] == SharedConfig.mtProxyStartupCoverMode) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    private String[] getMtProxyStartupCoverLabels() {
-        return new String[] {
-                getString(R.string.MtProxyStartupCoverOff),
-                getString(R.string.MtProxyStartupCoverSoft),
-                getString(R.string.MtProxyStartupCoverStrict),
-        };
-    }
-
-    private int getMtProxyConnectionPatternIndex() {
-        for (int i = 0; i < MT_PROXY_CONNECTION_PATTERN_OPTIONS.length; i++) {
-            if (MT_PROXY_CONNECTION_PATTERN_OPTIONS[i] == SharedConfig.mtProxyConnectionPatternMode) {
-                return i;
-            }
-        }
-        return 0;
-    }
-
-    private String[] getMtProxyConnectionPatternLabels() {
-        return new String[] {
-                getString(R.string.MtProxyConnectionPatternOff),
-                getString(R.string.MtProxyConnectionPatternSoft),
-                getString(R.string.MtProxyConnectionPatternBrowser),
-                getString(R.string.MtProxyConnectionPatternQuiet),
-                getString(R.string.MtProxyConnectionPatternStrict),
-        };
-    }
-
     private void updateRows(boolean notify) {
         rowCount = 0;
         useProxyRow = rowCount++;
-        if (useProxySettings && SharedConfig.currentProxy != null && SharedConfig.currentProxy.settings.getType() != ProxySettings.Type.WEB && SharedConfig.proxyList.size() > 1 && IS_PROXY_ROTATION_AVAILABLE) {
+        if (useProxySettings && SharedConfig.currentProxy != null && SharedConfig.proxyList.size() > 1 && IS_PROXY_ROTATION_AVAILABLE) {
             rotationRow = rowCount++;
             if (SharedConfig.proxyRotationEnabled) {
                 rotationTimeoutRow = rowCount++;
@@ -937,61 +626,45 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             rotationTimeoutRow = -1;
             rotationTimeoutInfoRow = -1;
         }
-        if (useProxySettings && SharedConfig.currentProxy != null && SharedConfig.currentProxy.settings.getType() == ProxySettings.Type.MTPROTO) {
-            tlsProfileRow = rowCount++;
-            tlsProfileInfoRow = rowCount++;
-            clientHelloFragmentationRow = rowCount++;
-            clientHelloFragmentationInfoRow = rowCount++;
-            mtProxySoftMuxRow = rowCount++;
-            mtProxySoftMuxInfoRow = rowCount++;
-            mtProxyConnectionPatternRow = rowCount++;
-            mtProxyConnectionPatternInfoRow = rowCount++;
-            mtProxyRecordSizingRow = rowCount++;
-            mtProxyRecordSizingInfoRow = rowCount++;
-            mtProxyTimingRow = rowCount++;
-            mtProxyTimingInfoRow = rowCount++;
-            mtProxyStartupCoverRow = rowCount++;
-            mtProxyStartupCoverInfoRow = rowCount++;
-        } else {
-            tlsProfileRow = -1;
-            tlsProfileInfoRow = -1;
-            clientHelloFragmentationRow = -1;
-            clientHelloFragmentationInfoRow = -1;
-            mtProxySoftMuxRow = -1;
-            mtProxySoftMuxInfoRow = -1;
-            mtProxyConnectionPatternRow = -1;
-            mtProxyConnectionPatternInfoRow = -1;
-            mtProxyRecordSizingRow = -1;
-            mtProxyRecordSizingInfoRow = -1;
-            mtProxyTimingRow = -1;
-            mtProxyTimingInfoRow = -1;
-            mtProxyStartupCoverRow = -1;
-            mtProxyStartupCoverInfoRow = -1;
-        }
-        if (rotationTimeoutInfoRow == -1 && tlsProfileInfoRow == -1 && clientHelloFragmentationInfoRow == -1 && mtProxySoftMuxInfoRow == -1 && mtProxyConnectionPatternInfoRow == -1 && mtProxyRecordSizingInfoRow == -1 && mtProxyTimingInfoRow == -1 && mtProxyStartupCoverInfoRow == -1) {
+        if (rotationTimeoutInfoRow == -1) {
             useProxyShadowRow = rowCount++;
         } else {
             useProxyShadowRow = -1;
         }
-        wssTransportHeaderRow = rowCount++;
-        wssTransportRow = rowCount++;
-        callRelayTcpTlsRow = rowCount++;
-        naiveWebAppsRow = rowCount++;
-        warpEntryRow = rowCount++;
-        warpScanRow = rowCount++;
-        pathTestRow = rowCount++;
-        wssTransportInfoRow = rowCount++;
         connectionsHeaderRow = rowCount++;
 
         if (notify) {
             proxyList.clear();
             proxyList.addAll(SharedConfig.proxyList);
-            ProxyCheckScheduler.clearDetachedCheckStates(proxyList, "proxy_list_passive");
 
-            // ZaStoGram: ручной порядок прокси — авто-сортировка по пингу убрана, список идёт как в SharedConfig.proxyList
+            boolean checking = false;
+            if (!wasCheckedAllList) {
+                for (SharedConfig.ProxyInfo info : proxyList) {
+                    if (info.checking || info.availableCheckTime == 0) {
+                        checking = true;
+                        break;
+                    }
+                }
+                if (!checking) {
+                    wasCheckedAllList = true;
+                }
+            }
+
+            boolean isChecking = checking;
+            Collections.sort(proxyList, (o1, o2) -> {
+                long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
+                if (!o1.available) {
+                    bias1 += 100000;
+                }
+                long bias2 = SharedConfig.currentProxy == o2 ? -200000 : 0;
+                if (!o2.available) {
+                    bias2 += 100000;
+                }
+                return Long.compare(isChecking && o1 != SharedConfig.currentProxy ? SharedConfig.proxyList.indexOf(o1) * 10000L : o1.ping + bias1,
+                        isChecking && o2 != SharedConfig.currentProxy ? SharedConfig.proxyList.indexOf(o2) * 10000L : o2.ping + bias2);
+            });
         }
 
-        proxyAddRow = rowCount++;
         if (!proxyList.isEmpty()) {
             proxyStartRow = rowCount;
             rowCount += proxyList.size();
@@ -1000,212 +673,38 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             proxyStartRow = -1;
             proxyEndRow = -1;
         }
+        proxyAddRow = rowCount++;
         proxyShadowRow = rowCount++;
         if (proxyList.size() >= 10) {
             deleteAllRow = rowCount++;
         } else {
             deleteAllRow = -1;
         }
-        updateProxyActionBarStatus();
+        checkProxyList();
         if (notify && listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }
     }
 
-    private void updateProxyActionBarStatus() {
-        if (simpleActionBar == null) {
-            return;
-        }
-        if (isWssTransportSelected()) {
-            simpleActionBar.setSubtitle(getString(R.string.WssTransportHeader) + ": " + getString(R.string.WssTransportOfficial));
-            return;
-        }
-        if (useProxySettings && ProxyWssFallback.isEngaged()) {
-            simpleActionBar.setSubtitle(getString(R.string.WssTransportFallbackActive));
-            return;
-        }
-        simpleActionBar.setSubtitle(ProxyCheckDiagnostics.headerStatusText(SharedConfig.currentProxy, useProxySettings, currentConnectionState));
-    }
-
-    private void updateCurrentProxyStatusCell() {
-        updateProxyActionBarStatus();
-        SharedConfig.ProxyInfo selectedProxy = SharedConfig.currentProxy;
-        if (listView == null || selectedProxy == null || proxyStartRow < 0) {
-            return;
-        }
-        int idx = proxyList.indexOf(selectedProxy);
-        if (idx < 0) {
-            return;
-        }
-        RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
-        if (holder != null && holder.itemView instanceof TextDetailProxyCell) {
-            TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
-            cell.updateStatus();
-        }
-    }
-
-    // ----- Live download-speed sampling for the active proxy -----
-    // Reads the cumulative traffic counters and shows the delta as a throughput estimate.
-    // Passive (no extra data is sent); only the currently connected proxy is measured.
-    private static final long PROXY_SPEED_SAMPLE_INTERVAL_MS = 2000L;
-    // While the proxy list is in the foreground, ping the active DC more often so the live ping
-    // updates quickly; reverted to the default (~19s) cadence on pause.
-    private static final int LIVE_PING_FOREGROUND_INTERVAL_MS = 4000;
-
-    private Runnable proxySpeedSampler;
-    private long proxySpeedLastBytes;
-    private long proxySpeedLastTime;
-    private SharedConfig.ProxyInfo proxySpeedActive;
-
-    private long proxyTrafficBytes() {
-        StatsController stats = StatsController.getInstance(currentAccount);
-        long total = 0;
-        for (int networkType = 0; networkType < 3; networkType++) {
-            total += stats.getReceivedBytesCount(networkType, StatsController.TYPE_TOTAL);
-            total += stats.getSentBytesCount(networkType, StatsController.TYPE_TOTAL);
-        }
-        return total;
-    }
-
-    private void startProxySpeedSampler() {
-        stopProxySpeedSampler();
-        proxySpeedLastBytes = proxyTrafficBytes();
-        proxySpeedLastTime = SystemClock.elapsedRealtime();
-        proxySpeedSampler = new Runnable() {
-            @Override
-            public void run() {
-                sampleProxySpeedOnce();
-                AndroidUtilities.runOnUIThread(this, PROXY_SPEED_SAMPLE_INTERVAL_MS);
+    private void checkProxyList() {
+        for (int a = 0, count = proxyList.size(); a < count; a++) {
+            final SharedConfig.ProxyInfo proxyInfo = proxyList.get(a);
+            if (proxyInfo.checking || SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < 2 * 60 * 1000) {
+                continue;
             }
-        };
-        AndroidUtilities.runOnUIThread(proxySpeedSampler, PROXY_SPEED_SAMPLE_INTERVAL_MS);
-    }
-
-    private void stopProxySpeedSampler() {
-        if (proxySpeedSampler != null) {
-            AndroidUtilities.cancelRunOnUIThread(proxySpeedSampler);
-            proxySpeedSampler = null;
-        }
-    }
-
-    private void sampleProxySpeedOnce() {
-        SharedConfig.ProxyInfo active = useProxySettings ? SharedConfig.currentProxy : null;
-        long now = SystemClock.elapsedRealtime();
-        long bytes = proxyTrafficBytes();
-        if (active != proxySpeedActive) {
-            // Active proxy changed: rebase the counters so the previous proxy's traffic is not
-            // attributed to the new one as a spurious first-sample speed spike.
-            proxySpeedActive = active;
-            proxySpeedLastBytes = bytes;
-            proxySpeedLastTime = now;
-            if (active != null) {
-                active.downloadSpeed = 0;
-            }
-            updateCurrentProxyStatusCell();
-            return;
-        }
-        long dt = now - proxySpeedLastTime;
-        long deltaBytes = Math.max(0, bytes - proxySpeedLastBytes);
-        proxySpeedLastBytes = bytes;
-        proxySpeedLastTime = now;
-        if (active == null || dt < 500) {
-            return;
-        }
-        boolean connected = currentConnectionState == ConnectionsManager.ConnectionStateConnected
-                || currentConnectionState == ConnectionsManager.ConnectionStateUpdating;
-        if (!connected) {
-            if (active.downloadSpeed != 0) {
-                active.downloadSpeed = 0;
-                updateCurrentProxyStatusCell();
-            }
-            return;
-        }
-        long bytesPerSecond = deltaBytes * 1000L / dt;
-        long previous = active.downloadSpeed;
-        if (bytesPerSecond < 1024) {
-            // Near-zero traffic (keepalive/ping only) counts as idle, so the speed segment clears.
-            active.downloadSpeed = 0;
-        } else {
-            // Light smoothing so the number does not jump wildly between samples.
-            active.downloadSpeed = previous <= 0 ? bytesPerSecond : (previous + bytesPerSecond) / 2;
-        }
-        active.speedUpdateTime = now;
-        // Repaint every tick so the live ping (currentPingTimeLive) stays current, not only on speed change.
-        updateCurrentProxyStatusCell();
-    }
-
-    private void refreshProxyRow(SharedConfig.ProxyInfo info) {
-        if (listView == null || info == null || proxyStartRow < 0) {
-            return;
-        }
-        int idx = proxyList.indexOf(info);
-        if (idx < 0) {
-            return;
-        }
-        RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
-        if (holder != null && holder.itemView instanceof TextDetailProxyCell) {
-            ((TextDetailProxyCell) holder.itemView).updateStatus();
-        }
-    }
-
-    // Looks up the proxy's country + network owner from the offline GeoIP table (once per proxy).
-    private void ensureProxyGeoResolved(SharedConfig.ProxyInfo info) {
-        if (info == null || info.geoResolved || TextUtils.isEmpty(info.settings.getAddress())) {
-            return;
-        }
-        info.geoResolved = true;
-        final SharedConfig.ProxyInfo target = info;
-        ProxyGeoIp.resolveAsync(info.settings.getAddress(), result -> {
-            if (result == null) {
-                return;
-            }
-            boolean changed = false;
-            if (!TextUtils.isEmpty(result.country) && !result.country.equals(target.geoCountry)) {
-                target.geoCountry = result.country;
-                changed = true;
-            }
-            if (!TextUtils.isEmpty(result.owner) && !result.owner.equals(target.geoOwner)) {
-                target.geoOwner = result.owner;
-                changed = true;
-            }
-            if (changed) {
-                refreshProxyRow(target);
-                SharedConfig.ProxyInfo active = useProxySettings ? SharedConfig.currentProxy : null;
-                if (target == active) {
-                    updateProxyActionBarStatus();
+            proxyInfo.checking = true;
+            ConnectionsManager.getInstance(currentAccount).checkProxy(proxyInfo.settings, time -> AndroidUtilities.runOnUIThread(() -> {
+                proxyInfo.availableCheckTime = SystemClock.elapsedRealtime();
+                proxyInfo.checking = false;
+                if (time == -1) {
+                    proxyInfo.available = false;
+                    proxyInfo.ping = 0;
+                } else {
+                    proxyInfo.ping = time;
+                    proxyInfo.available = true;
                 }
-            }
-        });
-    }
-
-    private void markConnectedCurrentProxyIfNeeded() {
-        SharedConfig.ProxyInfo selectedProxy = SharedConfig.currentProxy;
-        if (!useProxySettings || selectedProxy == null) {
-            return;
-        }
-        if (currentConnectionState == ConnectionsManager.ConnectionStateConnected || currentConnectionState == ConnectionsManager.ConnectionStateUpdating) {
-            ProxyCheckScheduler.markConnected(selectedProxy);
-            checkCurrentProxyPingIfNeeded(selectedProxy);
-        }
-    }
-
-    private void checkCurrentProxyPingIfNeeded(SharedConfig.ProxyInfo selectedProxy) {
-        if (selectedProxy == null || selectedProxy.checking || ProxyCheckScheduler.isFresh(selectedProxy)) {
-            return;
-        }
-        boolean started = ProxyCheckScheduler.enqueueNow(currentAccount, selectedProxy, this, new ProxyCheckScheduler.Callback() {
-            @Override
-            public void onProxyChecked(SharedConfig.ProxyInfo proxyInfo, long time, String diagnostic) {
-                updateCurrentProxyStatusCell();
-            }
-
-            @Override
-            public void onProxyCheckQueueFinished() {
-                updateCurrentProxyStatusCell();
-            }
-        });
-        if (started) {
-            updateCurrentProxyStatusCell();
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, proxyInfo);
+            }));
         }
     }
 
@@ -1214,107 +713,51 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         DownloadController.getInstance(currentAccount).checkAutodownloadSettings();
     }
 
-    private final Runnable warpStatusRefresher = new Runnable() {
-        @Override
-        public void run() {
-            if (listAdapter != null && warpEntryRow >= 0) {
-                listAdapter.notifyItemChanged(warpEntryRow);
-                listAdapter.notifyItemChanged(warpScanRow);
-            }
-            AndroidUtilities.runOnUIThread(this, 1500);
-        }
-    };
-
-    private String warpScanText() {
-        final int[] p = org.telegram.zastogram.naive.WarpEntry.scanProgress();
-        if (!org.telegram.zastogram.naive.WarpEntry.isEnabled() || p == null || p[0] == 0) {
-            return getString(R.string.WarpScanIdle);
-        }
-        if (p[0] == 1) {
-            return String.format(getString(R.string.WarpScanRunning), p[1], p[2], p[3]);
-        }
-        return String.format(getString(p[3] > 0 ? R.string.WarpScanFound : R.string.WarpScanNothing), p[3], p[4]);
-    }
-
-    private String warpStatusText() {
-        switch (org.telegram.zastogram.naive.WarpEntry.status()) {
-            case 1:
-                return getString(R.string.WarpStatusStarting);
-            case 2:
-                return getString(R.string.WarpStatusConnecting);
-            case 3:
-                return getString(R.string.WarpStatusWireGuard);
-            case 4:
-                return getString(R.string.WarpStatusMasque);
-            case 5:
-                return getString(R.string.WarpStatusFailed);
-            default:
-                return getString(R.string.WarpStatusOff);
-        }
-    }
-
     @Override
     public void onResume() {
         super.onResume();
-        AndroidUtilities.runOnUIThread(warpStatusRefresher, 1500);
-        markConnectedCurrentProxyIfNeeded();
-        updateCurrentProxyStatusCell();
-        startProxySpeedSampler();
-        ConnectionsManager.getInstance(currentAccount).setLivePingInterval(LIVE_PING_FOREGROUND_INTERVAL_MS);
-    }
-
-    @Override
-    public void onPause() {
-        super.onPause();
-        AndroidUtilities.cancelRunOnUIThread(warpStatusRefresher);
-        stopProxySpeedSampler();
-        ConnectionsManager.getInstance(currentAccount).setLivePingInterval(0);
+        if (listAdapter != null) {
+            listAdapter.notifyDataSetChanged();
+        }
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.proxyChangedByRotation) {
-            skipNextProxySettingsChangedLayout = true;
             listView.forAllChild(view -> {
                 RecyclerView.ViewHolder holder = listView.getChildViewHolder(view);
                 if (holder.itemView instanceof TextDetailProxyCell) {
                     TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
-                    cell.setChecked(isProxySelectedForCurrentMode(cell.currentInfo));
+                    cell.setChecked(cell.currentInfo == SharedConfig.currentProxy);
                     cell.updateStatus();
                 }
             });
 
             updateRows(false);
-            updateCurrentProxyStatusCell();
         } else if (id == NotificationCenter.proxySettingsChanged) {
-            if (skipNextProxySettingsChangedLayout) {
-                skipNextProxySettingsChangedLayout = false;
-                updateRows(false);
-                updateCurrentProxyStatusCell();
-                return;
-            }
             updateRows(true);
-        } else if (id == NotificationCenter.proxyConnectionStageChanged) {
-            SharedConfig.ProxyInfo selectedProxy = SharedConfig.currentProxy;
-            if (args == null || args.length < 2 || !(args[1] instanceof String)) {
-                return;
-            }
-            String endpointKey = (String) args[1];
-            if (!ProxyCheckScheduler.matchesEndpointStageKey(selectedProxy, endpointKey)) {
-                return;
-            }
-            updateCurrentProxyStatusCell();
         } else if (id == NotificationCenter.didUpdateConnectionState) {
             int state = ConnectionsManager.getInstance(account).getConnectionState();
             if (currentConnectionState != state) {
                 currentConnectionState = state;
-                markConnectedCurrentProxyIfNeeded();
-                updateCurrentProxyStatusCell();
+                if (listView != null && SharedConfig.currentProxy != null) {
+                    int idx = proxyList.indexOf(SharedConfig.currentProxy);
+                    if (idx >= 0) {
+                        RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
+                        if (holder != null) {
+                            TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
+                            cell.updateStatus();
+                        }
+                    }
+
+                    if (currentConnectionState == ConnectionsManager.ConnectionStateConnected) {
+                        updateRows(true);
+                    }
+                }
             }
         } else if (id == NotificationCenter.proxyCheckDone) {
             if (listView != null) {
                 SharedConfig.ProxyInfo proxyInfo = (SharedConfig.ProxyInfo) args[0];
-                SharedConfig.ProxyInfo selectedProxy = SharedConfig.currentProxy;
                 int idx = proxyList.indexOf(proxyInfo);
                 if (idx >= 0) {
                     RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
@@ -1323,17 +766,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                         cell.updateStatus();
                     }
                 }
-                if (proxyInfo == selectedProxy) {
-                    updateProxyActionBarStatus();
-                    if (proxyInfo != null && !proxyInfo.checking && !proxyInfo.available) {
-                        org.telegram.zastogram.pathtest.PathTestUi.offerAfterFailure(ProxyListActivity.this);
-                    }
-                }
 
                 boolean checking = false;
                 if (!wasCheckedAllList) {
                     for (SharedConfig.ProxyInfo info : proxyList) {
-                        if (info.checking || !ProxyCheckScheduler.isFresh(info)) {
+                        if (info.checking || info.availableCheckTime == 0) {
                             checking = true;
                             break;
                         }
@@ -1341,6 +778,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     if (!checking) {
                         wasCheckedAllList = true;
                     }
+                }
+                if (!checking) {
+                    updateRows(true);
                 }
             }
         }
@@ -1353,8 +793,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             VIEW_TYPE_TEXT_CHECK = 3,
             VIEW_TYPE_INFO = 4,
             VIEW_TYPE_PROXY_DETAIL = 5,
-            VIEW_TYPE_SLIDE_CHOOSER = 6,
-            VIEW_TYPE_TEXT_DETAIL = 7;
+            VIEW_TYPE_SLIDE_CHOOSER = 6;
 
         public static final int PAYLOAD_CHECKED_CHANGED = 0;
         public static final int PAYLOAD_SELECTION_CHANGED = 1;
@@ -1418,22 +857,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
                     if (position == proxyAddRow) {
-                        textCell.setText(getString(R.string.AddProxy), proxyStartRow != -1);
+                        textCell.setText(getString(R.string.AddProxy), deleteAllRow != -1);
                     } else if (position == deleteAllRow) {
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
                         textCell.setText(getString(R.string.DeleteAllProxies), false);
-                    }
-                    break;
-                }
-                case VIEW_TYPE_TEXT_DETAIL: {
-                    // The scan status and the path test hint are sentences: as the value on the right of a
-                    // TextSettingsCell they ran over the title, so they go under it on as many lines as they need.
-                    TextDetailSettingsCell detailCell = (TextDetailSettingsCell) holder.itemView;
-                    detailCell.setMultilineDetail(true);
-                    if (position == warpScanRow) {
-                        detailCell.setTextAndValue(getString(R.string.WarpScan), warpScanText(), true);
-                    } else if (position == pathTestRow) {
-                        detailCell.setTextAndValue(getString(R.string.PathTest), getString(R.string.PathTestIdle), false);
                     }
                     break;
                 }
@@ -1441,8 +868,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == connectionsHeaderRow) {
                         headerCell.setText(getString(R.string.ProxyConnections));
-                    } else if (position == wssTransportHeaderRow) {
-                        headerCell.setText(getString(R.string.WssTransportHeader));
                     }
                     break;
                 }
@@ -1452,18 +877,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                         checkCell.setTextAndCheck(getString(R.string.UseProxySettings), useProxySettings, rotationRow != -1);
                     } else if (position == rotationRow) {
                         checkCell.setTextAndCheck(getString(R.string.UseProxyRotation), SharedConfig.proxyRotationEnabled, true);
-                    } else if (position == clientHelloFragmentationRow) {
-                        checkCell.setTextAndCheck(getString(R.string.MtProxyClientHelloFragmentation), SharedConfig.mtProxyClientHelloFragmentation, true);
-                    } else if (position == mtProxySoftMuxRow) {
-                        checkCell.setTextAndCheck(getString(R.string.MtProxySoftMux), SharedConfig.mtProxySoftMux, true);
-                    } else if (position == wssTransportRow) {
-                        checkCell.setTextAndCheck(getString(R.string.UseWssTransport), isWssTransportSelected(), true);
-                    } else if (position == callRelayTcpTlsRow) {
-                        checkCell.setTextAndCheck(getString(R.string.CallRelayTcpTls), SharedConfig.callRelayTcpTlsEnabled, true);
-                    } else if (position == naiveWebAppsRow) {
-                        checkCell.setTextAndCheck(getString(R.string.NaiveWebApps), SharedConfig.naiveWebAppsEnabled, true);
-                    } else if (position == warpEntryRow) {
-                        checkCell.setTextAndValueAndCheck(getString(R.string.WarpEntry), warpStatusText(), org.telegram.zastogram.naive.WarpEntry.isEnabled(), true, false);
                     }
                     break;
                 }
@@ -1471,22 +884,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == rotationTimeoutInfoRow) {
                         cell.setText(getString(R.string.ProxyRotationTimeoutInfo));
-                    } else if (position == tlsProfileInfoRow) {
-                        cell.setText(getString(R.string.MtProxyTlsProfile) + "\n" + getString(R.string.MtProxyTlsProfileInfo));
-                    } else if (position == clientHelloFragmentationInfoRow) {
-                        cell.setText(getString(R.string.MtProxyClientHelloFragmentationInfo));
-                    } else if (position == mtProxySoftMuxInfoRow) {
-                        cell.setText(getString(R.string.MtProxySoftMuxInfo));
-                    } else if (position == mtProxyConnectionPatternInfoRow) {
-                        cell.setText(getString(R.string.MtProxyConnectionPatternInfo));
-                    } else if (position == mtProxyRecordSizingInfoRow) {
-                        cell.setText(getString(R.string.MtProxyRecordSizingInfo));
-                    } else if (position == mtProxyTimingInfoRow) {
-                        cell.setText(getString(R.string.MtProxyTimingInfo));
-                    } else if (position == mtProxyStartupCoverInfoRow) {
-                        cell.setText(getString(R.string.MtProxyStartupCoverInfo));
-                    } else if (position == wssTransportInfoRow) {
-                        cell.setText(getString(R.string.WssTransportInfo) + "\n\n" + getString(R.string.CallRelayTcpTlsInfo) + "\n\n" + getString(R.string.NaiveWebAppsInfo) + "\n\n" + getString(R.string.WarpEntryInfo));
                     }
                     break;
                 }
@@ -1494,17 +891,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
                     SharedConfig.ProxyInfo info = proxyList.get(position - proxyStartRow);
                     cell.setProxy(info);
-                    ensureProxyGeoResolved(info);
-                    cell.setChecked(isProxySelectedForCurrentMode(info));
+                    cell.setChecked(SharedConfig.currentProxy == info);
                     cell.setItemSelected(selectedItems.contains(proxyList.get(position - proxyStartRow)), false);
-                    boolean canReorder = true;
-                    cell.setReorderAllowed(canReorder);
-                    cell.setReorderTouchListener(canReorder ? (v, event) -> {
-                        if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                            itemTouchHelper.startDrag(holder);
-                        }
-                        return false;
-                    } : null);
                     cell.setSelectionEnabled(!selectedItems.isEmpty(), false);
                     break;
                 }
@@ -1521,60 +909,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             SharedConfig.saveConfig();
                         });
                         chooseView.setOptions(SharedConfig.proxyRotationTimeout, values);
-                    } else if (position == tlsProfileRow) {
-                        SlideChooseView chooseView = (SlideChooseView) holder.itemView;
-                        chooseView.setCallback(i -> {
-                            if (i < 0 || i >= MT_PROXY_TLS_PROFILE_OPTIONS.length) {
-                                return;
-                            }
-                            ConnectionsManager.setMtProxyTlsProfileOverride(MT_PROXY_TLS_PROFILE_OPTIONS[i]);
-                            reapplyCurrentProxySettings();
-                        });
-                        chooseView.setOptions(getMtProxyTlsProfileOptionIndex(), getMtProxyTlsProfileOptionLabels());
-                    } else if (position == mtProxyConnectionPatternRow) {
-                        SlideChooseView chooseView = (SlideChooseView) holder.itemView;
-                        chooseView.setCallback(i -> {
-                            if (i < 0 || i >= MT_PROXY_CONNECTION_PATTERN_OPTIONS.length) {
-                                return;
-                            }
-                            SharedConfig.mtProxyConnectionPatternMode = MT_PROXY_CONNECTION_PATTERN_OPTIONS[i];
-                            SharedConfig.saveConfig();
-                            reapplyCurrentProxySettings();
-                        });
-                        chooseView.setOptions(getMtProxyConnectionPatternIndex(), getMtProxyConnectionPatternLabels());
-                    } else if (position == mtProxyRecordSizingRow) {
-                        SlideChooseView chooseView = (SlideChooseView) holder.itemView;
-                        chooseView.setCallback(i -> {
-                            if (i < 0 || i >= MT_PROXY_RECORD_SIZING_OPTIONS.length) {
-                                return;
-                            }
-                            SharedConfig.mtProxyRecordSizingMode = MT_PROXY_RECORD_SIZING_OPTIONS[i];
-                            SharedConfig.saveConfig();
-                            reapplyCurrentProxySettings();
-                        });
-                        chooseView.setOptions(getMtProxyRecordSizingIndex(), getMtProxyRecordSizingLabels());
-                    } else if (position == mtProxyTimingRow) {
-                        SlideChooseView chooseView = (SlideChooseView) holder.itemView;
-                        chooseView.setCallback(i -> {
-                            if (i < 0 || i >= MT_PROXY_TIMING_OPTIONS.length) {
-                                return;
-                            }
-                            SharedConfig.mtProxyTimingMode = MT_PROXY_TIMING_OPTIONS[i];
-                            SharedConfig.saveConfig();
-                            reapplyCurrentProxySettings();
-                        });
-                        chooseView.setOptions(getMtProxyTimingIndex(), getMtProxyTimingLabels());
-                    } else if (position == mtProxyStartupCoverRow) {
-                        SlideChooseView chooseView = (SlideChooseView) holder.itemView;
-                        chooseView.setCallback(i -> {
-                            if (i < 0 || i >= MT_PROXY_STARTUP_COVER_OPTIONS.length) {
-                                return;
-                            }
-                            SharedConfig.mtProxyStartupCoverMode = MT_PROXY_STARTUP_COVER_OPTIONS[i];
-                            SharedConfig.saveConfig();
-                            reapplyCurrentProxySettings();
-                        });
-                        chooseView.setOptions(getMtProxyStartupCoverIndex(), getMtProxyStartupCoverLabels());
                     }
                     break;
                 }
@@ -1598,14 +932,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     checkCell.setChecked(useProxySettings);
                 } else if (position == rotationRow) {
                     checkCell.setChecked(SharedConfig.proxyRotationEnabled);
-                } else if (position == wssTransportRow) {
-                    checkCell.setChecked(isWssTransportSelected());
-                } else if (position == callRelayTcpTlsRow) {
-                    checkCell.setChecked(SharedConfig.callRelayTcpTlsEnabled);
-                } else if (position == naiveWebAppsRow) {
-                    checkCell.setChecked(SharedConfig.naiveWebAppsEnabled);
-                } else if (position == warpEntryRow) {
-                    checkCell.setChecked(org.telegram.zastogram.naive.WarpEntry.isEnabled());
                 }
             } else {
                 super.onBindViewHolder(holder, position, payloads);
@@ -1622,18 +948,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     checkCell.setChecked(useProxySettings);
                 } else if (position == rotationRow) {
                     checkCell.setChecked(SharedConfig.proxyRotationEnabled);
-                } else if (position == clientHelloFragmentationRow) {
-                    checkCell.setChecked(SharedConfig.mtProxyClientHelloFragmentation);
-                } else if (position == mtProxySoftMuxRow) {
-                    checkCell.setChecked(SharedConfig.mtProxySoftMux);
-                } else if (position == wssTransportRow) {
-                    checkCell.setChecked(isWssTransportSelected());
-                } else if (position == callRelayTcpTlsRow) {
-                    checkCell.setChecked(SharedConfig.callRelayTcpTlsEnabled);
-                } else if (position == naiveWebAppsRow) {
-                    checkCell.setChecked(SharedConfig.naiveWebAppsEnabled);
-                } else if (position == warpEntryRow) {
-                    checkCell.setChecked(org.telegram.zastogram.naive.WarpEntry.isEnabled());
                 }
             }
         }
@@ -1641,7 +955,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == tlsProfileRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == mtProxyConnectionPatternRow || position == mtProxyRecordSizingRow || position == mtProxyTimingRow || position == mtProxyStartupCoverRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow || position == warpScanRow || position == pathTestRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override
@@ -1668,10 +982,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     break;
                 case VIEW_TYPE_SLIDE_CHOOSER:
                     view = new SlideChooseView(mContext);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
-                    break;
-                case VIEW_TYPE_TEXT_DETAIL:
-                    view = new TextDetailSettingsCell(mContext);
                     ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite);
                     break;
                 case VIEW_TYPE_PROXY_DETAIL:
@@ -1705,50 +1015,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -10;
             } else if (position == rotationTimeoutInfoRow) {
                 return -11;
-            } else if (position == tlsProfileRow) {
-                return -12;
-            } else if (position == tlsProfileInfoRow) {
-                return -13;
-            } else if (position == clientHelloFragmentationRow) {
-                return -14;
-            } else if (position == clientHelloFragmentationInfoRow) {
-                return -15;
-            } else if (position == mtProxySoftMuxRow) {
-                return -16;
-            } else if (position == mtProxySoftMuxInfoRow) {
-                return -17;
-            } else if (position == mtProxyConnectionPatternRow) {
-                return -18;
-            } else if (position == mtProxyConnectionPatternInfoRow) {
-                return -19;
-            } else if (position == mtProxyRecordSizingRow) {
-                return -20;
-            } else if (position == mtProxyRecordSizingInfoRow) {
-                return -21;
-            } else if (position == mtProxyTimingRow) {
-                return -22;
-            } else if (position == mtProxyTimingInfoRow) {
-                return -23;
-            } else if (position == mtProxyStartupCoverRow) {
-                return -29;
-            } else if (position == mtProxyStartupCoverInfoRow) {
-                return -30;
-            } else if (position == wssTransportHeaderRow) {
-                return -24;
-            } else if (position == wssTransportRow) {
-                return -25;
-            } else if (position == callRelayTcpTlsRow) {
-                return -31;
-            } else if (position == naiveWebAppsRow) {
-                return -32;
-            } else if (position == warpEntryRow) {
-                return -33;
-            } else if (position == warpScanRow) {
-                return -34;
-            } else if (position == pathTestRow) {
-                return -35;
-            } else if (position == wssTransportInfoRow) {
-                return -26;
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 return proxyList.get(position - proxyStartRow).hashCode();
             } else {
@@ -1762,13 +1028,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return VIEW_TYPE_SHADOW;
             } else if (position == proxyAddRow || position == deleteAllRow) {
                 return VIEW_TYPE_TEXT_SETTING;
-            } else if (position == warpScanRow || position == pathTestRow) {
-                return VIEW_TYPE_TEXT_DETAIL;
-            } else if (position == useProxyRow || position == rotationRow || position == clientHelloFragmentationRow || position == mtProxySoftMuxRow || position == wssTransportRow || position == callRelayTcpTlsRow || position == naiveWebAppsRow || position == warpEntryRow) {
+            } else if (position == useProxyRow || position == rotationRow) {
                 return VIEW_TYPE_TEXT_CHECK;
-            } else if (position == connectionsHeaderRow || position == wssTransportHeaderRow) {
+            } else if (position == connectionsHeaderRow) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == rotationTimeoutRow || position == tlsProfileRow || position == mtProxyConnectionPatternRow || position == mtProxyRecordSizingRow || position == mtProxyTimingRow || position == mtProxyStartupCoverRow) {
+            } else if (position == rotationTimeoutRow) {
                 return VIEW_TYPE_SLIDE_CHOOSER;
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 return VIEW_TYPE_PROXY_DETAIL;

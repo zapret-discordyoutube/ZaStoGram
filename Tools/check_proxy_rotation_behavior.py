@@ -10,7 +10,7 @@ from zasto_sources import connections_manager
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-ROTATION = MESSENGER / "ProxyRotationController.java"
+ROTATION = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java"
 ENGINE = MESSENGER / "ProxyRotationEngine.java"
 STORE = MESSENGER / "ProxyRuntimeStateStore.java"
 REDUCER = MESSENGER / "ProxyEventReducer.java"

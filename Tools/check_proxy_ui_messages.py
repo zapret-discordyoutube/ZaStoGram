@@ -6,13 +6,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
-PROXY_LIST = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java"
-PROXY_SETTINGS = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxySettingsActivity.java"
+PROXY_LIST = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java"
+PROXY_SETTINGS = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxySettingsActivity.java"
 ANDROID_UTILITIES = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java"
 DIAGNOSTICS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckDiagnostics.java"
 DIALOGS = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
 PROXY_DRAWABLE = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Components/ProxyDrawable.java"
-FILE_LOG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java"
+FILE_LOG = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/FileLog.java"
 
 checks = [
     (STRINGS, 'name="ProxyStatusConnectingSlow"', "missing slow connecting proxy status string"),

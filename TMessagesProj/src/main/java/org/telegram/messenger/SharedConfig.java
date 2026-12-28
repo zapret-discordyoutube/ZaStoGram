@@ -67,7 +67,6 @@ public class SharedConfig {
     private final static int PROXY_SCHEMA_V5 = 5;
     private final static int PROXY_CURRENT_SCHEMA_VERSION = PROXY_SCHEMA_V5;
 
-    private static final int TRANSPORT_LEGACY_PROXY = 0;
 
     public final static int PASSCODE_TYPE_PIN = 0,
             PASSCODE_TYPE_PASSWORD = 1;
@@ -403,20 +402,6 @@ public class SharedConfig {
         loadConfig();
     }
 
-    private static int clampProxyRotationTimeout(int timeoutIndex) {
-        if (timeoutIndex < 0 || timeoutIndex >= ProxyRotationController.ROTATION_TIMEOUTS.size()) {
-            return ProxyRotationController.DEFAULT_TIMEOUT_INDEX;
-        }
-        return timeoutIndex;
-    }
-
-    private static int clampInt(int value, int min, int max) {
-        if (value < min) {
-            return min;
-        }
-        return (value > max) ? max : value;
-    }
-
     public static void setWssTransportEnabled(boolean enabled) {
         wssTransportEnabled = enabled;
         saveConfig();
@@ -571,17 +556,7 @@ public class SharedConfig {
                 editor.putInt("lockRecordAudioVideoHint", lockRecordAudioVideoHint);
                 editor.putString("storageCacheDir", !TextUtils.isEmpty(storageCacheDir) ? storageCacheDir : "");
                 editor.putBoolean("proxyRotationEnabled", proxyRotationEnabled);
-                proxyRotationTimeout = clampProxyRotationTimeout(proxyRotationTimeout);
-                editor.putInt("proxyRotationTimeout", proxyRotationTimeout);
-                editor.putBoolean("mtProxyClientHelloFragmentation", mtProxyClientHelloFragmentation);
-                editor.putBoolean("mtProxySoftMux", mtProxySoftMux);
-                editor.putInt("mtProxyConnectionPatternMode", mtProxyConnectionPatternMode);
-                editor.putInt("mtProxyRecordSizingMode", mtProxyRecordSizingMode);
-                editor.putInt("mtProxyTimingMode", mtProxyTimingMode);
-                editor.putInt("mtProxyStartupCoverMode", mtProxyStartupCoverMode);
-                editor.putBoolean("wssTransportEnabled", wssTransportEnabled);
-                editor.putBoolean("callRelayTcpTlsEnabled", callRelayTcpTlsEnabled);
-                editor.putBoolean("naiveWebAppsEnabled", naiveWebAppsEnabled);
+                org.telegram.zastogram.net.ProxyPrefs.save(editor); // ZaStoGram
 
                 if (pendingAppUpdate != null) {
                     try {
@@ -649,53 +624,7 @@ public class SharedConfig {
             passportConfigHash = preferences.getInt("passportConfigHash", 0);
             storageCacheDir = preferences.getString("storageCacheDir", null);
             proxyRotationEnabled = preferences.getBoolean("proxyRotationEnabled", false);
-            proxyRotationTimeout = clampProxyRotationTimeout(preferences.getInt("proxyRotationTimeout", ProxyRotationController.DEFAULT_TIMEOUT_INDEX));
-            mtProxyClientHelloFragmentation = preferences.getBoolean("mtProxyClientHelloFragmentation", false);
-            mtProxySoftMux = preferences.getBoolean("mtProxySoftMux", true);
-            mtProxyConnectionPatternMode = clampInt(preferences.getInt("mtProxyConnectionPatternMode", 0), 0, 4);
-            mtProxyRecordSizingMode = clampInt(preferences.getInt("mtProxyRecordSizingMode", 0), 0, 2);
-            mtProxyTimingMode = clampInt(preferences.getInt("mtProxyTimingMode", 0), 0, 2);
-            mtProxyStartupCoverMode = clampInt(preferences.getInt("mtProxyStartupCoverMode", 0), 0, 2);
-            // WSS включён по умолчанию: на большинстве сетей он и нужен, а там,
-            // где релей датацентра закрыт, транспорт сам отходит на прямое
-            // соединение для этого датацентра. Осознанный выбор пользователя
-            // сохраняется: если тумблер уже трогали, берётся его значение.
-            final boolean hasWssToggle = preferences.contains("wssTransportEnabled");
-            wssTransportEnabled = hasWssToggle
-                    ? preferences.getBoolean("wssTransportEnabled", true)
-                    : preferences.getInt("wssTransportMode", TRANSPORT_LEGACY_PROXY) != TRANSPORT_LEGACY_PROXY
-                            || !preferences.contains("wssTransportMode");
-            if (!hasWssToggle
-                    || preferences.contains("wssTransportMode")
-                    || preferences.contains("wssHost")
-                    || preferences.contains("wssPort")
-                    || preferences.contains("wssPath")
-                    || preferences.contains("wssUseForMiniApps")
-                    || preferences.contains("wss_default_applied")) {
-                preferences.edit()
-                        .putBoolean("wssTransportEnabled", wssTransportEnabled)
-                        .remove("wssTransportMode")
-                        .remove("wssHost")
-                        .remove("wssPort")
-                        .remove("wssPath")
-                        .remove("wssUseForMiniApps")
-                        .remove("wss_default_applied")
-                        .apply();
-            }
-            // Selecting a proxy used to clear this toggle silently; now a proxy only
-            // suspends WSS, so give those users their WSS fallback back once.
-            if (!preferences.getBoolean("wssProxyDecoupled", false)) {
-                wssTransportEnabled = true;
-                preferences.edit()
-                        .putBoolean("wssTransportEnabled", true)
-                        .putBoolean("wssProxyDecoupled", true)
-                        .apply();
-            }
-            // Экспериментально и потому выключено по умолчанию: TURN-серверы звонка
-            // сервер отдаёт как UDP, а дублирование их в TCP и TLS помогает только
-            // там, где UDP режут, и ощутимо стоит в качестве связи.
-            callRelayTcpTlsEnabled = preferences.getBoolean("callRelayTcpTlsEnabled", false);
-            naiveWebAppsEnabled = preferences.getBoolean("naiveWebAppsEnabled", false);
+            org.telegram.zastogram.net.ProxyPrefs.load(preferences); // ZaStoGram
             String authKeyString = preferences.getString("pushAuthKey", null);
             if (!TextUtils.isEmpty(authKeyString)) {
                 pushAuthKey = Base64.decode(authKeyString, Base64.DEFAULT);
@@ -1634,51 +1563,7 @@ public class SharedConfig {
             ProxyInfo info = currentProxy = new ProxyInfo(proxySettings);
             proxyList.add(0, info);
         }
-        removeGeneratedLocalProxy(preferences);
-        if (preferences.contains("wss_socks_proxy_ip")
-                || preferences.contains("wss_socks_proxy_port")
-                || preferences.contains("wss_socks_proxy_user")
-                || preferences.contains("wss_socks_proxy_pass")) {
-            preferences.edit()
-                    .remove("wss_socks_proxy_ip")
-                    .remove("wss_socks_proxy_port")
-                    .remove("wss_socks_proxy_user")
-                    .remove("wss_socks_proxy_pass")
-                    .apply();
-        }
-    }
-
-    private static void removeGeneratedLocalProxy(SharedPreferences preferences) {
-        if (!preferences.getBoolean("default_proxy_added", false)) {
-            return;
-        }
-        boolean changed = false;
-        boolean removedActiveProxy = false;
-        for (Iterator<ProxyInfo> iterator = proxyList.iterator(); iterator.hasNext();) {
-            ProxyInfo existing = iterator.next();
-            if (existing != null && "127.0.0.1".equals(existing.settings.getAddress())
-                    && existing.settings.getPort() == 1353 && TextUtils.isEmpty(existing.settings.getSecret())) {
-                if (currentProxy == existing) {
-                    currentProxy = null;
-                    removedActiveProxy = true;
-                }
-                iterator.remove();
-                changed = true;
-            }
-        }
-        SharedPreferences.Editor editor = preferences.edit().remove("default_proxy_added");
-        if (removedActiveProxy) {
-            editor.putBoolean("proxy_enabled", false)
-                    .putString("proxy_ip", "")
-                    .putString("proxy_user", "")
-                    .putString("proxy_pass", "")
-                    .putString("proxy_secret", "")
-                    .putInt("proxy_port", 1080);
-        }
-        editor.apply();
-        if (changed) {
-            saveProxyList();
-        }
+        org.telegram.zastogram.net.ProxyPrefs.dropOldLocalProxies(preferences); // ZaStoGram
     }
 
     public static void saveProxyList() {

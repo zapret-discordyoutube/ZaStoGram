@@ -292,7 +292,7 @@ def main() -> int:
     reducer = read(MESSENGER / "ProxyEventReducer.java")
     visible = read(MESSENGER / "ProxyVisibleStateStore.java")
     health = read(MESSENGER / "ProxyHealthStore.java")
-    rotation = read(MESSENGER / "ProxyRotationController.java")
+    rotation = read(ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java")
     engine = read(MESSENGER / "ProxyRotationEngine.java")
     policy_h = read(NATIVE.parent / "mtproxy/MtProxyEndpointPolicy.h")
     policy_cpp = read(NATIVE.parent / "mtproxy/MtProxyEndpointPolicy.cpp")

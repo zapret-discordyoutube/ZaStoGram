@@ -4,10 +4,10 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FILE_LOG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java"
+FILE_LOG = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/FileLog.java"
 APPLICATION_LOADER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
 APP_START = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/AppStart.java"
-NATIVE_FILE_LOG_CPP = ROOT / "TMessagesProj/jni/tgnet/FileLog.cpp"
+NATIVE_FILE_LOG_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/FileLog.cpp"
 NATIVE_FILE_LOG_H = ROOT / "TMessagesProj/jni/tgnet/FileLog.h"
 
 

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 JAVA_CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 TL_PARSE_EXCEPTION = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/TLParseException.java"
 TLRPC = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java"
-FILE_LOG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java"
+FILE_LOG = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/FileLog.java"
 RUNTIME_VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
 

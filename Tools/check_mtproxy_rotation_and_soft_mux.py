@@ -8,7 +8,7 @@ from zasto_sources import CONNECTION_SOCKET_CPP
 
 ROOT = Path(__file__).resolve().parents[1]
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-PROXY_LIST = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java"
+PROXY_LIST = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java"
 FILE_LOAD = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java"
 FILE_UPLOAD = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileUploadOperation.java"
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"

@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import sys
 
+import zasto_sources  # reads the files together with what was moved out of them
+
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ZaStoEditHistoryStore.java"
@@ -14,7 +16,7 @@ def main() -> int:
     chat = CHAT.read_text(encoding="utf-8", errors="replace")
     failures: list[str] = []
 
-    if "new org.telegram.messenger.ZaStoEditHistoryStore.Version(" not in chat:
+    if "new ZaStoEditHistoryStore.Version(" not in chat:
         failures.append("ChatActivity must append the current message as a ZaSto edit-history Version")
 
     if not re.search(r"public\s+Version\s*\(\s*int\s+date\s*,\s*String\s+text\s*\)", store):

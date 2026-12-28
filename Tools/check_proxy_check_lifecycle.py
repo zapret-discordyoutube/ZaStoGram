@@ -3,6 +3,8 @@ import pathlib
 import re
 import sys
 
+import zasto_sources  # reads the files together with what was moved out of them
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
 HDR = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"

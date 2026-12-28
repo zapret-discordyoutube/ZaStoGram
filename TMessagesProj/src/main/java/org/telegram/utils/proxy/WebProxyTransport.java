@@ -4,9 +4,6 @@ import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
-import android.os.HandlerThread;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.webkit.RenderProcessGoneDetail;
@@ -19,142 +16,62 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.net.http.SslError;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
-import androidx.webkit.WebMessagePortCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.ui.Components.ForegroundDetector;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.IDN;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * WEB proxy: tgnet connects to a loopback port as to a plain MTProxy, and
- * the bytes travel to the relay through a private WebView running the
- * relay's bridge page, so the TLS/HTTP/WebSocket connection to the relay is
- * made by the browser engine.
- *
- * <p>This class is the Android side only: the WebView, its hardening, the
- * page authentication and the message boundary to the page. The data path
- * (loopback sockets, stream mux, flow control, liveness) is
- * {@link WebProxyEngine}, which runs on its own thread and hands this class
- * whole batches of frames.
- *
- * <p>The boundary is a WebMessagePort when the WebView supports it: a
- * document-start shim gives the page the same {@code TelegramWebProxy}
- * object the listener would, backed by a port whose messages reach a
- * background thread, so the page's per-frame messages are not parsed and
- * dispatched on the UI thread. Otherwise, or after a port page failed to
- * come up, the origin-scoped WebMessage listener is used; its messages
- * arrive on the UI thread, which then only takes the bytes and enqueues
- * them, and batches to the page are posted one message per batch (merged
- * while the UI thread was busy). Either way the relay connection is made by
- * the WebView, and the page, the relay protocol and the nonce check are the
- * same.
- */
-public final class WebProxyTransport implements ForegroundDetector.Listener, WebProxyEngine.Host {
+public final class WebProxyTransport implements ForegroundDetector.Listener {
+    private static final int FRAME_OPEN = 0x01;
+    private static final int FRAME_DATA = 0x02;
+    private static final int FRAME_CLOSE = 0x03;
+    private static final int FRAME_WINDOW = 0x04;
+    private static final int FRAME_PING = 0x05;
+    private static final int FRAME_PONG = 0x06;
+    private static final int FRAME_HELLO = 0x10;
+    private static final int FRAME_WELCOME = 0x11;
+    private static final int FRAME_BYE = 0x1f;
+    private static final int FRAME_HEADER = 8;
+    private static final int FRAME_MAX_PAYLOAD = 1024 * 1024;
+    private static final int DATA_CHUNK = 64 * 1024;
+    private static final long INITIAL_WINDOW = 4L * 1024 * 1024;
+    private static final int MAX_STREAMS = 64;
+    private static final int MAX_OUTBOUND_ITEMS = 8192;
+    private static final int MAX_OUTBOUND_BYTES = 64 * 1024 * 1024;
     private static final String BRIDGE_OBJECT = "TelegramWebProxy";
-    // Batches that queued up while the UI thread was busy go out as one
-    // message up to this size (see WebProxyEngine.BATCH_LIMIT for why not
-    // more).
-    private static final int POST_MERGE_LIMIT = 128 * 1024;
 
-    private static final Object staticLock = new Object();
-    private static volatile WebProxyTransport instance;
-    private static WebProxyTransport connectionTestInstance;
-
-    private final String address;
-    private final String host;
-    private final String path;
-    private final String bridgePath;
-    private final String secret;
-    private final String origin;
-    private final String bridgeUrl;
-    private final String androidNonce;
-    private final WebProxyEngine engine;
-    private volatile boolean stopped;
-    private ReadyCallback readyCallback;
-
-    // UI thread only.
-    private WebView webView;
-    private JavaScriptReplyProxy replyProxy;
-    private int pageToken;
-    // The current page talks through a port (see PORT_SHIM).
-    private boolean pageUsesPort;
-    // A port page failed before the relay welcomed it: use the listener.
-    private boolean portsFailed;
-    // Listener page only: the WebView can post ArrayBuffers; otherwise the
-    // frames travel as base64 text (see BASE64_BRIDGE_SCRIPT).
-    private boolean useArrayBuffer = true;
-    // Listener page, text carrier: the wrapper script is installed.
-    private boolean bridgeReady;
-    private boolean base64InstallTimeoutRetried;
-
-    // The port of the current page; replaced under portLock.
-    private final Object portLock = new Object();
-    private PagePort pagePort;
-    private volatile boolean carrierWelcomed;
-
-    // Engine thread -> UI thread.
-    private final Object outboxLock = new Object();
-    private final ArrayList<byte[]> outbox = new ArrayList<>();
-    private int outboxToken;
-    private boolean outboxScheduled;
-    private final Runnable drainOutboxRunnable = this::drainOutbox;
-
-    private static final class PagePort {
-        final WebMessagePortCompat port;
-        int token;
-
-        PagePort(WebMessagePortCompat port) {
-            this.port = port;
-        }
-    }
-
-    // Stands in for the injected TelegramWebProxy object: the same
-    // postMessage/onmessage contract, over the port Android transfers to the
-    // main frame once the page has loaded. Messages the page sends before
-    // that are queued. Only the first port delivered by the app is taken.
-    private static final String PORT_SHIM = "(()=>{'use strict';"
-            + "let port=null;const queue=[];"
-            + "const bridge={onmessage:null,postMessage(value){"
-            + "if(port)port.postMessage(value,value instanceof ArrayBuffer?[value]:[]);else queue.push(value)}};"
-            + "addEventListener('message',event=>{"
-            + "if(port||event.data!=='tproxy-android-port'||event.ports.length!==1)return;"
-            + "event.stopImmediatePropagation();port=event.ports[0];"
-            + "port.onmessage=message=>{if(bridge.onmessage)bridge.onmessage({data:message.data})};"
-            + "for(const value of queue.splice(0))bridge.postMessage(value)},true);"
-            + "Object.defineProperty(globalThis,'TelegramWebProxy',{value:bridge,configurable:false,writable:false})"
-            + "})();";
-    private static final String PORT_HELLO = "tproxy-android-port";
-    private static final long PORT_INIT_TIMEOUT_MS = 15_000;
-
-    // WebViews without WEB_MESSAGE_ARRAY_BUFFER (no port either) carry the
-    // frames as base64 text: a script installed once the page has announced
-    // itself wraps the page's postMessage/onmessage, so the page keeps
-    // seeing ArrayBuffers.
     private static final String BASE64_PREFIX = "tproxy-base64:";
-    private static final int MAX_BASE64_LENGTH =
-            ((WebProxyEngine.FRAME_HEADER + WebProxyEngine.FRAME_MAX_PAYLOAD + 2) / 3) * 4;
-    private static final long BASE64_INSTALL_TIMEOUT_MS = 5000;
+    private static final int MAX_BASE64_LENGTH = ((FRAME_HEADER + FRAME_MAX_PAYLOAD + 2) / 3) * 4;
     private static final String BASE64_BRIDGE_SCRIPT =
         "(function(){\n" +
         "'use strict';\n" +
@@ -195,32 +112,36 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         " return bridge.postMessage===post&&bridge.onmessage===onmessage;\n" +
         "}catch(error){return false;}\n" +
         "})()\n";
-    private static HandlerThread portThread;
-    private static Handler portHandler;
 
-    private static synchronized Handler portHandler() {
-        if (portHandler == null) {
-            portThread = new HandlerThread("WebProxyPort");
-            portThread.start();
-            portHandler = new Handler(portThread.getLooper());
-        }
-        return portHandler;
-    }
+    private static final Object staticLock = new Object();
+    private static WebProxyTransport instance;
+    private static WebProxyTransport connectionTestInstance;
 
-    private static boolean supportsPorts() {
-        try {
-            return WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-                    && WebViewFeature.isFeatureSupported(WebViewFeature.CREATE_WEB_MESSAGE_CHANNEL)
-                    && WebViewFeature.isFeatureSupported(WebViewFeature.POST_WEB_MESSAGE)
-                    && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_POST_MESSAGE)
-                    && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_PORT_SET_MESSAGE_CALLBACK)
-                    && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_CALLBACK_ON_MESSAGE)
-                    && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER);
-        } catch (Throwable e) {
-            FileLog.e(e);
-            return false;
-        }
-    }
+    private final Object lock = new Object();
+    private final String address;
+    private final String host;
+    private final String path;
+    private final String bridgePath;
+    private final String secret;
+    private final String origin;
+    private final String bridgeUrl;
+    private final String androidNonce;
+    private final ServerSocket serverSocket;
+    private final ExecutorService ioExecutor = Executors.newCachedThreadPool();
+    private final ExecutorService carrierExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicInteger nextStreamId = new AtomicInteger(1);
+    private final Map<Integer, Stream> streams = new HashMap<>();
+    private final ArrayDeque<byte[]> outbound = new ArrayDeque<>();
+
+    private WebView webView;
+    private JavaScriptReplyProxy replyProxy;
+    private boolean useArrayBuffer;
+    private boolean bridgeReady;
+    private boolean base64InstallTimeoutRetried;
+    private boolean carrierConnected;
+    private boolean stopped;
+    private boolean restartScheduled;
+    private int outboundBytes;
 
     public static int start(String address, String secret) {
         Address normalized = normalizeAddress(address);
@@ -229,8 +150,9 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
             return 0;
         }
         synchronized (staticLock) {
-            if (instance != null && instance.address.equals(normalized.value) && instance.secret.equals(secret)) {
-                return instance.engine.port();
+            if (instance != null && !instance.serverSocket.isClosed()
+                    && instance.address.equals(normalized.value) && instance.secret.equals(secret)) {
+                return instance.serverSocket.getLocalPort();
             }
             if (instance != null) {
                 instance.stopInternal();
@@ -239,7 +161,7 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
             try {
                 instance = new WebProxyTransport(normalized, secret, secretBytes);
                 instance.startInternal();
-                return instance.engine.port();
+                return instance.serverSocket.getLocalPort();
             } catch (Exception e) {
                 FileLog.e(e);
                 if (instance != null) {
@@ -251,19 +173,6 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         }
     }
 
-    public static int getActiveLocalPort(String address, String secret) {
-        Address normalized = normalizeAddress(address);
-        if (normalized == null) {
-            return 0;
-        }
-        synchronized (staticLock) {
-            if (instance != null && instance.address.equals(normalized.value) && instance.secret.equals(secret)) {
-                return instance.engine.port();
-            }
-        }
-        return 0;
-    }
-
     public static void stop() {
         synchronized (staticLock) {
             if (instance != null) {
@@ -271,43 +180,6 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
                 instance = null;
             }
         }
-    }
-
-    private static WebProxyTransport findByBridgePort(int bridgePort) {
-        synchronized (staticLock) {
-            if (instance != null && instance.engine.port() == bridgePort) {
-                return instance;
-            }
-            if (connectionTestInstance != null && connectionTestInstance.engine.port() == bridgePort) {
-                return connectionTestInstance;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * tgnet announces the class of a bridge connection right after its
-     * connect(), keyed by the socket's local port, which is the remote port
-     * of the socket the bridge accepts. Called on the tgnet network thread.
-     */
-    public static void registerLocalStream(int bridgePort, int localPort, int streamClass) {
-        WebProxyTransport target = findByBridgePort(bridgePort);
-        if (target != null) {
-            target.engine.registerLocalStream(localPort, streamClass);
-        }
-    }
-
-    /**
-     * tgnet asks whether a bridge connection silent for its receive timeout
-     * may keep waiting. Returns the WebProxyFlow.Decision JNI encoding:
-     * positive to wait, negative to fail. Called on the tgnet network thread.
-     */
-    public static long receiveWait(int bridgePort, int localPort, long waitStartedAt) {
-        WebProxyTransport target = findByBridgePort(bridgePort);
-        if (target == null) {
-            return -WebProxyFlow.REASON_CARRIER_DOWN;
-        }
-        return target.engine.receiveWait(localPort, waitStartedAt);
     }
 
     public static int startConnectionCheck(String address, String secret, ReadyCallback readyCallback) {
@@ -325,7 +197,7 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
                 connectionTestInstance = new WebProxyTransport(normalized, secret, secretBytes);
                 connectionTestInstance.readyCallback = readyCallback;
                 connectionTestInstance.startInternal();
-                return connectionTestInstance.engine.port();
+                return connectionTestInstance.serverSocket.getLocalPort();
             } catch (Exception e) {
                 FileLog.e(e);
                 if (connectionTestInstance != null) {
@@ -346,9 +218,13 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         }
     }
 
+    private ReadyCallback readyCallback;
+
     public interface ReadyCallback {
         void onReady();
     }
+
+
 
     public static boolean isSupported() {
         try {
@@ -444,7 +320,7 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
                 hmac.doFinal(context.getBytes(StandardCharsets.UTF_8)),
                 Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
         bridgeUrl = origin + bridgePath + "?bridge=" + capability + "#android=" + androidNonce;
-        engine = new WebProxyEngine(this);
+        serverSocket = new ServerSocket(0, MAX_STREAMS, InetAddress.getByName("127.0.0.1"));
     }
 
     private void startInternal() {
@@ -452,214 +328,156 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         if (detector != null) {
             detector.addListener(this);
         }
-        engine.start();
+        ioExecutor.execute(this::acceptLoop);
         AndroidUtilities.runOnUIThread(this::createWebView);
     }
 
     private void stopInternal() {
-        if (stopped) {
-            return;
+        ArrayList<Stream> close;
+        synchronized (lock) {
+            if (stopped) {
+                return;
+            }
+            stopped = true;
+            carrierConnected = false;
+            restartScheduled = false;
+            close = new ArrayList<>(streams.values());
+            streams.clear();
+            outbound.clear();
+            outboundBytes = 0;
+            lock.notifyAll();
         }
-        stopped = true;
-        engine.stop();
+        try {
+            serverSocket.close();
+        } catch (Exception ignore) {
+        }
         ForegroundDetector detector = ForegroundDetector.getInstance();
         if (detector != null) {
             detector.removeListener(this);
         }
-        synchronized (outboxLock) {
-            outbox.clear();
+        for (Stream stream : close) {
+            closeSocket(stream.socket);
         }
         AndroidUtilities.runOnUIThread(() -> {
-            try {
-                if (replyProxy != null) {
+            if (replyProxy != null) {
+                try {
                     replyProxy.postMessage("{\"t\":\"close\"}");
-                }
-                PagePort current = currentPort();
-                if (current != null) {
-                    current.port.postMessage(new WebMessageCompat("{\"t\":\"close\"}"));
-                }
-            } catch (Exception ignore) {
-            }
-            destroyWebView();
-        });
-    }
-
-    // ---- WebProxyEngine.Host (engine thread). ----
-
-    private PagePort currentPort() {
-        synchronized (portLock) {
-            return pagePort;
-        }
-    }
-
-    @Override
-    public void postToPage(int token, byte[] batch) {
-        WebMessagePortCompat port = null;
-        synchronized (portLock) {
-            if (pagePort != null && pagePort.token == token && token != 0) {
-                port = pagePort.port;
-            }
-        }
-        if (port != null) {
-            // The WebView hands the message to its own thread; no UI hop of
-            // ours is needed.
-            try {
-                port.postMessage(new WebMessageCompat(batch));
-            } catch (Exception e) {
-                FileLog.e(e);
-                engine.pageFailed(token, "post_failed");
-            }
-            return;
-        }
-        synchronized (outboxLock) {
-            if (stopped) {
-                return;
-            }
-            if (token != outboxToken) {
-                // Anything still queued belongs to a page that is gone.
-                outbox.clear();
-                outboxToken = token;
-            }
-            outbox.add(batch);
-            if (outboxScheduled) {
-                return;
-            }
-            outboxScheduled = true;
-        }
-        AndroidUtilities.runOnUIThread(drainOutboxRunnable);
-    }
-
-    @Override
-    public void carrierFailed(String reason) {
-        boolean welcomed = carrierWelcomed;
-        carrierWelcomed = false;
-        // The engine already closed every stream; rebuild the page, which
-        // opens a fresh relay session.
-        AndroidUtilities.runOnUIThread(() -> {
-            if (pageUsesPort && !welcomed && !portsFailed) {
-                // Never came up through the port: the next page uses the
-                // listener.
-                portsFailed = true;
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("web_proxy_carrier event=port_fallback reason=" + reason);
+                } catch (Exception ignore) {
                 }
             }
             destroyWebView();
-            if (!stopped) {
-                AndroidUtilities.runOnUIThread(this::createWebView, 1000);
-            }
         });
+        ioExecutor.shutdownNow();
+        carrierExecutor.shutdownNow();
     }
 
-    @Override
-    public void carrierReady() {
-        carrierWelcomed = true;
-        ReadyCallback callback = readyCallback;
-        if (callback != null) {
-            AndroidUtilities.runOnUIThread(callback::onReady);
-        }
-    }
-
-    @Override
-    public long now() {
-        return SystemClock.elapsedRealtime();
-    }
-
-    @Override
-    public boolean logsEnabled() {
-        return BuildVars.LOGS_ENABLED;
-    }
-
-    @Override
-    public void log(String line) {
-        FileLog.d(line);
-    }
-
-    @Override
-    public void logError(Throwable error) {
-        FileLog.e(error);
-    }
-
-    // ---- UI thread. ----
-
-    // Posts what the engine produced since the last run. Batches that queued
-    // up while the UI thread was busy are merged, so a busy UI thread costs
-    // one message, not one per batch.
-    private void drainOutbox() {
-        ArrayList<byte[]> items;
-        int token;
-        synchronized (outboxLock) {
-            items = new ArrayList<>(outbox);
-            outbox.clear();
-            token = outboxToken;
-            outboxScheduled = false;
-        }
-        JavaScriptReplyProxy target = replyProxy;
-        if (stopped || target == null || token != pageToken || items.isEmpty()) {
-            return;
-        }
-        int index = 0;
-        while (index < items.size()) {
-            byte[] message = items.get(index);
-            int total = message.length;
-            int next = index + 1;
-            while (next < items.size() && total + items.get(next).length <= POST_MERGE_LIMIT) {
-                total += items.get(next).length;
-                next++;
-            }
-            if (next - index > 1) {
-                message = new byte[total];
-                int offset = 0;
-                for (int i = index; i < next; i++) {
-                    byte[] item = items.get(i);
-                    System.arraycopy(item, 0, message, offset, item.length);
-                    offset += item.length;
-                }
-            }
+    private void acceptLoop() {
+        while (true) {
             try {
-                if (useArrayBuffer) {
-                    target.postMessage(message);
-                } else {
-                    target.postMessage(BASE64_PREFIX + Base64.encodeToString(message, Base64.NO_WRAP));
+                Socket socket = serverSocket.accept();
+                socket.setTcpNoDelay(true);
+                Stream stream;
+                synchronized (lock) {
+                    if (stopped || streams.size() >= MAX_STREAMS) {
+                        closeSocket(socket);
+                        continue;
+                    }
+                    int streamId = allocateStreamId();
+                    stream = new Stream(streamId, socket);
+                    streams.put(streamId, stream);
+                    if (carrierConnected) {
+                        stream.opened = true;
+                        sendFrame(FRAME_OPEN, streamId, null);
+                    }
                 }
+                Stream value = stream;
+                ioExecutor.execute(() -> readLoop(value));
             } catch (Exception e) {
+                synchronized (lock) {
+                    if (stopped) {
+                        return;
+                    }
+                }
                 FileLog.e(e);
-                engine.pageFailed(token, "post_failed");
+                failCarrier();
                 return;
             }
-            index = next;
+        }
+    }
+
+    private int allocateStreamId() {
+        while (true) {
+            int result = nextStreamId.getAndUpdate(value -> value >= 0x00ffffff ? 1 : value + 1);
+            if (result != 0 && !streams.containsKey(result)) {
+                return result;
+            }
+        }
+    }
+
+    private void readLoop(Stream stream) {
+        byte[] buffer = new byte[DATA_CHUNK];
+        try {
+            InputStream input = stream.socket.getInputStream();
+            while (true) {
+                int allowance;
+                synchronized (lock) {
+                    while (!stopped && streams.get(stream.id) == stream
+                            && (!carrierConnected || !stream.opened || stream.sendWindow == 0)) {
+                        lock.wait();
+                    }
+                    if (stopped || streams.get(stream.id) != stream) {
+                        return;
+                    }
+                    allowance = (int) Math.min(DATA_CHUNK, stream.sendWindow);
+                }
+                int count = input.read(buffer, 0, allowance);
+                if (count < 0) {
+                    closeStream(stream, true);
+                    return;
+                }
+                if (count == 0) {
+                    continue;
+                }
+                byte[] data = new byte[count];
+                System.arraycopy(buffer, 0, data, 0, count);
+                synchronized (lock) {
+                    if (stopped || streams.get(stream.id) != stream || !carrierConnected) {
+                        return;
+                    }
+                    stream.sendWindow -= count;
+                    sendFrame(FRAME_DATA, stream.id, data);
+                }
+            }
+        } catch (Exception e) {
+            closeStream(stream, true);
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private void createWebView() {
-        if (stopped || webView != null) {
-            return;
+        synchronized (lock) {
+            if (stopped || webView != null) {
+                return;
+            }
+            ForegroundDetector detector = ForegroundDetector.getInstance();
+            if (detector != null && detector.isBackground()) {
+                restartScheduled = true;
+                return;
+            }
+            restartScheduled = false;
         }
-        ForegroundDetector detector = ForegroundDetector.getInstance();
-        if (detector != null && detector.isBackground()) {
-            // onBecameForeground() builds it.
-            return;
-        }
-        // Starts the welcome timeout, and lets a failure below restart the
-        // page again.
-        engine.pageStarting();
+        destroyWebView();
         WebView view;
         try {
             view = new WebView(ApplicationLoader.applicationContext);
         } catch (Exception e) {
             FileLog.e(e);
-            engine.pageFailed(0, "webview_create_failed");
+            failCarrier();
             return;
         }
         webView = view;
+        useArrayBuffer = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER);
         bridgeReady = false;
-        try {
-            useArrayBuffer = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER);
-        } catch (Throwable e) {
-            FileLog.e(e);
-            useArrayBuffer = false;
-        }
         view.setBackgroundColor(Color.TRANSPARENT);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -714,13 +532,6 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
             }
 
             @Override
-            public void onPageFinished(WebView current, String url) {
-                if (current == webView && pageUsesPort) {
-                    connectPort(current);
-                }
-            }
-
-            @Override
             public boolean onRenderProcessGone(WebView current, RenderProcessGoneDetail detail) {
                 failWebView(current);
                 return true;
@@ -728,50 +539,13 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         });
         Set<String> rules = new HashSet<>();
         rules.add(origin);
-        pageUsesPort = !portsFailed && supportsPorts();
-        try {
-            if (pageUsesPort) {
-                WebViewCompat.addDocumentStartJavaScript(view, PORT_SHIM, rules);
-            } else {
-                WebViewCompat.addWebMessageListener(view, BRIDGE_OBJECT, rules, this::onWebMessage);
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-            if (pageUsesPort) {
-                portsFailed = true;
-            }
-            engine.pageFailed(0, "boundary_failed");
-            return;
-        }
-        if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("web_proxy_carrier event=page boundary=" + (pageUsesPort ? "port" : "listener"));
-        }
+        WebViewCompat.addWebMessageListener(view, BRIDGE_OBJECT, rules, this::onWebMessage);
         view.loadUrl(bridgeUrl);
-        if (pageUsesPort) {
-            // The page authenticates itself as soon as it has the port. If
-            // that never happens (a WebView that runs the shim but never
-            // delivers the port), fall back to the listener well before the
-            // engine's welcome timeout.
-            AndroidUtilities.runOnUIThread(() -> {
-                if (webView != view || stopped) {
-                    return;
-                }
-                PagePort current = currentPort();
-                boolean authenticated;
-                synchronized (portLock) {
-                    authenticated = current != null && current.token != 0;
-                }
-                if (!authenticated) {
-                    portsFailed = true;
-                    engine.pageFailed(0, "port_silent");
-                }
-            }, PORT_INIT_TIMEOUT_MS);
-        }
     }
 
     private void failWebView(WebView source) {
         if (source == webView) {
-            engine.pageFailed(pageToken, "webview_error");
+            failCarrier();
         }
     }
 
@@ -808,68 +582,87 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
             Uri sourceOrigin,
             boolean isMainFrame,
             JavaScriptReplyProxy sourceReplyProxy) {
-        if (stopped
-                || sourceView != webView
+        if (sourceView != webView
                 || !isMainFrame
                 || sourceOrigin == null
                 || !origin.equals(sourceOrigin.toString())
                 || !isCurrentBridgeDocument(sourceView)) {
             return;
         }
-        if (message.getType() == WebMessageCompat.TYPE_ARRAY_BUFFER) {
-            if (replyProxy == null || replyProxy != sourceReplyProxy) {
-                return;
-            }
-            // The only work on the UI thread: take the bytes and wake the
-            // engine.
-            engine.pageBytes(pageToken, message.getArrayBuffer());
-        } else if (message.getType() == WebMessageCompat.TYPE_STRING) {
+        if (message.getType() == WebMessageCompat.TYPE_STRING) {
             String data = message.getData();
             if (!useArrayBuffer && data != null && data.startsWith(BASE64_PREFIX)) {
-                onBase64Message(data, sourceReplyProxy);
+                synchronized (lock) {
+                    if (stopped || !bridgeReady || replyProxy != sourceReplyProxy) {
+                        return;
+                    }
+                }
+                if (data.length() - BASE64_PREFIX.length() > MAX_BASE64_LENGTH) {
+                    failCarrier();
+                    return;
+                }
+                carrierExecutor.execute(() -> {
+                    try {
+                        byte[] decoded = Base64.decode(data.substring(BASE64_PREFIX.length()), Base64.NO_WRAP);
+                        if (decoded.length < FRAME_HEADER || decoded.length > FRAME_HEADER + FRAME_MAX_PAYLOAD) {
+                            failCarrier();
+                            return;
+                        }
+                        processFrames(decoded);
+                    } catch (IllegalArgumentException e) {
+                        FileLog.e(e);
+                        failCarrier();
+                    }
+                });
             } else {
                 handleControl(data, sourceReplyProxy);
             }
-        }
-    }
-
-    // Text carrier: the frames of one page message arrive base64-encoded.
-    // Decoding goes to the port thread, so the UI thread only takes the text;
-    // that thread is single, which keeps the order of the messages.
-    private void onBase64Message(String data, JavaScriptReplyProxy sourceReplyProxy) {
-        if (!bridgeReady || replyProxy == null || replyProxy != sourceReplyProxy) {
-            return;
-        }
-        final int token = pageToken;
-        if (data.length() - BASE64_PREFIX.length() > MAX_BASE64_LENGTH) {
-            engine.pageFailed(token, "frame_too_large");
-            return;
-        }
-        portHandler().post(() -> {
-            if (stopped) {
-                return;
-            }
-            try {
-                byte[] decoded = Base64.decode(data.substring(BASE64_PREFIX.length()), Base64.NO_WRAP);
-                if (decoded.length < WebProxyEngine.FRAME_HEADER
-                        || decoded.length > WebProxyEngine.FRAME_HEADER + WebProxyEngine.FRAME_MAX_PAYLOAD) {
-                    engine.pageFailed(token, "frame_size");
+        } else if (message.getType() == WebMessageCompat.TYPE_ARRAY_BUFFER) {
+            synchronized (lock) {
+                if (stopped || replyProxy == null || replyProxy != sourceReplyProxy) {
                     return;
                 }
-                engine.pageBytes(token, decoded);
-            } catch (IllegalArgumentException e) {
-                FileLog.e(e);
-                engine.pageFailed(token, "base64_decode");
             }
-        });
+            byte[] data = message.getArrayBuffer();
+            carrierExecutor.execute(() -> processFrames(data));
+        }
     }
 
-    // The page has announced itself, but cannot start its session until the
-    // engine sends HELLO (pageInit): wrap the bridge first.
-    private void installBase64Bridge(WebView sourceView, JavaScriptReplyProxy sourceReplyProxy) {
-        Runnable timeout = () -> {
-            if (stopped || webView != sourceView || replyProxy != sourceReplyProxy || bridgeReady) {
+    private void handleControl(String data, JavaScriptReplyProxy sourceReplyProxy) {
+        try {
+            JSONObject object = new JSONObject(data);
+            String type = object.optString("t");
+            if ("tproxy-android-init".equals(type)
+                    && object.optInt("v") == 1
+                    && androidNonce.equals(object.optString("nonce"))) {
+                synchronized (lock) {
+                    if (stopped || replyProxy != null) {
+                        return;
+                    }
+                    replyProxy = sourceReplyProxy;
+                }
+                if (useArrayBuffer) {
+                    bridgeReady = true;
+                    sendFrame(FRAME_HELLO, 0, new byte[]{1});
+                } else {
+                    installBase64Bridge(webView, sourceReplyProxy);
+                }
                 return;
+            }
+            if ("close".equals(type) || "failed".equals(object.optString("state"))) {
+                failCarrier();
+            }
+        } catch (Exception ignore) {
+        }
+    }
+
+    private void installBase64Bridge(WebView sourceView, JavaScriptReplyProxy sourceReplyProxy) {
+        // The provider has installed onmessage, but cannot start its session until HELLO.
+        Runnable timeout = () -> {
+            synchronized (lock) {
+                if (stopped || webView != sourceView || replyProxy != sourceReplyProxy || bridgeReady) {
+                    return;
+                }
             }
             if (base64InstallTimeoutRetried) {
                 FileLog.e("WEB proxy: Base64 bridge installation timed out again; transport stopped");
@@ -877,15 +670,17 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
             } else {
                 base64InstallTimeoutRetried = true;
                 FileLog.e("WEB proxy: Base64 bridge installation timed out; retrying once");
-                engine.pageFailed(0, "base64_install_timeout");
+                failCarrier();
             }
         };
-        AndroidUtilities.runOnUIThread(timeout, BASE64_INSTALL_TIMEOUT_MS);
+        AndroidUtilities.runOnUIThread(timeout, 5000);
         try {
             sourceView.evaluateJavascript(BASE64_BRIDGE_SCRIPT, result -> {
                 AndroidUtilities.cancelRunOnUIThread(timeout);
-                if (stopped || webView != sourceView || replyProxy != sourceReplyProxy || bridgeReady) {
-                    return;
+                synchronized (lock) {
+                    if (stopped || webView != sourceView || replyProxy != sourceReplyProxy || bridgeReady) {
+                        return;
+                    }
                 }
                 if (!"true".equals(result)) {
                     FileLog.e("WEB proxy: Base64 bridge installation failed; transport stopped");
@@ -893,15 +688,13 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
                     return;
                 }
                 if (!isCurrentBridgeDocument(sourceView)) {
-                    engine.pageFailed(0, "base64_document_changed");
+                    failCarrier();
                     return;
                 }
                 base64InstallTimeoutRetried = false;
                 bridgeReady = true;
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("web_proxy_carrier event=base64_bridge_ready");
-                }
-                pageToken = engine.pageInit();
+                FileLog.d("WEB proxy: Base64 bridge ready");
+                sendFrame(FRAME_HELLO, 0, new byte[]{1});
             });
         } catch (Exception e) {
             AndroidUtilities.cancelRunOnUIThread(timeout);
@@ -911,122 +704,209 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         }
     }
 
-    // Transfers one end of a new channel to the bridge document; only the
-    // exact bridge origin can receive it.
-    private void connectPort(WebView view) {
-        synchronized (portLock) {
-            if (pagePort != null) {
+    private void processFrames(byte[] input) {
+        int offset = 0;
+        while (offset < input.length) {
+            if (input.length - offset < FRAME_HEADER) {
+                failCarrier();
                 return;
             }
-        }
-        try {
-            WebMessagePortCompat[] ports = WebViewCompat.createWebMessageChannel(view);
-            PagePort created = new PagePort(ports[0]);
-            ports[0].setWebMessageCallback(portHandler(), new WebMessagePortCompat.WebMessageCallbackCompat() {
-                @Override
-                public void onMessage(@NonNull WebMessagePortCompat port, @Nullable WebMessageCompat message) {
-                    onPortMessage(created, message);
-                }
-            });
-            synchronized (portLock) {
-                pagePort = created;
+            int type = input[offset] & 0xff;
+            int streamId = (input[offset + 1] & 0xff) << 16
+                    | (input[offset + 2] & 0xff) << 8
+                    | (input[offset + 3] & 0xff);
+            long length = (input[offset + 4] & 0xffL) << 24
+                    | (input[offset + 5] & 0xffL) << 16
+                    | (input[offset + 6] & 0xffL) << 8
+                    | (input[offset + 7] & 0xffL);
+            long end = offset + FRAME_HEADER + length;
+            if (length > FRAME_MAX_PAYLOAD || end > input.length) {
+                failCarrier();
+                return;
             }
-            WebViewCompat.postWebMessage(view, new WebMessageCompat(PORT_HELLO, new WebMessagePortCompat[]{ports[1]}), Uri.parse(origin));
-        } catch (Exception e) {
-            FileLog.e(e);
-            portsFailed = true;
-            engine.pageFailed(0, "port_failed");
+            byte[] payload = new byte[(int) length];
+            System.arraycopy(input, offset + FRAME_HEADER, payload, 0, payload.length);
+            if (!processFrame(type, streamId, payload)) {
+                failCarrier();
+                return;
+            }
+            offset = (int) end;
         }
     }
 
-    // Port thread.
-    private void onPortMessage(PagePort source, WebMessageCompat message) {
-        if (stopped || message == null) {
-            return;
+    private boolean processFrame(int type, int streamId, byte[] payload) {
+        if (streamId == 0) {
+            if (type == FRAME_WELCOME && payload.length == 0) {
+                ArrayList<Stream> open;
+                ReadyCallback callback;
+                synchronized (lock) {
+                    if (stopped || carrierConnected) {
+                        return false;
+                    }
+                    carrierConnected = true;
+                    open = new ArrayList<>(streams.values());
+                    for (Stream stream : open) {
+                        stream.opened = true;
+                        sendFrame(FRAME_OPEN, stream.id, null);
+                    }
+                    callback = readyCallback;
+                    lock.notifyAll();
+                }
+                if (callback != null) {
+                    AndroidUtilities.runOnUIThread(callback::onReady);
+                }
+                return true;
+            } else if (type == FRAME_PING && payload.length <= 64) {
+                sendFrame(FRAME_PONG, 0, payload);
+                return true;
+            } else if (type == FRAME_BYE && payload.length <= FRAME_MAX_PAYLOAD) {
+                return false;
+            }
+            return false;
         }
-        synchronized (portLock) {
-            if (pagePort != source) {
-                return;
+        Stream stream;
+        synchronized (lock) {
+            stream = streams.get(streamId);
+            if (stream == null) {
+                return type == FRAME_DATA || type == FRAME_WINDOW || type == FRAME_CLOSE;
             }
         }
-        if (message.getType() == WebMessageCompat.TYPE_ARRAY_BUFFER) {
-            int token;
-            synchronized (portLock) {
-                token = source.token;
+        if (type == FRAME_DATA) {
+            if (payload.length == 0) {
+                return false;
             }
-            if (token != 0) {
-                engine.pageBytes(token, message.getArrayBuffer());
+            synchronized (lock) {
+                if (stream.receiveWindow < payload.length) {
+                    return false;
+                }
+                stream.receiveWindow -= payload.length;
             }
-            return;
-        }
-        String data = message.getData();
-        if (isRoutineControl(data)) {
-            return;
-        }
-        try {
-            JSONObject object = new JSONObject(data);
-            String type = object.optString("t");
-            if ("tproxy-android-init".equals(type)
-                    && object.optInt("v") == 1
-                    && androidNonce.equals(object.optString("nonce"))) {
-                synchronized (portLock) {
-                    if (source.token == 0) {
-                        // Under portLock: the HELLO the engine posts for this
-                        // token waits until the port knows its token.
-                        source.token = engine.pageInit();
+            try {
+                OutputStream output = stream.socket.getOutputStream();
+                output.write(payload);
+                synchronized (lock) {
+                    if (streams.get(stream.id) == stream) {
+                        stream.receiveWindow += payload.length;
+                        sendFrame(FRAME_WINDOW, stream.id, uint32(payload.length));
                     }
                 }
+            } catch (Exception e) {
+                closeStream(stream, true);
+            }
+            return true;
+        } else if (type == FRAME_WINDOW && payload.length == 4) {
+            long amount = ByteBuffer.wrap(payload).getInt() & 0xffffffffL;
+            if (amount == 0) {
+                return false;
+            }
+            synchronized (lock) {
+                if (stream.sendWindow > 0xffffffffL - amount) {
+                    return false;
+                }
+                stream.sendWindow += amount;
+                lock.notifyAll();
+            }
+            return true;
+        } else if (type == FRAME_CLOSE && payload.length == 0) {
+            closeStream(stream, false);
+            return true;
+        }
+        return false;
+    }
+
+    private void closeStream(Stream stream, boolean notifyRelay) {
+        boolean sendClose = false;
+        synchronized (lock) {
+            if (streams.get(stream.id) != stream) {
                 return;
             }
-            if ("close".equals(type) || "failed".equals(object.optString("state"))) {
-                int token;
-                synchronized (portLock) {
-                    token = source.token;
-                }
-                engine.pageFailed(token, "page_" + ("close".equals(type) ? "close" : "failed"));
+            streams.remove(stream.id);
+            sendClose = notifyRelay && carrierConnected && stream.opened;
+            lock.notifyAll();
+        }
+        closeSocket(stream.socket);
+        if (sendClose) {
+            sendFrame(FRAME_CLOSE, stream.id, null);
+        }
+    }
+
+    private void sendFrame(int type, int streamId, byte[] payload) {
+        if (payload == null) {
+            payload = new byte[0];
+        }
+        byte[] frame = ByteBuffer.allocate(FRAME_HEADER + payload.length)
+                .put((byte) type)
+                .put((byte) (streamId >> 16))
+                .put((byte) (streamId >> 8))
+                .put((byte) streamId)
+                .putInt(payload.length)
+                .put(payload)
+                .array();
+        synchronized (lock) {
+            if (stopped || outbound.size() >= MAX_OUTBOUND_ITEMS
+                    || outboundBytes > MAX_OUTBOUND_BYTES - frame.length) {
+                failCarrier();
+                return;
             }
-        } catch (Exception ignore) {
+            outbound.add(frame);
+            outboundBytes += frame.length;
         }
+        AndroidUtilities.runOnUIThread(this::drainOutbound);
     }
 
-    // The page's per-batch byte counters and its "connected" status arrive
-    // with every carrier message: diagnostics only, not worth a JSON parse.
-    private static boolean isRoutineControl(String data) {
-        return data == null
-                || data.startsWith("{\"t\":\"traffic\"")
-                || data.equals("{\"t\":\"status\",\"state\":\"connected\"}");
-    }
-
-    private void handleControl(String data, JavaScriptReplyProxy sourceReplyProxy) {
-        if (isRoutineControl(data)) {
-            return;
-        }
-        try {
-            JSONObject object = new JSONObject(data);
-            String type = object.optString("t");
-            if ("tproxy-android-init".equals(type)
-                    && object.optInt("v") == 1
-                    && androidNonce.equals(object.optString("nonce"))) {
-                if (replyProxy != null) {
+    private void drainOutbound() {
+        while (true) {
+            byte[] frame;
+            JavaScriptReplyProxy target;
+            synchronized (lock) {
+                target = replyProxy;
+                if (stopped || target == null || !bridgeReady || outbound.isEmpty()) {
                     return;
                 }
-                replyProxy = sourceReplyProxy;
+                frame = outbound.removeFirst();
+                outboundBytes -= frame.length;
+            }
+            try {
                 if (useArrayBuffer) {
-                    bridgeReady = true;
-                    pageToken = engine.pageInit();
+                    target.postMessage(frame);
                 } else {
-                    installBase64Bridge(webView, sourceReplyProxy);
+                    target.postMessage(BASE64_PREFIX + Base64.encodeToString(frame, Base64.NO_WRAP));
                 }
+            } catch (Exception e) {
+                FileLog.e(e);
+                failCarrier();
                 return;
             }
-            if (replyProxy != null && replyProxy != sourceReplyProxy) {
-                return;
-            }
-            if ("close".equals(type) || "failed".equals(object.optString("state"))) {
-                engine.pageFailed(pageToken, "page_" + ("close".equals(type) ? "close" : "failed"));
-            }
-        } catch (Exception ignore) {
         }
+    }
+
+    private void failCarrier() {
+        ArrayList<Stream> close;
+        synchronized (lock) {
+            if (stopped || restartScheduled) {
+                return;
+            }
+            restartScheduled = true;
+            carrierConnected = false;
+            replyProxy = null;
+            outbound.clear();
+            outboundBytes = 0;
+            close = new ArrayList<>(streams.values());
+            streams.clear();
+            lock.notifyAll();
+        }
+        for (Stream stream : close) {
+            closeSocket(stream.socket);
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            destroyWebView();
+            synchronized (lock) {
+                if (stopped) {
+                    return;
+                }
+            }
+            AndroidUtilities.runOnUIThread(this::createWebView, 1000);
+        });
     }
 
     @Override
@@ -1042,19 +922,7 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         WebView value = webView;
         webView = null;
         replyProxy = null;
-        pageToken = 0;
         bridgeReady = false;
-        PagePort port;
-        synchronized (portLock) {
-            port = pagePort;
-            pagePort = null;
-        }
-        if (port != null) {
-            try {
-                port.port.close();
-            } catch (Exception ignore) {
-            }
-        }
         if (value != null) {
             try {
                 value.stopLoading();
@@ -1095,6 +963,30 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
         byte[] bytes = new byte[size];
         new SecureRandom().nextBytes(bytes);
         return Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+    }
+
+    private static byte[] uint32(int value) {
+        return ByteBuffer.allocate(4).putInt(value).array();
+    }
+
+    private static void closeSocket(Socket socket) {
+        try {
+            socket.close();
+        } catch (Exception ignore) {
+        }
+    }
+
+    private static final class Stream {
+        private final int id;
+        private final Socket socket;
+        private long sendWindow = INITIAL_WINDOW;
+        private long receiveWindow = INITIAL_WINDOW;
+        private boolean opened;
+
+        private Stream(int id, Socket socket) {
+            this.id = id;
+            this.socket = socket;
+        }
     }
 
     private static final class Address {

@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+import zasto_sources  # reads the files together with what was moved out of them
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +27,7 @@ def main() -> int:
     images = read("TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java")
     stories = read("TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java")
     plugins = read("TMessagesProj/src/main/java/org/telegram/plugins/PluginsController.java")
-    logs = read("TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java")
+    logs = read("TMessagesProj/src/zastogram/java/org/telegram/messenger/FileLog.java")
     filter_tabs = read("TMessagesProj/src/main/java/org/telegram/ui/Components/FilterTabsView.java")
     dialogs = read("TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java")
     main_tabs = read("TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java")

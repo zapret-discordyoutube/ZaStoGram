@@ -5,6 +5,32 @@ ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
 TGNET = ROOT / "TMessagesProj/jni/tgnet"
 
+# What was moved out of a file of Telegram. A guard that imports this module reads the file together with it: the rules
+# are about the code, wherever it lies.
+MOVED_OUT = {
+    "jni/TgNetWrapper.cpp": ["jni/tgnet/zsg/TgNetWrapperZsg.h"],
+    "jni/tgnet/Connection.cpp": ["jni/tgnet/zsg/ConnectionZsg.cpp"],
+    "jni/tgnet/ConnectionsManager.cpp": ["jni/tgnet/zsg/ConnectionsManagerZsg.h", "jni/tgnet/zsg/ConnectionsManagerZsg.cpp"],
+    "org/telegram/tgnet/ConnectionsManager.java": [
+        "src/main/java/org/telegram/zastogram/net/WssRoute.java", "src/main/java/org/telegram/zastogram/net/MtProxyModes.java"],
+    "org/telegram/messenger/SharedConfig.java": ["src/main/java/org/telegram/zastogram/net/ProxyPrefs.java"],
+    "org/telegram/ui/ChatActivity.java": [
+        f"src/main/java/org/telegram/zastogram/chat/{name}.java"
+        for name in ("AppendMediaMode", "DeletedMarks", "EditHistoryDialog", "MessageTechnicalDetails")],
+}
+_read_text = Path.read_text
+
+
+def _read_with_moved_out(self, *args, **kwargs):
+    text = _read_text(self, *args, **kwargs)
+    for name, parts in MOVED_OUT.items():
+        if self.as_posix().endswith("/" + name):
+            text += "".join("\n" + _read_text(ROOT / "TMessagesProj" / part, encoding="utf-8") for part in parts)
+    return text
+
+
+Path.read_text = _read_with_moved_out
+
 
 def connections_manager() -> str:
     """ConnectionsManager with what it hands over: DNS, stages of proxy connections, the log of parse errors."""
@@ -16,7 +42,7 @@ def connection_socket() -> str:
     """ConnectionSocket.cpp with the methods Telegram does not have, the steps of closeSocket right after it."""
     header, own, telegram = (
         (TGNET / name).read_text(encoding="utf-8", errors="replace")
-        for name in ("zsg/ConnectionSocketZsg.h", "zsg/ConnectionSocketZsg.cpp", "ConnectionSocket.cpp")
+        for name in ("zsg/ConnectionSocketZsg.h", "zsg/ConnectionSocketZsg.cpp", "zsg/ConnectionSocket.cpp")
     )
     for first, last, before in (
         ("bool ConnectionSocket::closeStepReentryGuard", "ConnectionSocket::closeStepResetStateAndNotify", "void ConnectionSocket::onEvent("),
@@ -37,4 +63,4 @@ class Joined(type(Path())):
         return connection_socket()
 
 
-CONNECTION_SOCKET_CPP = Joined(TGNET / "ConnectionSocket.cpp")
+CONNECTION_SOCKET_CPP = Joined(TGNET / "zsg/ConnectionSocket.cpp")

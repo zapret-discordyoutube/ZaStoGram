@@ -280,8 +280,10 @@ add_library(tgnet STATIC
         tgnet/ConnectionSession.cpp
         tgnet/ConnectionsManager.cpp
         tgnet/TLSHello.cpp
-        tgnet/ConnectionSocket.cpp
+        tgnet/zsg/ConnectionSocket.cpp
         tgnet/zsg/ConnectionSocketZsg.cpp
+        tgnet/zsg/ConnectionsManagerZsg.cpp
+        tgnet/zsg/ConnectionZsg.cpp
         tgnet/ConnectionSocketStateMachine.cpp
         tgnet/wss/WssSocket.cpp
         tgnet/wss/WssPool.cpp
@@ -289,7 +291,7 @@ add_library(tgnet STATIC
         tgnet/pathtest/PathTestJni.cpp
         tgnet/Datacenter.cpp
         tgnet/EventObject.cpp
-        tgnet/FileLog.cpp
+        tgnet/zsg/FileLog.cpp
         tgnet/MTProtoScheme.cpp
         tgnet/NativeByteBuffer.cpp
         tgnet/Request.cpp
@@ -311,6 +313,7 @@ target_include_directories(tgnet PUBLIC
         openssl/include
         prebuild/include)
 target_include_directories(tgnet PRIVATE
+        tgnet
         voip/webrtc)
 # ZaStoGram Naive transport (fork-only module, see zsg_naive/README.md)
 include(zsg_naive/zsg_naive.cmake)

@@ -32,7 +32,7 @@ def refuse(path, pattern, why):
         errors.append(f"{path.relative_to(ROOT)}: found {pattern!r}: {why}")
 
 
-clock = JAVA / "messenger/utils/Choreographer60FpsContent.java"
+clock = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/utils/Choreographer60FpsContent.java"
 need(clock, "private int getTicksToNextWork()", "postFrameCallbackDelayed(this, delayMs)",
      why="the animation clock must stop without subscribers and sleep between slow ones")
 refuse(clock, r"private Choreographer60FpsContent\(\) \{\s*mChoreographer\.postFrameCallback",

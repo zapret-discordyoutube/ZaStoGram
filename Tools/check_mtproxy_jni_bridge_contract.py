@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 from pathlib import Path
 
+import zasto_sources  # reads the files together with what was moved out of them
+
 
 ROOT = Path(__file__).resolve().parents[1]
 JNI = ROOT / "TMessagesProj/jni"

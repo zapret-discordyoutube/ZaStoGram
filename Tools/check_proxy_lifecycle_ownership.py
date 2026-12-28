@@ -200,7 +200,7 @@ def main() -> int:
     runtime = read(MESSENGER / "ProxyRuntimeStateStore.java")
     visible = read(MESSENGER / "ProxyVisibleStateStore.java")
     health = read(MESSENGER / "ProxyHealthStore.java")
-    rotation = read(MESSENGER / "ProxyRotationController.java")
+    rotation = read(ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java")
     rotation_engine = read(MESSENGER / "ProxyRotationEngine.java")
     connections_java = connections_manager()
     defines = read(TGNET / "Defines.h")

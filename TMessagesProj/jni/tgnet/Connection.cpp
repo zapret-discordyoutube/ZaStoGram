@@ -23,91 +23,9 @@
 #include "mtproxy/MtProxyHandshakeScheduler.h"
 #include "mtproxy/MtProxyPhaseContract.h"
 #include "mtproxy/MtProxyRetryAuthority.h"
+#include "zsg/ConnectionZsg.h"
 
 thread_local static uint32_t lastConnectionToken = 1;
-
-namespace NetworkDebugCounters {
-std::atomic<uint64_t> partialPackets{0};
-std::atomic<uint64_t> partialPacketBytes{0};
-
-static void recordPartialPacket(uint32_t readBytes) {
-    NetworkDebugCounters::partialPackets.fetch_add(1, std::memory_order_relaxed);
-    NetworkDebugCounters::partialPacketBytes.fetch_add(readBytes, std::memory_order_relaxed);
-}
-
-static bool verboseNetworkDebugEnabled() {
-    return NETWORK_DEBUG_LOGS_ENABLED;
-}
-}
-
-static MtProxyRequestClass mtProxyRequestClassForConnectionType(ConnectionType type) {
-    switch ((int32_t) type & 0x0000ffff) {
-        case ConnectionTypeGeneric:
-        case ConnectionTypeTemp:
-            return MtProxyRequestClass::Generic;
-        case ConnectionTypeGenericMedia:
-            return MtProxyRequestClass::Media;
-        case ConnectionTypePush:
-            return MtProxyRequestClass::Push;
-        case ConnectionTypeDownload:
-            return MtProxyRequestClass::Download;
-        case ConnectionTypeUpload:
-            return MtProxyRequestClass::Upload;
-        case ConnectionTypeProxy:
-            return MtProxyRequestClass::ProxyCheck;
-        default:
-            return MtProxyRequestClass::ProxyCheck;
-    }
-}
-
-static bool mtProxyDiagnosticNeedsReconnectBackoff(const char *diagnostic) {
-    // The phase set is generated from Tools/mtproxy_phase_contract.py
-    // (reconnect_backoff=True) into MtProxyPhaseClassification.h.
-    return MtProxyPhase::needsReconnectBackoff(diagnostic);
-}
-
-static MtProxyRetry::TrafficClass mtProxyTrafficClassFor(ConnectionType type) {
-    // Backoff base/max per class live in mtproxy/MtProxyRetryAuthority.cpp,
-    // the single owner of retry-hold computation.
-    switch ((int32_t) type & 0x0000ffff) {
-        case ConnectionTypeGeneric:
-        case ConnectionTypeTemp:
-            return MtProxyRetry::TrafficClass::Generic;
-        case ConnectionTypeGenericMedia:
-            return MtProxyRetry::TrafficClass::GenericMedia;
-        case ConnectionTypePush:
-            return MtProxyRetry::TrafficClass::Push;
-        case ConnectionTypeDownload:
-            return MtProxyRetry::TrafficClass::Download;
-        case ConnectionTypeUpload:
-            return MtProxyRetry::TrafficClass::Upload;
-        default:
-            return MtProxyRetry::TrafficClass::Other;
-    }
-}
-
-std::string Connection::proxyConnectionStageOrigin() {
-    return ((int32_t) connectionType & 0x0000ffff) == ConnectionTypeProxy ? "proxy_check" : "active_socket";
-}
-
-std::string Connection::proxyConnectionStageSocketRole() {
-    switch ((int32_t) connectionType & 0x0000ffff) {
-        case ConnectionTypeGeneric:
-            return "control_main";
-        case ConnectionTypeTemp:
-            return "control_secondary";
-        case ConnectionTypeGenericMedia:
-        case ConnectionTypeDownload:
-        case ConnectionTypeUpload:
-            return "media_visible";
-        case ConnectionTypePush:
-            return "background_keepalive";
-        case ConnectionTypeProxy:
-            return "proxy_check";
-        default:
-            return "proxy_check";
-    }
-}
 
 Connection::Connection(Datacenter *datacenter, ConnectionType type, int8_t num) : ConnectionSession(datacenter->instanceNum), ConnectionSocket(datacenter->instanceNum) {
     currentDatacenter = datacenter;
@@ -584,55 +502,6 @@ bool Connection::allowsCustomPadding() {
     return currentProtocolType == ProtocolTypeTLS || currentProtocolType == ProtocolTypeDD || currentProtocolType == ProtocolTypeEF;
 }
 
-bool Connection::isMtProxyRouteActive() const {
-    if (((int32_t) connectionType & 0x0000ffff) == ConnectionTypeProxy) {
-        return hasMtProxyOverride();
-    }
-    const ConnectionsManager &manager = ConnectionsManager::getInstance(currentDatacenter->instanceNum);
-    return !manager.proxyAddress.empty() && !manager.proxySecret.empty();
-}
-
-bool Connection::isMtProxyReconnectPacingActive() const {
-    if (!isMtProxyRouteActive()) {
-        return false;
-    }
-    // The WEB proxy reaches tgnet as a plain MTProxy on a loopback bridge into
-    // the WebView carrier. Reconnect holds exist to spare a remote relay under
-    // DPI; on loopback they only delay recovery, so the bridge keeps the plain
-    // tgnet reconnect timer like any non-MTProxy route.
-    if (((int32_t) connectionType & 0x0000ffff) == ConnectionTypeProxy) {
-        return !overrideMtProxyOptions.webBridge;
-    }
-    return !ConnectionsManager::getInstance(currentDatacenter->instanceNum).proxyMtProxyOptions.webBridge;
-}
-
-bool Connection::canSendRequestData(const char *reason) {
-    // Match tdesktop's transport boundary: MTProxy policy exists only while an
-    // MTProxy route is selected. Direct tgnet keeps its original send path and
-    // must never inherit proxy write gates or closing-state bookkeeping.
-    if (!isMtProxyRouteActive()) {
-        if (connectionState == TcpConnectionStageIdle
-                || connectionState == TcpConnectionStageReconnecting
-                || connectionState == TcpConnectionStageSuspended) {
-            connect();
-        }
-        return !isDisconnected();
-    }
-    const char *safeReason = reason != nullptr ? reason : "unknown";
-    if (connectionState == TcpConnectionStageSuspended) {
-        if (LOGS_ENABLED) DEBUG_D("connection(%p, account%u, dc%u, type %d) mtproxy_startup write_gate_closed reason=%s state=%d dead_for_writes=%d", this, currentDatacenter->instanceNum, currentDatacenter->getDatacenterId(), connectionType, safeReason, (int) connectionState, isClosingOrClosedForWrites() ? 1 : 0);
-        return false;
-    }
-    if (connectionState == TcpConnectionStageIdle || connectionState == TcpConnectionStageReconnecting) {
-        connect();
-    }
-    if (isDisconnected() || isClosingOrClosedForWrites()) {
-        if (LOGS_ENABLED) DEBUG_D("connection(%p, account%u, dc%u, type %d) mtproxy_startup write_gate_disconnected reason=%s", this, currentDatacenter->instanceNum, currentDatacenter->getDatacenterId(), connectionType, safeReason);
-        return false;
-    }
-    return true;
-}
-
 bool Connection::sendData(NativeByteBuffer *buff, bool reportAck, bool encrypted) {
     if (buff == nullptr) {
         return false;
@@ -857,15 +726,6 @@ inline std::string *Connection::getCurrentSecret(uint8_t secretType) {
     }
 }
 
-void Connection::notifyConnectionClosedOnce(int32_t reason, const char *source) {
-    if (connectionCloseNotified) {
-        if (LOGS_ENABLED) DEBUG_D("connection(%p, account%u, dc%u, type %d) mtproxy_startup connection_close_ignored_already_notified source=%s reason=%d", this, currentDatacenter->instanceNum, currentDatacenter->getDatacenterId(), connectionType, source != nullptr ? source : "unknown", reason);
-        return;
-    }
-    connectionCloseNotified = true;
-    ConnectionsManager::getInstance(currentDatacenter->instanceNum).onConnectionClosed(this, reason);
-}
-
 inline void Connection::encryptKeyWithSecret(uint8_t *bytes, uint8_t secretType) {
     if (secretType == 0) {
         return;
@@ -1003,10 +863,6 @@ void Connection::onConnected() {
     wasConnected = true;
     if (LOGS_ENABLED) DEBUG_D("connection(%p, account%u, dc%u, type %d) connected to %s:%hu", this, currentDatacenter->instanceNum, currentDatacenter->getDatacenterId(), connectionType, hostAddress.c_str(), hostPort);
     ConnectionsManager::getInstance(currentDatacenter->instanceNum).onConnectionConnected(this);
-}
-
-bool Connection::hasPartialIncomingPacket() {
-    return restOfTheData != nullptr || lastPacketLength != 0;
 }
 
 bool Connection::hasPendingRequests() {

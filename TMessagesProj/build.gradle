@@ -226,8 +226,15 @@ if (zastoUsesPublishedTestIdentity) {
 if (zastoRequestedAbiFilter && !zastoAllNativeAbis.contains(zastoRequestedAbiFilter)) {
     throw new GradleException("Unsupported zastoAbiFilter '${zastoRequestedAbiFilter}'. Expected one of: ${zastoAllNativeAbis.join(', ')}")
 }
+// Tools/source_overlay.txt: Telegram's own version of a rewritten file stays in the tree but is not compiled.
+def zastoRewritten = rootProject.file('Tools/source_overlay.txt').readLines()
+        .findAll { !it.startsWith('#') && it.contains('.java ') }.collect { rootProject.file(it.split(' ')[1]) } as Set
+tasks.withType(JavaCompile).configureEach {
+    exclude { it.file in zastoRewritten }
+}
 android {
     sourceSets.main.res.srcDirs += 'src/zastogram/res' // new texts and pictures of ZaStoGram
+    sourceSets.main.java.srcDirs += 'src/zastogram/java' // files of Telegram that ZaStoGram has rewritten
 
     compileSdk 36
     buildToolsVersion '36.0.0'

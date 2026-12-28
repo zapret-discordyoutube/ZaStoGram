@@ -855,6 +855,7 @@ public class ChatActivity extends BaseFragment implements
     private MessageObject replyingMessageObject;
     private int editingMessageObjectReqId;
     public MessageObject editingMessageObject;
+    private final org.telegram.zastogram.chat.AppendMediaMode appendMedia = new org.telegram.zastogram.chat.AppendMediaMode(this, this::createChatAttachView, this::openAttachMenu); // ZaStoGram
     private boolean paused = true;
     private boolean pausedOnLastMessage;
     private boolean wasPaused;
@@ -8459,8 +8460,8 @@ public class ChatActivity extends BaseFragment implements
                         openAttachMenu();
                     };
                     // ZaSto: у своего фото/видео «Заменить» сначала предлагает выбор: заменить или добавить медиа (новый альбом)
-                    if (isButtonPress && zastoCanOfferAppendMedia()) {
-                        zastoShowReplaceOrAppendChooser(() -> open.run(ChatAttachAlert.EDITMEDIA_TYPE_ANY));
+                    if (isButtonPress && appendMedia.isOffered()) {
+                        appendMedia.choose(() -> open.run(ChatAttachAlert.EDITMEDIA_TYPE_ANY));
                     } else {
                         open.run(ChatAttachAlert.EDITMEDIA_TYPE_ANY);
                     }
@@ -13375,7 +13376,7 @@ public class ChatActivity extends BaseFragment implements
                         AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
                     }
                     super.dismissInternal();
-                    zastoEndAppendSession(); // ZaSto: шторка закрыта — режим «добавить медиа» заканчивается
+                    appendMedia.end(); // ZaSto: шторка закрыта — режим «добавить медиа» заканчивается
                     onEditTextDialogClose(false, true);
                     if (contentView != null) {
                         ViewCompat.requestApplyInsets(contentView);
@@ -13428,22 +13429,9 @@ public class ChatActivity extends BaseFragment implements
                     if (editingMessageObject != null && editingMessageObject.messageOwner != null) {
                         editingMessageObject.messageOwner.invert_media = invertMedia;
                     }
-                    // ZaSto: режим «добавить медиа» — проверяем выбор до закрытия шторки, чтобы при отказе выбор не потерялся
-                    final org.telegram.messenger.ZaStoAppendMedia.Session zastoSession = zastoAppendSession;
-                    if (zastoSession != null && (button == 8 || button == 7 || button == 4) && !chatAttachAlert.getPhotoLayout().getSelectedPhotos().isEmpty()) {
-                        boolean zastoHasTtl = false;
-                        for (Object zastoEntry : chatAttachAlert.getPhotoLayout().getSelectedPhotos().values()) {
-                            if (zastoEntry instanceof MediaController.PhotoEntry && ((MediaController.PhotoEntry) zastoEntry).ttl > 0) {
-                                zastoHasTtl = true;
-                                break;
-                            }
-                        }
-                        final int zastoError = org.telegram.messenger.ZaStoAppendMedia.validateNew(zastoSession, chatAttachAlert.getPhotoLayout().getSelectedPhotos().size(), button == 4 || forceDocument, scheduleDate != 0, zastoHasTtl);
-                        if (zastoError != 0) {
-                            zastoToast(org.telegram.messenger.ZaStoAppendMedia.message(zastoError, zastoSession));
-                            return;
-                        }
-                    }
+                    // ZaSto: режим «добавить медиа»: выбор проверяется до закрытия шторки, чтобы при отказе он не потерялся
+                    final org.telegram.messenger.ZaStoAppendMedia.Session zastoSession = appendMedia.current;
+                    if (appendMedia.refuses(button, forceDocument, scheduleDate)) return;
                     if (button == 8 || button == 7 || button == 4 && !chatAttachAlert.getPhotoLayout().getSelectedPhotos().isEmpty()) {
                         if (chatAttachAlert != null && button != 8) {
                             chatAttachAlert.dismiss(true);
@@ -13515,12 +13503,12 @@ public class ChatActivity extends BaseFragment implements
 
                                 if (zastoSession != null && zastoSession.inPlace) {
                                     // ZaSto: исходное сообщение правкой становится галереей; при отказе — предложение отправить альбомом
-                                    zastoAppendInPlace(zastoSession, zastoItems, zastoCaption, photos, notify, effectId, invertMedia, payStars);
-                                    zastoEndAppendSession();
+                                    appendMedia.appendInPlace(zastoSession, zastoItems, zastoCaption, photos, notify, effectId, invertMedia, payStars);
+                                    appendMedia.end();
                                 } else if (zastoSession != null) {
                                     // ZaSto: исходные медиа + новые файлы уходят одним новым альбомом, оригинал потом удаляется
-                                    zastoResendAlbum(zastoSession, photos, notify, effectId, invertMedia, payStars);
-                                    zastoEndAppendSession();
+                                    appendMedia.resendAlbum(zastoSession, photos, notify, effectId, invertMedia, payStars);
+                                    appendMedia.end();
                                 } else if (editingMessageObject != null && editingMessageObject.needResendWhenEdit()) {
                                     MessageSuggestionParams params = messageSuggestionParams != null ?
                                         messageSuggestionParams : MessageSuggestionParams.of(editingMessageObject.messageOwner.suggested_post);
@@ -14476,8 +14464,8 @@ public class ChatActivity extends BaseFragment implements
         if (Build.VERSION.SDK_INT == 21 || Build.VERSION.SDK_INT == 22) {
             chatActivityEnterView.closeKeyboard();
         }
-        if (zastoAppendSession != null) {
-            chatAttachAlert.setMaxSelectedPhotos(zastoAppendSession.maxNew(), true); // ZaSto: в альбоме всего 10 мест
+        if (appendMedia.current != null) {
+            chatAttachAlert.setMaxSelectedPhotos(appendMedia.current.maxNew(), true); // ZaSto: в альбоме всего 10 мест
         } else if (currentChat != null && messageSuggestionParams != null || isEphemeralMessage || chatMode == MODE_WELCOME_MESSAGES) {
             chatAttachAlert.setMaxSelectedPhotos(1, true);
         } else if (currentChat != null && !ChatObject.hasAdminRights(currentChat) && currentChat.slowmode_enabled) {
@@ -23795,33 +23783,7 @@ public class ChatActivity extends BaseFragment implements
                 chatAdapter.notifyDataSetChanged(false);
             }
         } else if (id == NotificationCenter.zastoMessagesMarkedDeleted) {
-            // ZaSto anti-delete: the remote side deleted these, but we keep them — just mark + redraw.
-            // Mirror processDeletedMessages' channel/loadIndex guard so a delete in another chat can't mis-mark this one.
-            ArrayList<Integer> markedIds = (ArrayList<Integer>) args[0];
-            long zastoChannelId = (Long) args[1];
-            int zastoLoadIndex = 0;
-            if (ChatObject.isChannel(currentChat)) {
-                if (zastoChannelId == 0 && mergeDialogId != 0) {
-                    zastoLoadIndex = 1;
-                } else if (zastoChannelId == -dialog_id) {
-                    zastoLoadIndex = 0;
-                } else {
-                    return;
-                }
-            } else if (zastoChannelId != 0) {
-                return;
-            }
-            boolean changed = false;
-            for (int i = 0; i < markedIds.size(); i++) {
-                int mid = markedIds.get(i);
-                MessageObject obj = messagesDict[zastoLoadIndex].get(mid);
-                if (obj != null) {
-                    obj.deletedBySender = true;
-                    obj.forceUpdate = true; // make the "удалено" marker render live, not only after rebind
-                    changed = true;
-                }
-            }
-            if (changed) {
+            if (org.telegram.zastogram.chat.DeletedMarks.set(args, currentChat, mergeDialogId, dialog_id, messagesDict)) {
                 updateVisibleRows();
             }
         } else if (id == NotificationCenter.messagesDeleted) {
@@ -34980,178 +34942,6 @@ public class ChatActivity extends BaseFragment implements
         return null;
     }
 
-    // ---- ZaSto: «Добавить медиа» к своему сообщению с фото/видео (новый альбом: исходные медиа по ссылке + новые) ----
-    private org.telegram.messenger.ZaStoAppendMedia.Session zastoAppendSession;
-
-    private boolean zastoCanOfferAppendMedia() {
-        return editingMessageObject != null && chatMode == MODE_DEFAULT && currentEncryptedChat == null
-                && editingMessageObject.isOutOwner() && org.telegram.messenger.ZaStoAppendMedia.isPhotoOrVideo(editingMessageObject);
-    }
-
-    private void zastoToast(CharSequence text) {
-        if (getParentActivity() != null && !TextUtils.isEmpty(text)) {
-            android.widget.Toast.makeText(getParentActivity(), text, android.widget.Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void zastoEndAppendSession() {
-        zastoAppendSession = null;
-        if (chatAttachAlert != null) {
-            chatAttachAlert.setZaPhotoVideoOnly(false);
-        }
-    }
-
-    private void zastoShowReplaceOrAppendChooser(Runnable onReplace) {
-        if (getParentActivity() == null || editingMessageObject == null) {
-            onReplace.run();
-            return;
-        }
-        final BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity(), false, themeDelegate);
-        builder.setTitle(LocaleController.getString(R.string.ZaStoAppendMediaChoiceTitle));
-        builder.setItems(new CharSequence[]{
-                LocaleController.getString(editingMessageObject.isVideo() ? R.string.EditMessageReplaceVideo : R.string.EditMessageReplacePhoto),
-                LocaleController.getString(R.string.ZaStoAppendInPlace),
-                LocaleController.getString(R.string.ZaStoAppendMediaResend)
-        }, new int[]{R.drawable.msg_replace, R.drawable.msg_addphoto, R.drawable.msg_photos}, (dialog, which) -> {
-            AndroidUtilities.runOnUIThread(() -> {
-                if (which == 0) {
-                    onReplace.run();
-                } else {
-                    zastoStartAppendMedia(which == 1);
-                }
-            });
-        });
-        showDialog(builder.create());
-    }
-
-    /** Дополнить на месте нельзя: объясняем почему и предлагаем отправить заново альбомом. */
-    private void zastoOfferResend(CharSequence reason, Runnable resend) {
-        if (getParentActivity() == null) {
-            return;
-        }
-        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
-        builder.setTitle(LocaleController.getString(R.string.ZaStoAppendInPlace));
-        builder.setMessage(TextUtils.concat(reason, "\n\n", LocaleController.getString(R.string.ZaStoAppendInPlaceOfferResend)));
-        builder.setPositiveButton(LocaleController.getString(R.string.ZaStoAppendMediaResend), (d, w) -> resend.run());
-        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        showDialog(builder.create());
-    }
-
-    private void zastoStartAppendMedia(boolean inPlace) {
-        final MessageObject editing = editingMessageObject;
-        if (editing == null || getParentActivity() == null) {
-            return;
-        }
-        final ArrayList<MessageObject> sources = new ArrayList<>();
-        final MessageObject.GroupedMessages group = getValidGroupedMessage(editing);
-        if (group != null) {
-            sources.addAll(group.messages);
-        } else if (editing.getGroupId() == 0) {
-            sources.add(editing);
-        }
-        final int error = org.telegram.messenger.ZaStoAppendMedia.validateSources(currentAccount, currentChat, currentEncryptedChat != null, chatMode, sources);
-        if (error != 0) {
-            zastoToast(org.telegram.messenger.ZaStoAppendMedia.message(error, null));
-            return;
-        }
-        if (inPlace) {
-            final int blocker = org.telegram.messenger.ZaStoAppendMedia.inPlaceBlocker(
-                    org.telegram.messenger.ZaStoAppendMedia.createSession(currentAccount, dialog_id, sources, getThreadMessage(), (int) getTopicId()), currentChat);
-            if (blocker != 0) {
-                zastoOfferResend(LocaleController.getString(blocker), () -> zastoStartAppendMedia(false));
-                return;
-            }
-        }
-        final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
-        builder.setTitle(LocaleController.getString(inPlace ? R.string.ZaStoAppendInPlace : R.string.ZaStoAppendMediaResend));
-        builder.setMessage(LocaleController.getString(inPlace ? R.string.ZaStoAppendInPlaceConfirm : R.string.ZaStoAppendMediaConfirm));
-        builder.setPositiveButton(LocaleController.getString(R.string.Continue), (dialog, which) -> zastoBeginAppendMedia(editing, sources, inPlace));
-        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        showDialog(builder.create());
-    }
-
-    /** Отправить заново альбомом — запасной путь, когда дополнить на месте не вышло. */
-    private void zastoResendAlbum(org.telegram.messenger.ZaStoAppendMedia.Session session, ArrayList<SendMessagesHelper.SendingMediaInfo> infos,
-                                  boolean notify, long effectId, boolean invertMedia, long payStars) {
-        final int error = org.telegram.messenger.ZaStoAppendMedia.send(getAccountInstance(), session, infos, notify, effectId, invertMedia, payStars, getSendMonoForumPeerId(), getMessageChatSendParams());
-        if (error != 0) {
-            zastoToast(org.telegram.messenger.ZaStoAppendMedia.message(error, session));
-        }
-    }
-
-    private void zastoAppendInPlace(org.telegram.messenger.ZaStoAppendMedia.Session session, ArrayList<org.telegram.messenger.ZaStoAppendMedia.NewItem> items,
-                                    CharSequence caption, ArrayList<SendMessagesHelper.SendingMediaInfo> infos,
-                                    boolean notify, long effectId, boolean invertMedia, long payStars) {
-        final Runnable resend = () -> zastoResendAlbum(session, infos, notify, effectId, invertMedia, payStars);
-        final int error = org.telegram.messenger.ZaStoAppendMedia.validateInPlace(items);
-        if (error != 0) {
-            zastoOfferResend(LocaleController.getString(error), resend);
-            return;
-        }
-        final AlertDialog progress = getParentActivity() != null ? new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER) : null;
-        if (progress != null) {
-            progress.setCanCancel(false);
-            showDialog(progress);
-        }
-        org.telegram.messenger.ZaStoAppendMedia.appendInPlace(session, items, caption, new org.telegram.messenger.ZaStoAppendMedia.InPlaceListener() {
-            @Override
-            public void onEditSent() {
-                if (progress != null) {
-                    progress.dismiss();
-                }
-            }
-
-            @Override
-            public void onDone() {
-                if (getParentActivity() != null) {
-                    BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.ZaStoAppendInPlaceDone)).show();
-                }
-            }
-
-            @Override
-            public void onFailed(String reason) {
-                if (progress != null) {
-                    progress.dismiss();
-                }
-                zastoOfferResend(LocaleController.formatString(R.string.ZaStoAppendInPlaceFailed, reason == null ? "" : reason), resend);
-            }
-        });
-    }
-
-    private void zastoBeginAppendMedia(MessageObject editing, ArrayList<MessageObject> sources, boolean inPlace) {
-        if (editingMessageObject != editing || getParentActivity() == null || chatActivityEnterView == null) {
-            return;
-        }
-        final org.telegram.messenger.ZaStoAppendMedia.Session session = org.telegram.messenger.ZaStoAppendMedia.createSession(currentAccount, dialog_id, sources, getThreadMessage(), (int) getTopicId());
-        if (session == null) {
-            zastoToast(LocaleController.getString(R.string.ZaStoAppendMediaUnsupported));
-            return;
-        }
-        session.inPlace = inPlace;
-        // Подпись берём из поля ввода (там текущий текст редактирования), потом выходим из режима редактирования.
-        final CharSequence fieldText = chatActivityEnterView.getFieldText();
-        final CharSequence caption = fieldText != null ? new SpannableStringBuilder(fieldText) : null;
-        showFieldPanel(false, null, null, null, null, true, 0, null, true, 0, true);
-
-        zastoAppendSession = session;
-        createChatAttachView();
-        if (chatAttachAlert == null) {
-            zastoAppendSession = null;
-            return;
-        }
-        chatAttachAlert.setEditingMessageObject(0, null);
-        chatAttachAlert.setZaPhotoVideoOnly(true);
-        openAttachMenu();
-        if (chatAttachAlert == null || !chatAttachAlert.isShowing()) {
-            zastoEndAppendSession();
-            return;
-        }
-        if (!TextUtils.isEmpty(caption)) {
-            chatAttachAlert.getCommentView().setText(caption);
-        }
-    }
-    // ---- /ZaSto ----
-
     private void startEditingMessageObject(MessageObject messageObject) {
         startEditingMessageObject(messageObject, false);
     }
@@ -35405,62 +35195,6 @@ public class ChatActivity extends BaseFragment implements
         MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
     }
 
-    private void showZastoEditHistory(MessageObject msg) {
-        if (msg == null || getParentActivity() == null) {
-            return;
-        }
-        java.util.List<org.telegram.messenger.ZaStoEditHistoryStore.Version> all =
-            new java.util.ArrayList<>(org.telegram.messenger.ZaStoEditHistoryStore.get(currentAccount, msg.getDialogId(), msg.getId()));
-        all.add(new org.telegram.messenger.ZaStoEditHistoryStore.Version(
-            msg.messageOwner.edit_date != 0 ? msg.messageOwner.edit_date : msg.messageOwner.date,
-            msg.messageOwner.message == null ? "" : msg.messageOwner.message));
-        LinearLayout ll = new LinearLayout(getParentActivity());
-        ll.setOrientation(LinearLayout.VERTICAL);
-        ll.setPadding(AndroidUtilities.dp(22), AndroidUtilities.dp(8), AndroidUtilities.dp(22), 0);
-        for (int i = 0; i < all.size(); i++) {
-            org.telegram.messenger.ZaStoEditHistoryStore.Version v = all.get(i);
-            boolean last = i == all.size() - 1;
-            TextView date = new TextView(getParentActivity());
-            date.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
-            date.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            String label = LocaleController.formatSmallDateChat(v.date) + ", " + LocaleController.getInstance().getFormatterDay().format((long) v.date * 1000);
-            date.setText(last ? (label + " · текущая") : label);
-            ll.addView(date, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, i == 0 ? 0 : 12, 0, 2));
-            TextView body = new TextView(getParentActivity());
-            body.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-            body.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            body.setText(TextUtils.isEmpty(v.text) ? "(без текста)" : v.text);
-            ll.addView(body, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            if (v.message != null && v.message.media instanceof org.telegram.tgnet.TLRPC.TL_messageMediaPhoto && v.message.media.photo != null) {
-                final MessageObject zoldMsg = new MessageObject(currentAccount, v.message, false, false);
-                final org.telegram.tgnet.TLRPC.Photo zphoto = v.message.media.photo;
-                org.telegram.ui.Components.BackupImageView zthumb = new org.telegram.ui.Components.BackupImageView(getParentActivity());
-                zthumb.setRoundRadius(AndroidUtilities.dp(6));
-                org.telegram.tgnet.TLRPC.PhotoSize zbig = FileLoader.getClosestPhotoSizeWithSize(zphoto.sizes, AndroidUtilities.dp(140));
-                org.telegram.tgnet.TLRPC.PhotoSize zsmall = FileLoader.getClosestPhotoSizeWithSize(zphoto.sizes, 50);
-                zthumb.setImage(ImageLocation.getForPhoto(zbig, zphoto), "140_140", ImageLocation.getForPhoto(zsmall, zphoto), "50_50", 0, zoldMsg);
-                zthumb.setOnClickListener(view -> {
-                    PhotoViewer.getInstance().setParentActivity(ChatActivity.this, themeDelegate);
-                    PhotoViewer.getInstance().openPhoto(zoldMsg, null, 0, 0, 0, new PhotoViewer.EmptyPhotoViewerProvider() {});
-                });
-                ll.addView(zthumb, LayoutHelper.createLinear(140, 140, 0, 4, 0, 2));
-            } else if (v.message != null && v.message.media instanceof org.telegram.tgnet.TLRPC.TL_messageMediaDocument) {
-                TextView zmediaLabel = new TextView(getParentActivity());
-                zmediaLabel.setTextColor(getThemedColor(Theme.key_dialogTextGray3));
-                zmediaLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-                zmediaLabel.setText("📎 вложение (заменено)");
-                ll.addView(zmediaLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 2));
-            }
-        }
-        android.widget.ScrollView sv = new android.widget.ScrollView(getParentActivity());
-        sv.addView(ll);
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
-        builder.setTitle("История изменений");
-        builder.setView(sv);
-        builder.setNegativeButton(LocaleController.getString(R.string.Close), null);
-        showDialog(builder.create());
-    }
-
     private void processSelectedOption(int option) {
         if (selectedObject == null || getParentActivity() == null) {
             return;
@@ -35529,11 +35263,11 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
             case OPTION_ZASTO_EDIT_HISTORY: {
-                showZastoEditHistory(selectedObject);
+                org.telegram.zastogram.chat.EditHistoryDialog.show(this, selectedObject);
                 break;
             }
             case OPTION_MESSAGE_TECHNICAL_DETAILS: {
-                showMessageTechnicalDetails(selectedObject);
+                org.telegram.zastogram.chat.MessageTechnicalDetails.show(this, selectedObject);
                 break;
             }
             case OPTION_COPY: {
@@ -35836,17 +35570,7 @@ public class ChatActivity extends BaseFragment implements
                     selectedObjectToEditCaption = null;
                     return;
                 }
-                if (org.telegram.messenger.ZaStoPrivacy.ALLOW_SAVE_PROTECTED && selectedObject != null && (selectedObject.isVoiceOnce() || selectedObject.isRoundOnce())) {
-                    // ZaSto: view-once voice/round video are encrypted at rest — decrypt to a temp file, then save.
-                    final MessageObject mo = selectedObject;
-                    final String docName = FileLoader.getDocumentFileName(mo.getDocument());
-                    final String mime = mo.getDocument() != null ? mo.getDocument().mime_type : "";
-                    Utilities.globalQueue.postRunnable(() -> {
-                        java.io.File dec = org.telegram.zastogram.media.MediaSave.plaintextFile(currentAccount, mo);
-                        if (dec != null) {
-                            AndroidUtilities.runOnUIThread(() -> MediaController.saveFile(dec.getAbsolutePath(), getParentActivity(), 2, TextUtils.isEmpty(docName) ? mo.getFileName() : docName, mime, null));
-                        }
-                    });
+                if (org.telegram.zastogram.media.MediaSave.saveOnce(this, selectedObject)) { // ZaStoGram
                     selectedObject = null;
                     selectedObjectGroup = null;
                     selectedObjectToEditCaption = null;
@@ -36590,255 +36314,6 @@ public class ChatActivity extends BaseFragment implements
             starsController.getBalance(true, onLoad, true);
         } else {
             onLoad.run();
-        }
-    }
-
-    private void showMessageTechnicalDetails(MessageObject messageObject) {
-        if (messageObject == null || messageObject.messageOwner == null || getParentActivity() == null) {
-            return;
-        }
-        TextView textView = new TextView(getParentActivity());
-        textView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        textView.setTextIsSelectable(true);
-        textView.setTypeface(android.graphics.Typeface.MONOSPACE);
-        textView.setPadding(dp(24), dp(8), dp(24), dp(8));
-        java.util.concurrent.atomic.AtomicInteger refreshGeneration = new java.util.concurrent.atomic.AtomicInteger();
-        Runnable refresh = () -> {
-            int generation = refreshGeneration.incrementAndGet();
-            textView.setText(LocaleController.getString(R.string.Loading));
-            Utilities.globalQueue.postRunnable(() -> {
-                String details = buildMessageTechnicalDetails(messageObject);
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (generation == refreshGeneration.get()) {
-                        textView.setText(details);
-                    }
-                });
-            });
-        };
-        refresh.run();
-
-        android.widget.ScrollView scrollView = new android.widget.ScrollView(getParentActivity());
-        scrollView.addView(textView, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
-        builder.setTitle(LocaleController.getString(R.string.MessageTechnicalDetailsTitle));
-        builder.setView(scrollView);
-        builder.setPositiveButton(LocaleController.getString(R.string.MessageTechnicalDetailsCopy), (dialog, which) -> AndroidUtilities.addToClipboard(textView.getText().toString()));
-        builder.setNeutralButton(LocaleController.getString(R.string.MessageTechnicalDetailsRefresh), null);
-        builder.setNegativeButton(LocaleController.getString(R.string.Close), null);
-        AlertDialog dialog = builder.create();
-        showDialog(dialog);
-        View refreshButton = dialog.getButton(DialogInterface.BUTTON_NEUTRAL);
-        if (refreshButton != null) {
-            refreshButton.setOnClickListener(view -> {
-                refresh.run();
-                scrollView.scrollTo(0, 0);
-            });
-        }
-    }
-
-    private String buildMessageTechnicalDetails(MessageObject object) {
-        TLRPC.Message message = object.messageOwner;
-        TLRPC.Document document = object.getDocument();
-        TLRPC.Photo photo = object.getPhoto();
-        int dcId = document != null ? document.dc_id : photo != null ? photo.dc_id : 0;
-        boolean hasMedia = document != null || photo != null;
-        StringBuilder result = new StringBuilder(2048);
-        appendTechnicalSection(result, "snapshot");
-        appendTechnicalDetail(result, "generated_at_ms", System.currentTimeMillis());
-        appendTechnicalDetail(result, "account", currentAccount);
-        appendTechnicalDetail(result, "connection_state", technicalConnectionState(ConnectionsManager.getInstance(currentAccount).getConnectionState()));
-        appendTechnicalDetail(result, "network_type", ApplicationLoader.getCurrentNetworkType());
-        appendTechnicalDetail(result, "network_online", ApplicationLoader.isNetworkOnline());
-        appendTechnicalDetail(result, "vpn_active", org.telegram.zastogram.app.NetworkWatch.isVpnActive());
-        appendTechnicalDetail(result, "wss_configured", SharedConfig.wssTransportEnabled);
-        appendTechnicalDetail(result, "wss_active", ConnectionsManager.isWssTransportActive());
-        appendTechnicalDetail(result, "cdn_redirects_supported", ConnectionsManager.supportsCdnFileRedirects());
-        boolean proxyEnabled = SharedConfig.isProxyEnabled();
-        appendTechnicalDetail(result, "proxy_enabled", proxyEnabled);
-        if (proxyEnabled && SharedConfig.currentProxy != null) {
-            SharedConfig.ProxyInfo proxy = SharedConfig.currentProxy;
-            appendTechnicalDetail(result, "proxy_server", proxy.settings.getAddress() + ":" + proxy.settings.getPort());
-            appendTechnicalDetail(result, "proxy_kind", proxy.isWebProxy() ? "web" : TextUtils.isEmpty(proxy.settings.getSecret()) ? "socks5" : "mtproxy");
-            appendTechnicalDetail(result, "proxy_diagnostic", proxy.lastCheckDiagnostic);
-            appendTechnicalDetail(result, "proxy_ping_ms", proxy.ping);
-        }
-
-        appendTechnicalSection(result, "message");
-        appendTechnicalDetail(result, "message_id", message.id);
-        appendTechnicalDetail(result, "dialog_id", object.getDialogId());
-        appendTechnicalDetail(result, "peer", technicalPeer(message.peer_id));
-        appendTechnicalDetail(result, "from", technicalPeer(message.from_id));
-        appendTechnicalDetail(result, "topic_id", MessageObject.getTopicId(currentAccount, message, ChatObject.isForum(currentChat)));
-        if (message.reply_to != null) {
-            appendTechnicalDetail(result, "reply_to_message_id", message.reply_to.reply_to_msg_id);
-            appendTechnicalDetail(result, "reply_to_top_id", message.reply_to.reply_to_top_id);
-        }
-        appendTechnicalDetail(result, "date", message.date);
-        appendTechnicalDetail(result, "edit_date", message.edit_date);
-        appendTechnicalDetail(result, "flags", message.flags);
-        appendTechnicalDetail(result, "grouped_id", message.grouped_id);
-        appendTechnicalDetail(result, "random_id", message.random_id);
-        appendTechnicalDetail(result, "message_type", object.type);
-        appendTechnicalDetail(result, "media_type", message.media != null ? message.media.getClass().getSimpleName() : "none");
-        appendTechnicalDetail(result, "outgoing", message.out);
-        appendTechnicalDetail(result, "views", message.views);
-        appendTechnicalDetail(result, "forwards", message.forwards);
-
-        String fileKey = null;
-        appendTechnicalSection(result, "media");
-        if (document != null) {
-            fileKey = FileLoader.getAttachFileName(document);
-            appendTechnicalDetail(result, "document_id", document.id);
-            appendTechnicalDetail(result, "document_access_hash_fingerprint", technicalValueFingerprint(Long.toString(document.access_hash)));
-            appendTechnicalDetail(result, "document_dc", document.dc_id);
-            appendTechnicalDetail(result, "mime_type", document.mime_type);
-            appendTechnicalDetail(result, "file_name", FileLoader.getDocumentFileName(document));
-            appendTechnicalDetail(result, "file_key", fileKey);
-            appendTechnicalDetail(result, "file_size", document.size);
-            appendTechnicalDetail(result, "document_attributes", technicalDocumentAttributes(document));
-            appendTechnicalDetail(result, "file_reference", technicalFileReference(document.file_reference));
-        }
-        if (photo != null) {
-            TLRPC.PhotoSize photoSize = FileLoader.getClosestPhotoSizeWithSize(photo.sizes, AndroidUtilities.getPhotoSize(true));
-            String photoFileKey = photoSize != null ? FileLoader.getAttachFileName(photoSize) : null;
-            if (TextUtils.isEmpty(fileKey)) {
-                fileKey = photoFileKey;
-            }
-            appendTechnicalDetail(result, "photo_id", photo.id);
-            appendTechnicalDetail(result, "photo_access_hash_fingerprint", technicalValueFingerprint(Long.toString(photo.access_hash)));
-            appendTechnicalDetail(result, "photo_dc", photo.dc_id);
-            appendTechnicalDetail(result, "photo_sizes", photo.sizes != null ? photo.sizes.size() : 0);
-            appendTechnicalDetail(result, "video_sizes", photo.video_sizes != null ? photo.video_sizes.size() : 0);
-            appendTechnicalDetail(result, "photo_file_key", photoFileKey);
-            appendTechnicalDetail(result, "selected_photo_size", technicalPhotoSize(photoSize));
-            appendTechnicalDetail(result, "file_reference", technicalFileReference(photo.file_reference));
-        }
-        if (message.media instanceof TLRPC.TL_messageMediaWebPage) {
-            TLRPC.WebPage page = message.media.webpage;
-            if (page != null) {
-                appendTechnicalDetail(result, "webpage_id", page.id);
-                appendTechnicalDetail(result, "webpage_type", page.type);
-                appendTechnicalDetail(result, "webpage_site", page.site_name);
-                appendTechnicalDetail(result, "webpage_host", technicalUrlHost(page.url));
-                appendTechnicalDetail(result, "webpage_url_fingerprint", technicalValueFingerprint(page.url));
-                appendTechnicalDetail(result, "embed_host", technicalUrlHost(page.embed_url));
-                appendTechnicalDetail(result, "embed_url_fingerprint", technicalValueFingerprint(page.embed_url));
-            }
-        }
-        if (hasMedia) {
-            appendTechnicalDetail(result, "media_dc", dcId);
-            appendTechnicalDetail(result, "selected_file_key", fileKey);
-            appendTechnicalDetail(result, "attach_path_present", !TextUtils.isEmpty(message.attachPath));
-            appendTechnicalDetail(result, "attach_path_fingerprint", technicalValueFingerprint(message.attachPath));
-            appendTechnicalDetail(result, "loading", !TextUtils.isEmpty(fileKey) && FileLoader.getInstance(currentAccount).isLoadingFile(fileKey));
-            if (dcId >= 1 && dcId <= 5) {
-                appendTechnicalDetail(result, "expected_wss_url", "wss://kws" + dcId + "-1.web.telegram.org/apiws");
-            } else {
-                appendTechnicalDetail(result, "expected_wss_url", "unavailable for this DC");
-            }
-            java.io.File localFile = FileLoader.getInstance(currentAccount).getPathToMessage(message, false);
-            appendTechnicalDetail(result, "local_file_name", localFile != null ? localFile.getName() : "none");
-            appendTechnicalDetail(result, "local_exists", localFile != null && localFile.exists());
-            appendTechnicalDetail(result, "local_bytes", localFile != null && localFile.exists() ? localFile.length() : 0);
-
-            appendTechnicalSection(result, "file_loader");
-            appendTechnicalBlock(result, FileLoader.getInstance(currentAccount).loadDiagnostics.get(fileKey));
-
-            appendTechnicalSection(result, "live_connections");
-            appendTechnicalDetail(result, "source_dc", dcId);
-            appendTechnicalBlock(result, ConnectionsManager.getInstance(currentAccount).getDatacenterConnectionDiagnostics(dcId));
-            int activeDc = FileLoader.getInstance(currentAccount).loadDiagnostics.getDatacenterId(fileKey);
-            if (activeDc != 0 && activeDc != dcId) {
-                appendTechnicalDetail(result, "effective_dc", activeDc);
-                appendTechnicalBlock(result, ConnectionsManager.getInstance(currentAccount).getDatacenterConnectionDiagnostics(activeDc));
-            }
-        }
-        return result.toString();
-    }
-
-    private static void appendTechnicalSection(StringBuilder builder, String title) {
-        if (builder.length() > 0) {
-            builder.append("\n\n");
-        }
-        builder.append('[').append(title).append(']');
-    }
-
-    private static void appendTechnicalBlock(StringBuilder builder, String block) {
-        if (!TextUtils.isEmpty(block)) {
-            builder.append('\n').append(block);
-        }
-    }
-
-    private static void appendTechnicalDetail(StringBuilder builder, String key, Object value) {
-        if (builder.length() > 0) {
-            builder.append('\n');
-        }
-        builder.append(key).append(": ").append(value != null ? value : "null");
-    }
-
-    private static String technicalPeer(TLRPC.Peer peer) {
-        if (peer == null) return "none";
-        if (peer.user_id != 0) return "user:" + peer.user_id;
-        if (peer.chat_id != 0) return "chat:" + peer.chat_id;
-        if (peer.channel_id != 0) return "channel:" + peer.channel_id;
-        return peer.getClass().getSimpleName();
-    }
-
-    private static String technicalFileReference(byte[] reference) {
-        return reference == null ? "none" : "bytes=" + reference.length + ", sha256=" + org.telegram.messenger.Utilities.bytesToHex(org.telegram.messenger.Utilities.computeSHA256(reference));
-    }
-
-    private static String technicalValueFingerprint(String value) {
-        if (TextUtils.isEmpty(value)) return "none";
-        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        return "sha256=" + Utilities.bytesToHex(Utilities.computeSHA256(bytes));
-    }
-
-    private static String technicalPhotoSize(TLRPC.PhotoSize size) {
-        if (size == null) return "none";
-        return "type=" + size.type + ",width=" + size.w + ",height=" + size.h + ",bytes=" + size.size;
-    }
-
-    private static String technicalDocumentAttributes(TLRPC.Document document) {
-        if (document == null || document.attributes == null || document.attributes.isEmpty()) return "none";
-        StringBuilder value = new StringBuilder();
-        for (int i = 0; i < document.attributes.size(); i++) {
-            TLRPC.DocumentAttribute attribute = document.attributes.get(i);
-            if (attribute == null) continue;
-            if (value.length() > 0) value.append(',');
-            value.append(attribute.getClass().getSimpleName());
-            if (attribute instanceof TLRPC.TL_documentAttributeVideo) {
-                value.append("(duration=").append(attribute.duration)
-                        .append(",width=").append(attribute.w)
-                        .append(",height=").append(attribute.h)
-                        .append(",codec=").append(attribute.video_codec).append(')');
-            } else if (attribute instanceof TLRPC.TL_documentAttributeAudio) {
-                value.append("(duration=").append(attribute.duration)
-                        .append(",voice=").append(attribute.voice).append(')');
-            }
-        }
-        return value.length() > 0 ? value.toString() : "none";
-    }
-
-    private static String technicalUrlHost(String url) {
-        if (TextUtils.isEmpty(url)) return "none";
-        try {
-            String host = Uri.parse(url).getHost();
-            return !TextUtils.isEmpty(host) ? host : "none";
-        } catch (Throwable ignore) {
-            return "invalid";
-        }
-    }
-
-    private static String technicalConnectionState(int state) {
-        switch (state) {
-            case ConnectionsManager.ConnectionStateConnecting: return "connecting(" + state + ")";
-            case ConnectionsManager.ConnectionStateWaitingForNetwork: return "waiting_for_network(" + state + ")";
-            case ConnectionsManager.ConnectionStateConnected: return "connected(" + state + ")";
-            case ConnectionsManager.ConnectionStateConnectingToProxy: return "connecting_to_proxy(" + state + ")";
-            case ConnectionsManager.ConnectionStateUpdating: return "updating(" + state + ")";
-            default: return "unknown(" + state + ")";
         }
     }
 

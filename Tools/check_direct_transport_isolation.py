@@ -8,7 +8,7 @@ from zasto_sources import connection_socket
 ROOT = Path(__file__).resolve().parents[1]
 CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
 CONNECTION_H = ROOT / "TMessagesProj/jni/tgnet/Connection.h"
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
 SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
 MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
 MANAGER_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"

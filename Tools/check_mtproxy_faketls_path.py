@@ -18,7 +18,7 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
 HDR = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
 MACHINE_HDR = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
 CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"

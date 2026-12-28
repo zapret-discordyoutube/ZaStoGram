@@ -14,7 +14,7 @@ from zasto_sources import connection_socket
 ROOT = Path(__file__).resolve().parents[1]
 ANALYZER = ROOT / "Tools/analyze_mtproxy_markers.py"
 VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
-SOCKET = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+SOCKET = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
 DIAGNOSTICS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckDiagnostics.java"
 
 

@@ -15,7 +15,7 @@ FILES = {
     "policy": ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyPhasePolicy.java",
     "scheduler": ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckScheduler.java",
     "shared": ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java",
-    "proxy_list": ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java",
+    "proxy_list": ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java",
     "request_time": ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/RequestTimeDelegate.java",
     "tgnet_wrapper": ROOT / "TMessagesProj/jni/TgNetWrapper.cpp",
     "defines": ROOT / "TMessagesProj/jni/tgnet/Defines.h",

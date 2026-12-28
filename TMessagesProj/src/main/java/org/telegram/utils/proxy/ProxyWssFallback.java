@@ -114,7 +114,7 @@ public final class ProxyWssFallback {
         }
         engaged = true;
         FileLog.d("proxy_wss_fallback engage probe_interval_ms=" + probeIntervalMs);
-        ConnectionsManager.applyWssFallbackRoute();
+        org.telegram.zastogram.net.WssRoute.applyWssFallbackRoute();
         notifyChanged();
         AndroidUtilities.runOnUIThread(probeRunnable, probeIntervalMs);
     }

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
+
+from source_overlay import compiled
 import re
 import sys
 
@@ -15,10 +17,10 @@ HEALTH = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyHealthS
 STATUS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyStatusMirror.java"
 ENDPOINT_KEY = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyEndpointKey.java"
 POLICY = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyPhasePolicy.java"
-PROXY_LIST = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java"
-PROXY_SETTINGS = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxySettingsActivity.java"
+PROXY_LIST = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java"
+PROXY_SETTINGS = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxySettingsActivity.java"
 ANDROID_UTILITIES = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/AndroidUtilities.java"
-ROTATION = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyRotationController.java"
+ROTATION = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java"
 ENGINE = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyRotationEngine.java"
 JAVA_MANAGER = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 DIAGNOSTICS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckDiagnostics.java"
@@ -243,7 +245,7 @@ if "cancelProxyCheck(proxyInfo.proxyCheckPingId)" in scheduler_text:
 allowed_direct_check_callers = {SCHEDULER.resolve(), JAVA_MANAGER.resolve()}
 direct_check_callers = []
 direct_check_pattern = re.compile(r"\.checkProxy\(|native_checkProxy")
-for path in (ROOT / "TMessagesProj/src/main/java/org/telegram").rglob("*.java"):
+for path in compiled(ROOT / "TMessagesProj/src/main/java/org/telegram"):
     text = path.read_text(encoding="utf-8", errors="replace")
     if not direct_check_pattern.search(text):
         continue

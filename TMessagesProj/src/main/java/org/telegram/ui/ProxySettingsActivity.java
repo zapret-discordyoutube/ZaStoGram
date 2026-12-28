@@ -19,6 +19,7 @@ import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Build;
 import android.text.Editable;
 import android.text.InputType;
@@ -50,15 +51,12 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
-import org.telegram.messenger.ProxyConnectionEvent;
-import org.telegram.messenger.ProxyCheckScheduler;
-import org.telegram.messenger.ProxyLinkHelper;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.Utilities;
-import org.telegram.utils.proxy.ProxySettings;
 import org.telegram.utils.proxy.WebProxyTransport;
+import org.telegram.utils.proxy.ProxySettings;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
@@ -78,16 +76,13 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.QRCodeBottomSheet;
 import org.telegram.ui.Components.SectionsScrollView;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashSet;
 
 public class ProxySettingsActivity extends BaseFragment {
-
-    private final static int TYPE_SOCKS5 = ProxyLinkHelper.TYPE_SOCKS5;
-    private final static int TYPE_MTPROTO = ProxyLinkHelper.TYPE_MTPROTO;
-    private final static int TYPE_WEB = ProxyLinkHelper.TYPE_WEB;
-    private final static int TYPE_NAIVE = ProxyLinkHelper.TYPE_NAIVE;
 
     private final static int FIELD_IP = 0;
     private final static int FIELD_PORT = 1;
@@ -105,14 +100,11 @@ public class ProxySettingsActivity extends BaseFragment {
     private TextSettingsCell shareCell;
     private TextSettingsCell pasteCell;
     private SimpleActionBarDoneButton doneItem;
-    private RadioCell[] typeCell = new RadioCell[4];
-    private EditTextBoldCursor quickProxyLinkField;
-    private int currentType = -1;
-    private int initialType = -1;
+    private RadioCell[] typeCell = new RadioCell[3];
+    private ProxySettings.Type currentType;
 
-    private int pasteType = -1;
+    private ProxySettings pasteProxySettings;
     private String pasteString;
-    private ProxyLinkHelper.ProxyLink pasteProxyLink;
 
     private float shareDoneProgress = 1f;
     private float[] shareDoneProgressAnimValues = new float[2];
@@ -126,7 +118,6 @@ public class ProxySettingsActivity extends BaseFragment {
     private SharedConfig.ProxyInfo currentProxyInfo;
 
     private boolean ignoreOnTextChange;
-    private boolean ignoreQuickProxyLinkChange;
 
     private static final int done_button = 1;
 
@@ -182,14 +173,7 @@ public class ProxySettingsActivity extends BaseFragment {
 
     public ProxySettingsActivity() {
         super();
-        currentProxyInfo = new SharedConfig.ProxyInfo("", 1080, "", "", "");
-        addingNewProxy = true;
-    }
-
-    public ProxySettingsActivity(int type) {
-        super();
-        initialType = type;
-        currentProxyInfo = new SharedConfig.ProxyInfo("", 1080, "", "", "");
+        currentProxyInfo = new SharedConfig.ProxyInfo(ProxySettings.EMPTY);
         addingNewProxy = true;
     }
 
@@ -237,15 +221,15 @@ public class ProxySettingsActivity extends BaseFragment {
                     if (getParentActivity() == null) {
                         return;
                     }
-                    final String address = inputFields[FIELD_IP].getText().toString();
+
                     currentProxyInfo.settings = ProxySettings.builder()
-                            .setType(ProxyLinkHelper.toSettingsType(currentType))
-                            .setAddress(address)
-                            .setPort(currentType == TYPE_WEB ? 0 : Utilities.parseInt(inputFields[FIELD_PORT].getText().toString()))
-                            .setUser(currentType == TYPE_SOCKS5 || currentType == TYPE_NAIVE ? inputFields[FIELD_USER].getText().toString() : "")
-                            .setPassword(currentType == TYPE_SOCKS5 || currentType == TYPE_NAIVE ? inputFields[FIELD_PASSWORD].getText().toString() : "")
-                            .setSecret(currentType == TYPE_MTPROTO || currentType == TYPE_WEB ? inputFields[FIELD_SECRET].getText().toString() : "")
-                            .build();
+                        .setType(currentType)
+                        .setAddress(inputFields[FIELD_IP].getText().toString())
+                        .setPort(currentType == ProxySettings.Type.WEB ? 0 : Utilities.parseInt(inputFields[FIELD_PORT].getText().toString()))
+                        .setUser(currentType == ProxySettings.Type.SOCKS5 ? inputFields[FIELD_USER].getText().toString() : "")
+                        .setPassword(currentType == ProxySettings.Type.SOCKS5 ? inputFields[FIELD_PASSWORD].getText().toString() : "")
+                        .setSecret(currentType != ProxySettings.Type.SOCKS5 ? inputFields[FIELD_SECRET].getText().toString() : "")
+                        .build();
 
                     SharedPreferences preferences = MessagesController.getGlobalMainSettings();
                     SharedPreferences.Editor editor = preferences.edit();
@@ -253,18 +237,15 @@ public class ProxySettingsActivity extends BaseFragment {
                     if (addingNewProxy) {
                         SharedConfig.addProxy(currentProxyInfo);
                         SharedConfig.currentProxy = currentProxyInfo;
+                        editor.putBoolean("proxy_enabled", true);
                         enabled = true;
-                        editor.putBoolean("proxy_enabled", enabled);
                     } else {
                         enabled = preferences.getBoolean("proxy_enabled", false);
                         SharedConfig.saveProxyList();
                     }
                     if (addingNewProxy || SharedConfig.currentProxy == currentProxyInfo) {
                         currentProxyInfo.settings.toSharedPreferences(editor);
-                        if (enabled) {
-                            ProxyCheckScheduler.markConnectionStarting(currentProxyInfo, ProxyConnectionEvent.Origin.SETTINGS_CHANGE);
-                        }
-                        ConnectionsManager.setProxySettings(enabled, currentProxyInfo.settings, ProxyConnectionEvent.Origin.SETTINGS_CHANGE);
+                        ConnectionsManager.setProxySettings(enabled, currentProxyInfo.settings);
                     }
                     editor.commit();
 
@@ -296,6 +277,7 @@ public class ProxySettingsActivity extends BaseFragment {
             }
         };
         scrollView.setDrawBackground(true);
+
         scrollView.setFillViewport(true);
         scrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         AndroidUtilities.setScrollViewEdgeEffectColor(scrollView, Theme.getColor(Theme.key_actionBarDefault));
@@ -304,20 +286,20 @@ public class ProxySettingsActivity extends BaseFragment {
         linearLayout2.setOrientation(LinearLayout.VERTICAL);
         scrollView.addView(linearLayout2, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        final View.OnClickListener typeCellClickListener = view -> setProxyType((Integer) view.getTag(), true);
+        final View.OnClickListener typeCellClickListener = view -> setProxyType(ProxySettings.intToType((Integer) view.getTag()), true);
 
-        for (int a = 0; a < typeCell.length; a++) {
+        for (int a = 0; a < 3; a++) {
+            ProxySettings.Type t = ProxySettings.intToType(a);
+
             typeCell[a] = new RadioCell(context);
             ThemeBind.selectorBackground(typeCell[a], Theme.getSelectorDrawable(true), ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector));
             typeCell[a].setTag(a);
-            if (a == TYPE_SOCKS5) {
-                typeCell[a].setText(LocaleController.getString(R.string.UseProxySocks5), a == currentType, true);
-            } else if (a == TYPE_MTPROTO) {
-                typeCell[a].setText(LocaleController.getString(R.string.UseProxyTelegram), a == currentType, true);
-            } else if (a == TYPE_WEB) {
-                typeCell[a].setText(LocaleController.getString(R.string.UseProxyWeb), a == currentType, true);
-            } else if (a == TYPE_NAIVE) {
-                typeCell[a].setText(LocaleController.getString(R.string.UseProxyNaive), a == currentType, false);
+            if (a == 0) {
+                typeCell[a].setText(LocaleController.getString(R.string.UseProxySocks5), t == currentType, true);
+            } else if (a == 1) {
+                typeCell[a].setText(LocaleController.getString(R.string.UseProxyTelegram), t == currentType, true);
+            } else {
+                typeCell[a].setText(LocaleController.getString(R.string.UseProxyWeb), t == currentType, false);
             }
             linearLayout2.addView(typeCell[a], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
             typeCell[a].setOnClickListener(typeCellClickListener);
@@ -328,67 +310,16 @@ public class ProxySettingsActivity extends BaseFragment {
 
         inputFieldsContainer = new LinearLayout(context);
         inputFieldsContainer.setOrientation(LinearLayout.VERTICAL);
-        inputFieldsContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            // bring to front for transitions
-            inputFieldsContainer.setElevation(AndroidUtilities.dp(1f));
-            inputFieldsContainer.setOutlineProvider(null);
-        }
+         // inputFieldsContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+
+
+        // bring to front for transitions
+        inputFieldsContainer.setElevation(AndroidUtilities.dp(1f));
+        inputFieldsContainer.setOutlineProvider(null);
         linearLayout2.addView(inputFieldsContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         inputFields = new EditTextBoldCursor[5];
-        FrameLayout quickLinkContainer = new FrameLayout(context);
-        inputFieldsContainer.addView(quickLinkContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64));
-
-        quickProxyLinkField = new EditTextBoldCursor(context);
-        quickProxyLinkField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        quickProxyLinkField.setHintColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
-        quickProxyLinkField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        quickProxyLinkField.setBackground(null);
-        quickProxyLinkField.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        quickProxyLinkField.setCursorSize(AndroidUtilities.dp(20));
-        quickProxyLinkField.setCursorWidth(1.5f);
-        quickProxyLinkField.setSingleLine(true);
-        quickProxyLinkField.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        quickProxyLinkField.setHeaderHintColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
-        quickProxyLinkField.setTransformHintToHeader(true);
-        quickProxyLinkField.setLineColors(Theme.getColor(Theme.key_windowBackgroundWhiteInputField), Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), Theme.getColor(Theme.key_text_RedRegular));
-        quickProxyLinkField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_URI);
-        quickProxyLinkField.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        quickProxyLinkField.setHintText(LocaleController.getString(R.string.UseProxyLink));
-        quickProxyLinkField.setPadding(0, 0, 0, 0);
-        quickProxyLinkField.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                if (ignoreQuickProxyLinkChange) {
-                    return;
-                }
-                ProxyLinkHelper.ProxyLink parsedProxyLink = parseProxyLink(s.toString());
-                if (parsedProxyLink != null) {
-                    applyParsedProxyLink(parsedProxyLink, true);
-                }
-            }
-        });
-        quickProxyLinkField.setOnEditorActionListener((textView, i, keyEvent) -> {
-            if (i == EditorInfo.IME_ACTION_NEXT) {
-                inputFields[FIELD_IP].requestFocus();
-                return true;
-            }
-            return false;
-        });
-        quickLinkContainer.addView(quickProxyLinkField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 17, 12, 17, 0));
-
-        for (int a = 0; a < inputFields.length; a++) {
+        for (int a = 0; a < 5; a++) {
             FrameLayout container = new FrameLayout(context);
             inputFieldsContainer.addView(container, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64));
 
@@ -480,25 +411,22 @@ public class ProxySettingsActivity extends BaseFragment {
                 inputFields[a].setTransformationMethod(PasswordTransformationMethod.getInstance());
             } else {
                 inputFields[a].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-                if (a == FIELD_SECRET) {
-                    // WEB proxies are valid only with a well-formed secret.
-                    inputFields[a].addTextChangedListener(new TextWatcher() {
-                        @Override
-                        public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+            if (a == FIELD_SECRET) {
+                inputFields[a].addTextChangedListener(new TextWatcher() {
+                    @Override
+                    public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                    }
 
-                        }
+                    @Override
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    }
 
-                        @Override
-                        public void onTextChanged(CharSequence s, int start, int before, int count) {
-
-                        }
-
-                        @Override
-                        public void afterTextChanged(Editable s) {
-                            checkShareDone(true);
-                        }
-                    });
-                }
+                    @Override
+                    public void afterTextChanged(Editable s) {
+                        checkShareDone(true);
+                    }
+                });
             }
             inputFields[a].setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             switch (a) {
@@ -512,7 +440,7 @@ public class ProxySettingsActivity extends BaseFragment {
                     break;
                 case FIELD_PORT:
                     inputFields[a].setHintText(LocaleController.getString(R.string.UseProxyPort));
-                    inputFields[a].setText(currentProxyInfo.settings.getPort() != 0 ? "" + currentProxyInfo.settings.getPort() : "");
+                    inputFields[a].setText(Integer.toString(currentProxyInfo.settings.getPort()));
                     break;
                 case FIELD_USER:
                     inputFields[a].setHintText(LocaleController.getString(R.string.UseProxyUsername));
@@ -546,11 +474,10 @@ public class ProxySettingsActivity extends BaseFragment {
 
         for (int i = 0; i < 2; i++) {
             bottomCells[i] = new TextInfoPrivacyCell(context);
-            bottomCells[i].setBackground(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
             if (i == 0) {
                 bottomCells[i].setText(LocaleController.getString(R.string.UseProxyInfo));
-            } else if (i == 1) {
-                bottomCells[i].setText(LocaleController.getString(R.string.UseProxyTelegramInfo) + "\n\n" + LocaleController.getString(R.string.UseProxyTelegramInfo2) + "\n\n" + LocaleController.getString(R.string.UseProxyTelegramInfoStealth));
+            } else {
+                bottomCells[i].setText(LocaleController.getString(R.string.UseProxyTelegramInfo) + "\n\n" + LocaleController.getString(R.string.UseProxyTelegramInfo2));
                 bottomCells[i].setVisibility(View.GONE);
             }
             linearLayout2.addView(bottomCells[i], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -561,14 +488,71 @@ public class ProxySettingsActivity extends BaseFragment {
         pasteCell.setText(LocaleController.getString(R.string.PasteFromClipboard), false);
         ThemeBind.textColor(pasteCell.getTextView(), Theme.key_windowBackgroundWhiteBlueText4);
         pasteCell.setOnClickListener(v -> {
-            if (pasteType != -1) {
-                applyParsedProxyLink(pasteProxyLink, true);
+            if (pasteProxySettings != null) {
+                final ProxySettings.Type pasteType = pasteProxySettings.getType();
+
+                for (int i = 0; i < inputFields.length; i++) {
+                    if (pasteType == ProxySettings.Type.SOCKS5 && i == FIELD_SECRET) {
+                        continue;
+                    }
+                    if (pasteType == ProxySettings.Type.MTPROTO && (i == FIELD_USER || i == FIELD_PASSWORD)) {
+                        continue;
+                    }
+
+                    String field = null;
+                    if (i == FIELD_IP) {
+                        field = pasteProxySettings.getAddress();
+                    } else if (i == FIELD_PORT) {
+                        final int port = pasteProxySettings.getPort();
+                        field = port != 0 ? Integer.toString(port) : null;
+                    } else if (i == FIELD_USER) {
+                        field = pasteProxySettings.getUser();
+                    } else if (i == FIELD_PASSWORD) {
+                        field = pasteProxySettings.getPassword();
+                    } else if (i == FIELD_SECRET) {
+                        field = pasteProxySettings.getSecret();
+                    }
+
+                    if (!TextUtils.isEmpty(field)) {
+                        try {
+                            inputFields[i].setText(URLDecoder.decode(field, "UTF-8"));
+                        } catch (UnsupportedEncodingException e) {
+                            inputFields[i].setText(field);
+                        }
+                    } else {
+                        inputFields[i].setText(null);
+                    }
+                }
+                inputFields[0].setSelection(inputFields[0].length());
+                setProxyType(pasteType, true, () -> {
+                    AndroidUtilities.hideKeyboard(inputFieldsContainer.findFocus());
+                    for (int i = 0; i < inputFields.length; i++) {
+                        if (i == FIELD_IP) {
+                            continue;
+                        }
+                        if (pasteType == ProxySettings.Type.WEB) {
+                            if (i == FIELD_SECRET) {
+                                continue;
+                            }
+                        }
+                        if (pasteType == ProxySettings.Type.MTPROTO) {
+                            if (i == FIELD_SECRET || i == FIELD_PORT) {
+                                continue;
+                            }
+                        }
+                        if (pasteType == ProxySettings.Type.SOCKS5) {
+                            if (i == FIELD_PORT || i == FIELD_USER || i == FIELD_PASSWORD) {
+                                continue;
+                            }
+                        }
+                        inputFields[i].setText(null);
+                    }
+                });
             }
         });
         linearLayout2.addView(pasteCell, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         pasteCell.setVisibility(View.GONE);
         sectionCell[2] = new ShadowSectionCell(fragmentView.getContext());
-        sectionCell[2].setBackground(Theme.getThemedDrawableByKey(fragmentView.getContext(), R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
         linearLayout2.addView(sectionCell[2], 1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         sectionCell[2].setVisibility(View.GONE);
 
@@ -586,9 +570,9 @@ public class ProxySettingsActivity extends BaseFragment {
             String secret = inputFields[FIELD_SECRET].getText().toString();
             String url;
             try {
-                if (currentType == TYPE_WEB) {
+                if (currentType == ProxySettings.Type.WEB) {
                     showShareQrCode(context, ProxySettings.builder()
-                        .setType(ProxyLinkHelper.toSettingsType(currentType))
+                        .setType(currentType)
                         .setAddress(address)
                         .setSecret(secret)
                         .build()
@@ -604,14 +588,14 @@ public class ProxySettingsActivity extends BaseFragment {
                     }
                     params.append("port=").append(URLEncoder.encode(port, "UTF-8"));
                 }
-                if (currentType == TYPE_MTPROTO) {
+                if (currentType == ProxySettings.Type.MTPROTO) {
                     url = "https://t.me/proxy?";
                     if (params.length() != 0) {
                         params.append("&");
                     }
                     params.append("secret=").append(URLEncoder.encode(secret, "UTF-8"));
                 } else {
-                    url = currentType == TYPE_NAIVE ? "https://t.me/naive?" : "https://t.me/socks?";
+                    url = "https://t.me/socks?";
                     if (!TextUtils.isEmpty(user)) {
                         if (params.length() != 0) {
                             params.append("&");
@@ -635,7 +619,6 @@ public class ProxySettingsActivity extends BaseFragment {
         });
 
         sectionCell[1] = new ShadowSectionCell(context);
-        sectionCell[1].setBackgroundDrawable(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
         linearLayout2.addView(sectionCell[1], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         clipboardManager = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -644,50 +627,14 @@ public class ProxySettingsActivity extends BaseFragment {
         shareDoneProgress = 1f;
         checkShareDone(false);
 
-        currentType = -1;
-        setProxyType(initialType >= 0 ? initialType : ProxyLinkHelper.fromSettingsType(currentProxyInfo.settings.getType()), false);
+        currentType = null;
+        setProxyType(currentProxyInfo.settings.getType(), false);
 
-        pasteType = -1;
+        pasteProxySettings = null;
         pasteString = null;
         updatePasteCell();
 
         return fragmentView;
-    }
-
-    private ProxyLinkHelper.ProxyLink parseProxyLink(String text) {
-        return ProxyLinkHelper.parse(text);
-    }
-
-    private void applyParsedProxyLink(ProxyLinkHelper.ProxyLink parsedProxyLink, boolean animated) {
-        if (parsedProxyLink == null) {
-            return;
-        }
-        setProxyType(parsedProxyLink.type, animated, () -> AndroidUtilities.hideKeyboard(inputFieldsContainer.findFocus()));
-        for (int i = 0; i < inputFields.length; i++) {
-            inputFields[i].setText(proxyLinkField(parsedProxyLink, i));
-        }
-        inputFields[FIELD_IP].setSelection(inputFields[FIELD_IP].length());
-        AndroidUtilities.hideKeyboard(inputFieldsContainer.findFocus());
-        checkShareDone(animated);
-    }
-
-    private String proxyLinkField(ProxyLinkHelper.ProxyLink proxyLink, int field) {
-        if (proxyLink == null) {
-            return "";
-        }
-        switch (field) {
-            case FIELD_IP:
-                return proxyLink.address;
-            case FIELD_PORT:
-                return proxyLink.port > 0 ? String.valueOf(proxyLink.port) : "";
-            case FIELD_USER:
-                return proxyLink.type == TYPE_SOCKS5 || proxyLink.type == TYPE_NAIVE ? proxyLink.username : "";
-            case FIELD_PASSWORD:
-                return proxyLink.type == TYPE_SOCKS5 || proxyLink.type == TYPE_NAIVE ? proxyLink.password : "";
-            case FIELD_SECRET:
-                return proxyLink.type == TYPE_MTPROTO || proxyLink.type == TYPE_WEB ? proxyLink.secret : "";
-        }
-        return "";
     }
 
     private void showShareQrCode(Context context, String link) {
@@ -715,15 +662,22 @@ public class ProxySettingsActivity extends BaseFragment {
             return;
         }
 
-        pasteType = -1;
+        pasteProxySettings = null;
         pasteString = clipText;
-        pasteProxyLink = null;
-        ProxyLinkHelper.ProxyLink parsedProxyLink = parseProxyLink(clipText);
-        if (parsedProxyLink != null) {
-            pasteType = parsedProxyLink.type;
-            pasteProxyLink = parsedProxyLink;
+        if (clipText != null) {
+            ProxySettings pasteProxySettings = null;
+            try {
+                pasteProxySettings = ProxySettings.fromUri(Uri.parse(clipText));
+            } catch (Exception ignoreE) {
+
+            }
+
+            if (pasteProxySettings != null && pasteProxySettings.isValid()) {
+                this.pasteProxySettings = pasteProxySettings;
+            }
         }
-        if (pasteType != -1) {
+
+        if (pasteProxySettings != null) {
             if (pasteCell.getVisibility() != View.VISIBLE) {
                 pasteCell.setVisibility(View.VISIBLE);
                 sectionCell[2].setVisibility(View.VISIBLE);
@@ -766,25 +720,25 @@ public class ProxySettingsActivity extends BaseFragment {
         if (shareCell == null || doneItem == null || inputFields[FIELD_IP] == null || inputFields[FIELD_PORT] == null) {
             return;
         }
-        boolean enabled = currentType == TYPE_WEB
-                ? inputFields[FIELD_SECRET] != null
-                    && ProxySettings.webProxy(inputFields[FIELD_IP].getText().toString(), inputFields[FIELD_SECRET].getText().toString()) != null
+        boolean enabled = currentType == ProxySettings.Type.WEB
+                ? !TextUtils.isEmpty(WebProxyTransport.normalizeHost(inputFields[FIELD_IP].getText().toString()))
+                    && WebProxyTransport.isValidSecret(inputFields[FIELD_SECRET].getText().toString())
                 : inputFields[FIELD_IP].length() != 0
                     && Utilities.parseInt(inputFields[FIELD_PORT].getText().toString()) != 0;
         setShareDoneEnabled(enabled, animated);
     }
 
-    private void setProxyType(int type, boolean animated) {
+    private void setProxyType(ProxySettings.Type type, boolean animated) {
         setProxyType(type, animated, null);
     }
 
-    private void setProxyType(int type, boolean animated, Runnable onTransitionEnd) {
+    private void setProxyType(ProxySettings.Type type, boolean animated, Runnable onTransitionEnd) {
         if (currentType != type) {
             currentType = type;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 TransitionManager.endTransitions(linearLayout2);
             }
-            if (animated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            if (animated) {
                 final TransitionSet transitionSet = new TransitionSet()
                         .addTransition(new Fade(Fade.OUT))
                         .addTransition(new ChangeBounds())
@@ -819,45 +773,34 @@ public class ProxySettingsActivity extends BaseFragment {
 
                 TransitionManager.beginDelayedTransition(linearLayout2, transitionSet);
             }
-            ((View) inputFields[FIELD_IP].getParent()).setVisibility(View.VISIBLE);
-            ((View) inputFields[FIELD_PORT].getParent()).setVisibility(currentType == TYPE_WEB ? View.GONE : View.VISIBLE);
-            if (currentType == TYPE_SOCKS5) {
+            if (currentType == ProxySettings.Type.SOCKS5) {
                 bottomCells[0].setVisibility(View.VISIBLE);
                 bottomCells[1].setVisibility(View.GONE);
                 ((View) inputFields[FIELD_SECRET].getParent()).setVisibility(View.GONE);
                 ((View) inputFields[FIELD_PASSWORD].getParent()).setVisibility(View.VISIBLE);
                 ((View) inputFields[FIELD_USER].getParent()).setVisibility(View.VISIBLE);
-            } else if (currentType == TYPE_MTPROTO) {
+                ((View) inputFields[FIELD_PORT].getParent()).setVisibility(View.VISIBLE);
+            } else if (currentType == ProxySettings.Type.MTPROTO) {
                 bottomCells[0].setVisibility(View.GONE);
                 bottomCells[1].setVisibility(View.VISIBLE);
-                bottomCells[1].setText(LocaleController.getString(R.string.UseProxyTelegramInfo) + "\n\n" + LocaleController.getString(R.string.UseProxyTelegramInfo2) + "\n\n" + LocaleController.getString(R.string.UseProxyTelegramInfoStealth));
+                bottomCells[1].setText(LocaleController.getString(R.string.UseProxyTelegramInfo) + "\n\n" + LocaleController.getString(R.string.UseProxyTelegramInfo2));
                 ((View) inputFields[FIELD_SECRET].getParent()).setVisibility(View.VISIBLE);
                 ((View) inputFields[FIELD_PASSWORD].getParent()).setVisibility(View.GONE);
                 ((View) inputFields[FIELD_USER].getParent()).setVisibility(View.GONE);
-            } else if (currentType == TYPE_NAIVE) {
-                if (inputFields[FIELD_PORT].length() == 0) {
-                    inputFields[FIELD_PORT].setText("443");
-                }
-                bottomCells[0].setVisibility(View.GONE);
-                bottomCells[1].setVisibility(View.VISIBLE);
-                bottomCells[1].setText(LocaleController.getString(R.string.UseProxyNaiveInfo));
-                ((View) inputFields[FIELD_SECRET].getParent()).setVisibility(View.GONE);
-                ((View) inputFields[FIELD_PASSWORD].getParent()).setVisibility(View.VISIBLE);
-                ((View) inputFields[FIELD_USER].getParent()).setVisibility(View.VISIBLE);
-            } else if (currentType == TYPE_WEB) {
+                ((View) inputFields[FIELD_PORT].getParent()).setVisibility(View.VISIBLE);
+            } else if (currentType == ProxySettings.Type.WEB) {
                 bottomCells[0].setVisibility(View.GONE);
                 bottomCells[1].setVisibility(View.VISIBLE);
                 bottomCells[1].setText(LocaleController.getString(R.string.UseProxyWebInfo));
                 ((View) inputFields[FIELD_SECRET].getParent()).setVisibility(View.VISIBLE);
                 ((View) inputFields[FIELD_PASSWORD].getParent()).setVisibility(View.GONE);
                 ((View) inputFields[FIELD_USER].getParent()).setVisibility(View.GONE);
+                ((View) inputFields[FIELD_PORT].getParent()).setVisibility(View.GONE);
+                inputFields[FIELD_PORT].setText("443");
             }
-            // A WEB proxy link has no port and is not a t.me/proxy link, so the
-            // ZaStoGram share sheet (which builds socks/proxy links) stays hidden.
-            shareCell.setVisibility(currentType == TYPE_WEB ? View.GONE : View.VISIBLE);
-            for (int i = 0; i < typeCell.length; i++) {
-                typeCell[i].setChecked(currentType == i, animated);
-            }
+            typeCell[0].setChecked(currentType == ProxySettings.Type.SOCKS5, animated);
+            typeCell[1].setChecked(currentType == ProxySettings.Type.MTPROTO, animated);
+            typeCell[2].setChecked(currentType == ProxySettings.Type.WEB, animated);
             checkShareDone(animated);
         }
     }
@@ -865,8 +808,8 @@ public class ProxySettingsActivity extends BaseFragment {
     @Override
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
         if (isOpen && !backward && addingNewProxy) {
-            quickProxyLinkField.requestFocus();
-            AndroidUtilities.showKeyboard(quickProxyLinkField);
+            inputFields[FIELD_IP].requestFocus();
+            AndroidUtilities.showKeyboard(inputFields[FIELD_IP]);
         }
     }
 
@@ -887,11 +830,6 @@ public class ProxySettingsActivity extends BaseFragment {
         ArrayList<ThemeDescription> arrayList = new ArrayList<>();
         arrayList.add(new ThemeDescription(scrollView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_actionBarDefault));
         arrayList.add(new ThemeDescription(inputFieldsContainer, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
-        arrayList.add(new ThemeDescription(quickProxyLinkField, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
-        arrayList.add(new ThemeDescription(quickProxyLinkField, ThemeDescription.FLAG_HINTTEXTCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteHintText));
-        arrayList.add(new ThemeDescription(quickProxyLinkField, ThemeDescription.FLAG_HINTTEXTCOLOR | ThemeDescription.FLAG_PROGRESSBAR, null, null, null, null, Theme.key_windowBackgroundWhiteBlueHeader));
-        arrayList.add(new ThemeDescription(quickProxyLinkField, ThemeDescription.FLAG_CURSORCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
-        arrayList.add(new ThemeDescription(linearLayout2, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
 
 
 
@@ -964,9 +902,6 @@ public class ProxySettingsActivity extends BaseFragment {
             ThemeBind.textColor(shareCell.getTextView(), shareDoneEnabled ? Theme.key_windowBackgroundWhiteBlueText4 : Theme.key_windowBackgroundWhiteGrayText2);
         }
         if (inputFields != null) {
-            quickProxyLinkField.setLineColors(Theme.getColor(Theme.key_windowBackgroundWhiteInputField),
-                    Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated),
-                    Theme.getColor(Theme.key_text_RedRegular));
             for (int i = 0; i < inputFields.length; i++) {
                 if (inputFields[i] == null) continue;
                 ThemeBind.lineColors(inputFields[i], Theme.key_windowBackgroundWhiteInputField, Theme.key_windowBackgroundWhiteInputFieldActivated, Theme.key_text_RedRegular);

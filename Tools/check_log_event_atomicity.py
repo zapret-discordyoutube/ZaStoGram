@@ -5,8 +5,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NATIVE_FILE_LOG = ROOT / "TMessagesProj/jni/tgnet/FileLog.cpp"
-JAVA_FILE_LOG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java"
+NATIVE_FILE_LOG = ROOT / "TMessagesProj/jni/tgnet/zsg/FileLog.cpp"
+JAVA_FILE_LOG = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/FileLog.java"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
 
 

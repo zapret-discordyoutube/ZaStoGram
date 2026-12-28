@@ -6,7 +6,7 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOCKET = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+SOCKET = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
 HEADER = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
 MACHINE = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.cpp"
 MACHINE_HEADER = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"

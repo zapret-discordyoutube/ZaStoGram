@@ -973,7 +973,7 @@ public class FileLoadOperation {
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
             // ZaStoGram: a WEB proxy and soft mux never get the wider pool.
-            downloadConnectionsCount = ConnectionsManager.limitDownloadConnections(premium ? ConnectionsManager.DownloadConnectionsCount : 2);
+            downloadConnectionsCount = org.telegram.zastogram.net.MtProxyModes.limitDownloadConnections(premium ? ConnectionsManager.DownloadConnectionsCount : 2);
             int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
@@ -2451,7 +2451,7 @@ public class FileLoadOperation {
     // Slots 0 and 1 are the classic pair (soft mux aware); the rest is upstream's wider pool.
     private static int downloadSlotConnectionType(int i) {
         return i < 2
-                ? ConnectionsManager.getMtProxySoftMuxDownloadConnectionType(i)
+                ? org.telegram.zastogram.net.MtProxyModes.getMtProxySoftMuxDownloadConnectionType(i)
                 : ConnectionsManager.ConnectionTypeDownload | (i << 16);
     }
 
@@ -2620,7 +2620,7 @@ public class FileLoadOperation {
                 // (a WEB proxy and soft mux never get the wider pool, see limitDownloadConnections).
                 connectionType = downloadConnectionsCount > 2
                         ? downloadSlotConnectionType(requestsCount & (downloadConnectionsCount - 1))
-                        : ConnectionsManager.getMtProxySoftMuxDownloadConnectionType(requestsCount);
+                        : org.telegram.zastogram.net.MtProxyModes.getMtProxySoftMuxDownloadConnectionType(requestsCount);
                 //globalRequestPointer++;
             } else {
                 connectionType = useConnectionType;
@@ -2652,7 +2652,7 @@ public class FileLoadOperation {
                     req.location = location;
                     req.offset = downloadOffset;
                     req.limit = currentDownloadChunkSize;
-                    req.cdn_supported = ConnectionsManager.supportsCdnFileRedirects();
+                    req.cdn_supported = org.telegram.zastogram.net.WssRoute.supportsCdnFileRedirects();
                     request = req;
                 }
             }

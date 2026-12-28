@@ -68,8 +68,8 @@ def main() -> int:
     proxy_scheduler = read(MESSENGER / "ProxyCheckScheduler.java")
     shared_config = read(MESSENGER / "SharedConfig.java")
     status_mirror = read(MESSENGER / "ProxyStatusMirror.java")
-    proxy_list = read(ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java")
-    proxy_settings = read(ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxySettingsActivity.java")
+    proxy_list = read(ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java")
+    proxy_settings = read(ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxySettingsActivity.java")
     android_utilities = read(MESSENGER / "AndroidUtilities.java")
     connection_socket_h = read(TGNET / "ConnectionSocket.h")
     connection_socket_cpp = connection_socket()
@@ -491,7 +491,7 @@ def main() -> int:
     )
     require("ProxyConnectionEvent.Origin.SETTINGS_CHANGE" in proxy_settings, "ProxySettingsActivity apply must mark settings_change activation", failures)
     require("ProxyConnectionEvent.Origin.USER_SELECT" in android_utilities, "proxy link apply must mark user_select activation", failures)
-    require("ProxyConnectionEvent.Origin.ROTATION_CANDIDATE" in read(MESSENGER / "ProxyRotationController.java"), "rotation controller must mark rotation_candidate activation", failures)
+    require("ProxyConnectionEvent.Origin.ROTATION_CANDIDATE" in read(ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java"), "rotation controller must mark rotation_candidate activation", failures)
 
     require(
         "POST_SUCCESS_DATA_PATH_SHADOWS = 1" in health

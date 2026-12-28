@@ -155,4 +155,22 @@ public final class MediaSave {
             }
         }).start();
     }
+
+    /** A voice or round video message that is played once lies encrypted: it is decrypted to a temporary file and saved. */
+    public static boolean saveOnce(org.telegram.ui.ChatActivity chat, MessageObject message) {
+        if (!org.telegram.messenger.ZaStoPrivacy.ALLOW_SAVE_PROTECTED || message == null || !message.isVoiceOnce() && !message.isRoundOnce()) {
+            return false;
+        }
+        final org.telegram.tgnet.TLRPC.Document document = message.getDocument();
+        final String name = FileLoader.getDocumentFileName(document);
+        Utilities.globalQueue.postRunnable(() -> {
+            final File file = plaintextFile(chat.getCurrentAccount(), message);
+            if (file != null) {
+                AndroidUtilities.runOnUIThread(() -> org.telegram.messenger.MediaController.saveFile(
+                        file.getAbsolutePath(), chat.getParentActivity(), 2, TextUtils.isEmpty(name) ? message.getFileName() : name,
+                        document != null ? document.mime_type : "", null));
+            }
+        });
+        return true;
+    }
 }

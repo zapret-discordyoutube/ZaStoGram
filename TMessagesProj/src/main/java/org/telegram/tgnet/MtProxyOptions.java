@@ -41,46 +41,46 @@ public final class MtProxyOptions {
 
     public static MtProxyOptions resolve(String address, int port, String secret) {
         return new MtProxyOptions(
-                ConnectionsManager.resolveMtProxyTlsProfile(address, port, secret),
-                ConnectionsManager.resolveMtProxyClientHelloFragmentationMode(),
-                ConnectionsManager.resolveMtProxyConnectionPatternMode(),
-                ConnectionsManager.resolveMtProxyRecordSizingMode(),
-                ConnectionsManager.resolveMtProxyTimingMode(),
-                ConnectionsManager.resolveMtProxyStartupCoverMode());
+                org.telegram.zastogram.net.MtProxyModes.resolveMtProxyTlsProfile(address, port, secret),
+                org.telegram.zastogram.net.MtProxyModes.resolveMtProxyClientHelloFragmentationMode(),
+                org.telegram.zastogram.net.MtProxyModes.resolveMtProxyConnectionPatternMode(),
+                org.telegram.zastogram.net.MtProxyModes.resolveMtProxyRecordSizingMode(),
+                org.telegram.zastogram.net.MtProxyModes.resolveMtProxyTimingMode(),
+                org.telegram.zastogram.net.MtProxyModes.resolveMtProxyStartupCoverMode());
     }
 
     public static MtProxyOptions disabled() {
         return new MtProxyOptions(
-                ConnectionsManager.MT_PROXY_TLS_PROFILE_AUTO,
-                ConnectionsManager.MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF,
-                ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_OFF,
-                ConnectionsManager.MT_PROXY_RECORD_SIZING_OFF,
-                ConnectionsManager.MT_PROXY_TIMING_OFF,
-                ConnectionsManager.MT_PROXY_STARTUP_COVER_OFF);
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_TLS_PROFILE_AUTO,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_CONNECTION_PATTERN_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_RECORD_SIZING_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_TIMING_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_STARTUP_COVER_OFF);
     }
 
     // WEB proxy bridge: every stealth mode off, like disabled(), plus the
     // marker that exempts the loopback bridge from MTProxy pacing.
     public static MtProxyOptions webBridge() {
         return new MtProxyOptions(
-                ConnectionsManager.MT_PROXY_TLS_PROFILE_AUTO,
-                ConnectionsManager.MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF,
-                ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_OFF,
-                ConnectionsManager.MT_PROXY_RECORD_SIZING_OFF,
-                ConnectionsManager.MT_PROXY_TIMING_OFF,
-                ConnectionsManager.MT_PROXY_STARTUP_COVER_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_TLS_PROFILE_AUTO,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_CONNECTION_PATTERN_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_RECORD_SIZING_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_TIMING_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_STARTUP_COVER_OFF,
                 true);
     }
 
     // Naive proxy: every stealth mode off, plus the marker the native side uses to pick the Naive transport.
     public static MtProxyOptions naive() {
         return new MtProxyOptions(
-                ConnectionsManager.MT_PROXY_TLS_PROFILE_AUTO,
-                ConnectionsManager.MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF,
-                ConnectionsManager.MT_PROXY_CONNECTION_PATTERN_OFF,
-                ConnectionsManager.MT_PROXY_RECORD_SIZING_OFF,
-                ConnectionsManager.MT_PROXY_TIMING_OFF,
-                ConnectionsManager.MT_PROXY_STARTUP_COVER_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_TLS_PROFILE_AUTO,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_CLIENT_HELLO_FRAGMENTATION_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_CONNECTION_PATTERN_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_RECORD_SIZING_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_TIMING_OFF,
+                org.telegram.zastogram.net.MtProxyModes.MT_PROXY_STARTUP_COVER_OFF,
                 false,
                 true);
     }

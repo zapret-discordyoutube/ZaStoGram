@@ -6,6 +6,8 @@ then removes every string from them: the texts live in assets and come only from
 throws there; NotificationsService did it, so the background connection could not start (found 2026-12-28).
 """
 from pathlib import Path
+
+from source_overlay import compiled
 import re
 import sys
 
@@ -18,7 +20,7 @@ ALLOWED = re.compile(r"AppName|AppNameBeta|Zasto\w+")
 
 errors = []
 for base in ("TMessagesProj/src/main/java", "TMessagesProj_AppStandalone/src/main/java"):
-    for path in (ROOT / base).rglob("*.java"):
+    for path in compiled(ROOT / base):
         text = path.read_text(encoding="utf-8", errors="replace")
         if path.name == "LocaleController.java" or "R.string." not in text:
             continue

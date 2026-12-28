@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
+
+from source_overlay import compiled
 import re
 import sys
 
@@ -21,7 +23,7 @@ VISIBLE_STORE = MESSENGER / "ProxyVisibleStateStore.java"
 HEALTH = MESSENGER / "ProxyHealthStore.java"
 STATUS = MESSENGER / "ProxyStatusMirror.java"
 SCHEDULER = MESSENGER / "ProxyCheckScheduler.java"
-ROTATION = MESSENGER / "ProxyRotationController.java"
+ROTATION = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java"
 ENGINE = MESSENGER / "ProxyRotationEngine.java"
 CONNECTIONS = JAVA_ROOT / "tgnet/ConnectionsManager.java"
 DIAGNOSTICS = MESSENGER / "ProxyCheckDiagnostics.java"
@@ -251,7 +253,7 @@ def main() -> int:
     )
     allowed_runtime_writers = {STATUS.resolve(), (MESSENGER / "SharedConfig.java").resolve()}
     unexpected_writers: list[str] = []
-    for path in JAVA_ROOT.rglob("*.java"):
+    for path in compiled(JAVA_ROOT):
         if path.resolve() in allowed_runtime_writers:
             continue
         source = read(path)

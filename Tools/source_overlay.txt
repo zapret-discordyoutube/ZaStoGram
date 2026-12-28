@@ -1,0 +1,10 @@
+# Telegram's files replaced by ours in the build, see source_overlay.py.
+271182cc7dc0bbca48cd541b2c83ca79db7b9cdd TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java
+84ffe29b214243aa86371a42fda7d086df0d4eb2 TMessagesProj/src/main/java/org/telegram/ui/ProxySettingsActivity.java TMessagesProj/src/zastogram/java/org/telegram/ui/ProxySettingsActivity.java
+ab4931d03c02af53486b8921e3e0475fb3ade536 TMessagesProj/src/main/java/org/telegram/utils/proxy/WebProxyTransport.java TMessagesProj/src/zastogram/java/org/telegram/utils/proxy/WebProxyTransport.java
+18b6d2cf5074607c529375a3d5c5b24c983b3db6 TMessagesProj/src/main/java/org/telegram/ui/web/HttpGetFileTask.java TMessagesProj/src/zastogram/java/org/telegram/ui/web/HttpGetFileTask.java
+e43cdc9aa157306878a87fbaf05a2b99656f594d TMessagesProj/src/main/java/org/telegram/messenger/ProxyRotationController.java TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java
+7c9a79cd1a71b5c617a4a6a384f2a158f927baec TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java TMessagesProj/src/zastogram/java/org/telegram/messenger/FileLog.java
+b006531adfa9799c8f597a4b1a4ab99c64ad3d79 TMessagesProj/src/main/java/org/telegram/messenger/utils/Choreographer60FpsContent.java TMessagesProj/src/zastogram/java/org/telegram/messenger/utils/Choreographer60FpsContent.java
+3fa7ba69bd319dde6ec09f62b840ed6b4e8cfa0d TMessagesProj/jni/tgnet/ConnectionSocket.cpp TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp
+9671ee05daa666d64ac6fe707a3f66ef20911277 TMessagesProj/jni/tgnet/FileLog.cpp TMessagesProj/jni/tgnet/zsg/FileLog.cpp

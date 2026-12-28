@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 from pathlib import Path
+
+import zasto_sources  # reads the files together with what was moved out of them
 import re
 import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-PROXY_LIST = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java"
+PROXY_LIST = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java"
 STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
@@ -47,7 +49,7 @@ def main() -> None:
         and "R.string.MtProxyTlsProfile" in proxy_list
         and "R.string.MtProxyTlsProfileAuto" in proxy_list
         and "R.string.MtProxyTlsProfileAutoRotate" in proxy_list
-        and "ConnectionsManager.setMtProxyTlsProfileOverride" in proxy_list,
+        and "MtProxyModes.setMtProxyTlsProfileOverride" in proxy_list,
         "proxy settings UI must expose Auto, Auto rotate, and manual JA4 profile selection",
     )
     options = proxy_list.split("MT_PROXY_TLS_PROFILE_OPTIONS = new int[] {", 1)[1].split("};", 1)[0]

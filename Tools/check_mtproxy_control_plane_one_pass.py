@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 TGNET_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-ROTATION = MESSENGER / "ProxyRotationController.java"
+ROTATION = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java"
 JNI = ROOT / "TMessagesProj/jni"
 TGNET = JNI / "tgnet"
 

@@ -3,10 +3,12 @@ from pathlib import Path
 import re
 import sys
 
+import zasto_sources  # reads the files together with what was moved out of them
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
-ROTATION = MESSENGER / "ProxyRotationController.java"
+ROTATION = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java"
 ENGINE = MESSENGER / "ProxyRotationEngine.java"
 STORE = MESSENGER / "ProxyRuntimeStateStore.java"
 DIAGNOSTICS = MESSENGER / "ProxyCheckDiagnostics.java"

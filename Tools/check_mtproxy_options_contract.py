@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
+
+import zasto_sources  # reads the files together with what was moved out of them
 import re
 import sys
 

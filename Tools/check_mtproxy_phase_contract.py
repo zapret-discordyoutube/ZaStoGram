@@ -255,7 +255,7 @@ def main() -> int:
         "native MTProxy diagnostics must match contract native phases",
     )
     require(
-        "MtProxyPhase::needsReconnectBackoff(diagnostic)" in method_body(connection, "static bool mtProxyDiagnosticNeedsReconnectBackoff", "static MtProxyRetry::TrafficClass mtProxyTrafficClassFor")
+        "MtProxyPhase::needsReconnectBackoff(diagnostic)" in method_body(connection, "bool mtProxyDiagnosticNeedsReconnectBackoff", "MtProxyRetry::TrafficClass mtProxyTrafficClassFor")
         and string_set_in_block(text(NATIVE_PHASE_CLASSIFICATION), "inline bool needsReconnectBackoff", "inline bool isObservationFacadePhase") == reconnect_backoff_phases(),
         "generated needsReconnectBackoff must match contract reconnect phases and Connection must delegate to it",
     )
