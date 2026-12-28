@@ -1243,7 +1243,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             sb.append("; proxy=").append(proxy);
             sb.append("; wss=").append(ConnectionsManager.isWssTransportActive() ? "on" : SharedConfig.wssTransportEnabled ? "suspended" : "off");
             if (full) {
-                sb.append("; vpn=").append(ApplicationLoader.isVpnActive() ? "yes" : "no");
+                sb.append("; vpn=").append(org.telegram.zastogram.app.NetworkWatch.isVpnActive() ? "yes" : "no");
                 sb.append("; network=").append(ApplicationLoader.isNetworkOnline() ? "online" : "offline");
                 sb.append("; build=").append(BuildVars.BUILD_VERSION_STRING);
             }

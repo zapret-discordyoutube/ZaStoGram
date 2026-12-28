@@ -1749,7 +1749,7 @@ public class ConnectionsManager extends BaseController {
     private static void applyWssTransport(boolean proxyActive) {
         boolean enabled = SharedConfig.wssTransportEnabled
                 && !proxyActive
-                && !ApplicationLoader.isVpnActive();
+                && !org.telegram.zastogram.app.NetworkWatch.isVpnActive();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             native_setWssTransportEnabled(a, enabled);
         }
@@ -1758,7 +1758,7 @@ public class ConnectionsManager extends BaseController {
     public static boolean isWssTransportActive() {
         return SharedConfig.wssTransportEnabled
                 && (!SharedConfig.isProxyEnabled() || ProxyWssFallback.isEngaged())
-                && !ApplicationLoader.isVpnActive();
+                && !org.telegram.zastogram.app.NetworkWatch.isVpnActive();
     }
 
     public static boolean supportsCdnFileRedirects() {

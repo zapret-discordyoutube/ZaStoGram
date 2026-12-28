@@ -6,6 +6,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 FILE_LOG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java"
 APPLICATION_LOADER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
+APP_START = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/AppStart.java"
 NATIVE_FILE_LOG_CPP = ROOT / "TMessagesProj/jni/tgnet/FileLog.cpp"
 NATIVE_FILE_LOG_H = ROOT / "TMessagesProj/jni/tgnet/FileLog.h"
 
@@ -49,13 +50,14 @@ def main() -> int:
     require(cleanup_logs, "FileLog.cleanupLogs() must exist", failures)
     require(on_create, "ApplicationLoader.onCreate() must exist", failures)
     require(
-        "FileLog.cleanupLogs();" in on_create,
+        "AppStart.beforeLogs(applicationContext);" in on_create
+        and "FileLog.cleanupLogs();" in extract_method(read(APP_START), "public static void beforeLogs(Context context)"),
         "ApplicationLoader.onCreate() must prune app log files on every process start",
         failures,
     )
-    if "FileLog.cleanupLogs();" in on_create and 'FileLog.d("app start time' in on_create:
+    if "AppStart.beforeLogs(applicationContext);" in on_create and 'FileLog.d("app start time' in on_create:
         require(
-            on_create.index("FileLog.cleanupLogs();") < on_create.index('FileLog.d("app start time'),
+            on_create.index("AppStart.beforeLogs(applicationContext);") < on_create.index('FileLog.d("app start time'),
             "app log cleanup must happen before the first FileLog.d() creates fresh session files",
             failures,
         )

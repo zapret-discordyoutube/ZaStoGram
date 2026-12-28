@@ -20,6 +20,7 @@ def main() -> int:
     policy = read("TMessagesProj/src/main/java/org/telegram/messenger/DeviceResourcePolicy.java")
     exits = read("TMessagesProj/src/main/java/org/telegram/messenger/ProcessExitDiagnostics.java")
     app = read("TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java")
+    app_start = read("TMessagesProj/src/main/java/org/telegram/zastogram/app/AppStart.java")
     shared = read("TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java")
     images = read("TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java")
     stories = read("TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java")
@@ -46,8 +47,9 @@ def main() -> int:
             "image cache must scale down and be releasable without constructing ImageLoader", errors)
     require(stories.count("if (!DeviceResourcePolicy.allowStoryPreload())") >= 2,
             "startup and update story prefetch paths must obey the central resource policy", errors)
-    require("DeviceResourcePolicy.onTrimMemory(level);" in app
-            and "DeviceResourcePolicy.onLowMemory();" in app,
+    require("DeviceResourcePolicy.onTrimMemory(level);" in app_start
+            and "DeviceResourcePolicy.onLowMemory();" in app_start
+            and "AppStart.afterLogs(applicationContext);" in app,
             "Application callbacks must route memory pressure to the central policy", errors)
 
     require("getHistoricalProcessExitReasons" in exits
@@ -147,7 +149,7 @@ def main() -> int:
     require(plugins.count('new DispatchQueue("zasto_plugins")') == 1
             and "queue()" not in plugins[init_start:staged_start],
             "without plugins their thread must not start", errors)
-    require("startEnabledPlugins();" in app,
+    require("startEnabledPlugins();" in app_start and "AppStart.afterInit();" in app,
             "plugin runtime startup must happen only after Telegram initialization", errors)
 
     if errors:

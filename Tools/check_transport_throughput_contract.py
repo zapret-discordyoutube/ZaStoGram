@@ -6,6 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_LOADER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
+NETWORK_WATCH = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/NetworkWatch.java"
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 CHAT_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
@@ -34,6 +35,7 @@ def method_body(source: str, signature: str, next_signature: str) -> str:
 
 def main() -> None:
     application_loader = text(APPLICATION_LOADER)
+    network_watch = text(NETWORK_WATCH)
     shared_config = text(SHARED_CONFIG)
     connections_java = text(CONNECTIONS_JAVA)
     chat_activity = text(CHAT_ACTIVITY)
@@ -45,23 +47,28 @@ def main() -> None:
 
     require("volatile boolean wssTransportEnabled" in shared_config,
             "the persisted WSS preference must be safely visible to network callbacks")
-    require("public static boolean isVpnActive()" in application_loader
-            and "NetworkCapabilities.TRANSPORT_VPN" in application_loader
-            and "ConnectivityManager.TYPE_VPN" in application_loader,
-            "ApplicationLoader must detect the active Android VPN from capabilities with a legacy fallback")
+    require("public static boolean isVpnActive()" in network_watch
+            and "NetworkCapabilities.TRANSPORT_VPN" in network_watch
+            and "ConnectivityManager.TYPE_VPN" in network_watch,
+            "NetworkWatch must detect the active Android VPN from capabilities with a legacy fallback")
     for callback in ("onAvailable", "onCapabilitiesChanged", "onLinkPropertiesChanged", "onLost"):
-        require(callback in application_loader, f"network snapshot callback must handle {callback}")
-    require("NETWORK_SNAPSHOT_DEBOUNCE_MS" in application_loader
-            and "removeCallbacks(publishNetworkSnapshotRunnable)" in application_loader
-            and "snapshot.sameAs(lastPublishedNetworkSnapshot)" in application_loader,
+        require(callback in network_watch, f"network snapshot callback must handle {callback}")
+    require("handler.postDelayed(publish, DEBOUNCE_MS);" in network_watch
+            and "handler.removeCallbacks(publish);" in network_watch
+            and "snapshot.sameAs(lastPublished)" in network_watch,
             "network changes must be coalesced and deduplicated through one current-state snapshot")
+    require("if (org.telegram.zastogram.app.NetworkWatch.schedule()) return;" in application_loader
+            and "networkCallback = org.telegram.zastogram.app.NetworkWatch.start(connectivityManager);" in application_loader,
+            "ApplicationLoader must hand the network changes over to NetworkWatch")
+    require("if (this.state != state || !Objects.equals(this.network, network))" in network_watch,
+            "a change of the signal strength must not wake the connections")
 
     effective = method_body(
         connections_java,
         "public static boolean isWssTransportActive()",
         "public static boolean supportsCdnFileRedirects()")
     require("SharedConfig.wssTransportEnabled" in effective
-            and "!ApplicationLoader.isVpnActive()" in effective,
+            and "!org.telegram.zastogram.app.NetworkWatch.isVpnActive()" in effective,
             "effective WSS must keep the user preference but bypass WSS on the active VPN route")
     setter = method_body(
         connections_java,
@@ -70,7 +77,7 @@ def main() -> None:
     require("applyWssTransport(SharedConfig.isProxyEnabled() && !ProxyWssFallback.isEngaged())" in setter
             and "SharedConfig.wssTransportEnabled" in setter
             and "!proxyActive" in setter
-            and "!ApplicationLoader.isVpnActive()" in setter
+            and "!org.telegram.zastogram.app.NetworkWatch.isVpnActive()" in setter
             and "native_setWssTransportEnabled(a, enabled)" in setter,
             "native WSS propagation must use the effective transport state")
     check_connection = method_body(

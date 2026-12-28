@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 NOTIFICATIONS_UI = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/NotificationsSettingsActivity.java"
 APPLICATION_LOADER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
+APP_START = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/AppStart.java"
 NOTIFICATIONS_SERVICE = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java"
 APP_START_RECEIVER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/AppStartReceiver.java"
 MANIFEST = ROOT / "TMessagesProj/src/main/AndroidManifest.xml"
@@ -94,7 +95,8 @@ def main() -> int:
         failures,
     )
     require(
-        "startForegroundService(serviceIntent)" in application_loader,
+        "startForegroundService(intent)" in read(APP_START)
+        and "AppStart.startPushService(applicationContext)) return;" in application_loader,
         "The keep-alive service must be launched as a foreground service on Android O+",
         failures,
     )
