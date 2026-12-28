@@ -496,7 +496,7 @@ public final class WarpEntry {
         try {
             final org.telegram.messenger.SharedConfig.ProxyInfo proxy = org.telegram.messenger.SharedConfig.currentProxy;
             if (org.telegram.messenger.SharedConfig.isProxyEnabled() && proxy != null
-                    && proxy.settings.getType() == org.telegram.proxy.ProxySettings.Type.SOCKS5
+                    && proxy.settings.getType() == org.telegram.utils.proxy.ProxySettings.Type.SOCKS5
                     && proxy.settings.getAddress() != null && !proxy.settings.getAddress().isEmpty() && proxy.settings.getPort() > 0) {
                 routes.add(new Route("proxy", API_HOST, API_HOST, "/", proxy.settings.getAddress(), proxy.settings.getPort(),
                         proxy.settings.getUser(), proxy.settings.getPassword()));

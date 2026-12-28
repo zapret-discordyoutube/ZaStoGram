@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import sys
 
+from zasto_sources import CONNECTION_SOCKET_CPP
 from mtproxy_phase_contract import (
     FACADE_ONLY_PHASES,
     analyzer_failure_phases,
@@ -25,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIAGNOSTICS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckDiagnostics.java"
 POLICY = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyPhasePolicy.java"
 SCHEDULER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckScheduler.java"
-SOCKET = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+SOCKET = CONNECTION_SOCKET_CPP
 SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
 ENDPOINT_RECORDER = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointRecorder.cpp"
 STARTUP_TIMELINE = ROOT / "TMessagesProj/jni/mtproxy/MtProxyStartupTimeline.cpp"

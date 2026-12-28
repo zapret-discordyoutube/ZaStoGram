@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java"
-PROFILE_ACTIVITY2 = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity2.java"
+PEER_IDS = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/profile/PeerIds.java"
 STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
@@ -38,7 +38,7 @@ def method_body(text: str, signature: str) -> str:
 
 def main() -> int:
     profile = read(PROFILE_ACTIVITY)
-    profile2 = read(PROFILE_ACTIVITY2)
+    peer_ids = read(PEER_IDS)
     strings = read(STRINGS)
     strings_ru = read(STRINGS_RU)
     failures: list[str] = []
@@ -71,32 +71,10 @@ def main() -> int:
         "ProfileActivity must render peerIdRow as a TextDetailCell",
     )
     require(
-        "position == peerIdRow" in bind_holder and "getPeerIdText()" in bind_holder and "R.string.PeerId" in bind_holder,
+        "position == peerIdRow" in bind_holder and "PeerIds.getIdText(userId, chatId, dialogId)" in bind_holder and "R.string.PeerId" in bind_holder,
         "ProfileActivity must bind peerIdRow with the current peer ID",
     )
-    require("private String getPeerIdText()" in profile, "ProfileActivity must centralize peer ID formatting")
-    require("private boolean copyPeerId()" in profile and "R.string.PeerIdCopied" in profile, "ProfileActivity must copy peer ID from the info row")
-
-    fill_items = method_body(profile2, "private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter)")
-    on_click = method_body(profile2, "private void onClick(UItem item, View view, int position, float x, float y)")
-
-    require("private static final int ID_PEER_ID" in profile2, "ProfileActivity2 must define ID_PEER_ID")
-    require("private void addPeerIdRow(ArrayList<UItem> items)" in profile2, "ProfileActivity2 must have addPeerIdRow")
-    require(
-        re.search(r"if \(user != null\)[\s\S]*?addUsernameRow\(items\);[\s\S]*?addPeerIdRow\(items\);", fill_items) is not None,
-        "ProfileActivity2 user profiles must add peer ID after username",
-    )
-    require(
-        re.search(r"else if \(chat != null\)[\s\S]*?addPeerIdRow\(items\);", fill_items) is not None,
-        "ProfileActivity2 chat profiles must add peer ID for groups, channels, and private chats",
-    )
-    require(
-        "TextDetailCell.Factory.of(ID_PEER_ID, getPeerIdText(), getString(R.string.PeerId))" in profile2,
-        "ProfileActivity2 peer ID row must be a TextDetailCell",
-    )
-    require("private String getPeerIdText()" in profile2, "ProfileActivity2 must centralize peer ID formatting")
-    require("private boolean copyPeerId()" in profile2, "ProfileActivity2 must copy peer ID from the info row")
-    require("item.id == ID_PEER_ID" in on_click and "copyPeerId()" in on_click, "ProfileActivity2 must copy peer ID on row tap")
+    require("PeerIds.copyId(this, userId, chatId, dialogId)" in profile and "R.string.PeerIdCopied" in peer_ids, "ProfileActivity must copy peer ID from the info row")
 
     if failures:
         print("Profile peer ID contract failed:", file=sys.stderr)

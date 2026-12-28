@@ -15328,7 +15328,7 @@ public class ChatActivity extends BaseFragment implements
         }
         int result;
         if (editableForwardDraft != null && editableForwardDraft.isEnabled()) {
-            result = getSendMessagesHelper().sendEditableForwardDraft(editableForwardDraft, dialog_id, notify, scheduleDate, 0, getThreadMessage(), payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+            result = org.telegram.zastogram.send.EditableForwardSend.send(getSendMessagesHelper(), currentAccount, editableForwardDraft, dialog_id, notify, scheduleDate, 0, getThreadMessage(), payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
         } else {
             result = getSendMessagesHelper().sendMessage(arrayList, dialog_id, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
         }
@@ -16545,7 +16545,7 @@ public class ChatActivity extends BaseFragment implements
                     if (messagePreviewParams.forwardMessages != null) {
                         messagePreviewParams.forwardMessages.getSelectedMessages(messagesToForward);
                     }
-                    forwardMessages(messagesToForward, messagePreviewParams.getEditableForwardDraftForSend(), messagePreviewParams.hideForwardSendersName, messagePreviewParams.hideCaption, notify, scheduleDate != 0 && scheduleDate != 0x7ffffffe ? scheduleDate + 1 : scheduleDate, payStars);
+                    forwardMessages(messagesToForward, messagePreviewParams.editableForwarding.getDraftForSend(), messagePreviewParams.hideForwardSendersName, messagePreviewParams.hideCaption, notify, scheduleDate != 0 && scheduleDate != 0x7ffffffe ? scheduleDate + 1 : scheduleDate, payStars);
 //                }
             }
             if (forwardingPreviewView == null) {
@@ -35592,7 +35592,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 String path = getMessageSavePath(selectedObject);
                 if (!TextUtils.isEmpty(path)) {
-                    MediaController.saveCleanRoundVideo(path, getParentActivity(), uri -> {
+                    org.telegram.zastogram.media.CleanRoundVideo.save(path, getParentActivity(), uri -> {
                         if (getParentActivity() != null && fragmentView != null) {
                             BulletinFactory.createSaveToGalleryBulletin(this, true, themeDelegate).show();
                         }
@@ -35842,7 +35842,7 @@ public class ChatActivity extends BaseFragment implements
                     final String docName = FileLoader.getDocumentFileName(mo.getDocument());
                     final String mime = mo.getDocument() != null ? mo.getDocument().mime_type : "";
                     Utilities.globalQueue.postRunnable(() -> {
-                        java.io.File dec = MediaController.getPlaintextFileForSave(currentAccount, mo);
+                        java.io.File dec = org.telegram.zastogram.media.MediaSave.plaintextFile(currentAccount, mo);
                         if (dec != null) {
                             AndroidUtilities.runOnUIThread(() -> MediaController.saveFile(dec.getAbsolutePath(), getParentActivity(), 2, TextUtils.isEmpty(docName) ? mo.getFileName() : docName, mime, null));
                         }
@@ -36743,12 +36743,12 @@ public class ChatActivity extends BaseFragment implements
             appendTechnicalDetail(result, "local_bytes", localFile != null && localFile.exists() ? localFile.length() : 0);
 
             appendTechnicalSection(result, "file_loader");
-            appendTechnicalBlock(result, FileLoader.getInstance(currentAccount).getLoadOperationDiagnostics(fileKey));
+            appendTechnicalBlock(result, FileLoader.getInstance(currentAccount).loadDiagnostics.get(fileKey));
 
             appendTechnicalSection(result, "live_connections");
             appendTechnicalDetail(result, "source_dc", dcId);
             appendTechnicalBlock(result, ConnectionsManager.getInstance(currentAccount).getDatacenterConnectionDiagnostics(dcId));
-            int activeDc = FileLoader.getInstance(currentAccount).getLoadOperationDatacenterId(fileKey);
+            int activeDc = FileLoader.getInstance(currentAccount).loadDiagnostics.getDatacenterId(fileKey);
             if (activeDc != 0 && activeDc != dcId) {
                 appendTechnicalDetail(result, "effective_dc", activeDc);
                 appendTechnicalBlock(result, ConnectionsManager.getInstance(currentAccount).getDatacenterConnectionDiagnostics(activeDc));

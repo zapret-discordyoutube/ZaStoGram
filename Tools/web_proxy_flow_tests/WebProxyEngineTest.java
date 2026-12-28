@@ -1,4 +1,4 @@
-package org.telegram.proxy;
+package org.telegram.utils.proxy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;

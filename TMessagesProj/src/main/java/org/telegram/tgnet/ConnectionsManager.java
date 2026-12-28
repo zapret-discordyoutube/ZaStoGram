@@ -6,10 +6,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.InstallSourceInfo;
 import android.content.pm.PackageInfo;
-import android.net.DnsResolver;
 import android.os.AsyncTask;
 import android.os.Build;
-import android.os.CancellationSignal;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -47,16 +45,18 @@ import org.telegram.messenger.StatsController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.ZaStoAccountArchive;
 import org.telegram.messenger.Utilities;
-import org.telegram.proxy.WebProxyConnectionTester;
-import org.telegram.proxy.WebProxyFlow;
-import org.telegram.proxy.WebProxyTransport;
-import org.telegram.proxy.ProxySettings;
-import org.telegram.proxy.ProxyWssFallback;
+import org.telegram.utils.proxy.WebProxyConnectionTester;
+import org.telegram.utils.proxy.WebProxyFlow;
+import org.telegram.utils.proxy.WebProxyTransport;
+import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.utils.proxy.ProxyWssFallback;
 import org.telegram.ui.Components.VideoPlayer;
+import org.telegram.zastogram.net.Dns;
+import org.telegram.zastogram.net.ProxyStages;
+import org.telegram.zastogram.net.TlParseLog;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
@@ -64,24 +64,17 @@ import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
-import java.net.UnknownHostException;
 import java.net.URL;
 import java.net.URLConnection;
-import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.TimeZone;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
@@ -89,7 +82,6 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 
 import javax.net.ssl.SSLException;
 public class ConnectionsManager extends BaseController {
@@ -157,62 +149,10 @@ public class ConnectionsManager extends BaseController {
     public final static int MT_PROXY_CONNECTION_PATTERN_QUIET = 2;
     public final static int MT_PROXY_CONNECTION_PATTERN_STRICT = 3;
     public final static int MT_PROXY_CONNECTION_PATTERN_BROWSER = 4;
-    private static final long TL_UNMAPPED_CONSTRUCTOR_LOG_INTERVAL_MS = 30_000;
-    private static final long TL_UNMAPPED_SUMMARY_INTERVAL_MS = 60_000;
-    private static final HashMap<Integer, UnmappedConstructorStats> unmappedConstructorStats = new HashMap<>();
-
-    private static class UnmappedConstructorStats {
-        long lastLogTime;
-        long lastSummaryTime;
-        int count;
-    }
-
-    private static void logTlDebugUnmappedConstructor(int constructor) {
-        if (!BuildVars.LOGS_ENABLED) {
-            return;
-        }
-        long now = SystemClock.elapsedRealtime();
-        UnmappedConstructorStats stats = unmappedConstructorStats.get(constructor);
-        if (stats == null) {
-            stats = new UnmappedConstructorStats();
-            unmappedConstructorStats.put(constructor, stats);
-        }
-        stats.count++;
-        if (stats.lastLogTime == 0 || now - stats.lastLogTime >= TL_UNMAPPED_CONSTRUCTOR_LOG_INTERVAL_MS) {
-            stats.lastLogTime = now;
-            FileLog.d(String.format("tl_debug_unmapped_constructor constructor=0x%x context=java_parser action=ignored", constructor));
-        }
-        if (stats.lastSummaryTime == 0) {
-            stats.lastSummaryTime = now;
-            return;
-        }
-        if (now - stats.lastSummaryTime >= TL_UNMAPPED_SUMMARY_INTERVAL_MS) {
-            FileLog.d(String.format("tl_debug_unmapped_summary constructor=0x%x count=%d", constructor, stats.count));
-            stats.lastSummaryTime = now;
-            stats.count = 0;
-        }
-    }
     public static final String BACKGROUND_NETWORK_ALWAYS_ON = "backgroundNetworkAlwaysOn";
 
     private static final String MT_PROXY_TLS_PROFILE_PREFS = "mtproxy_tls_profile";
     private static final String MT_PROXY_TLS_PROFILE_OVERRIDE = "profile_override";
-    private static final String DOH_USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36";
-    private static final String DOH_GOOGLE_QUERY_ENDPOINT = "https://dns.google/resolve";
-    private static final String DOH_CLOUDFLARE_QUERY_ENDPOINT = "https://cloudflare-dns.com/dns-query";
-    private static final int HOST_RESOLVER_SYSTEM_TIMEOUT_MS = 1500;
-    private static final int HOST_RESOLVER_DOH_CONNECT_TIMEOUT_MS = 1000;
-    private static final int HOST_RESOLVER_DOH_READ_TIMEOUT_MS = 1500;
-    private static final int HOST_RESOLVER_TOTAL_TIMEOUT_MS = 3000;
-    private static final long HOST_RESOLVER_MAX_FRESH_TTL_MS = 30 * 60 * 1000L;
-    private static final long HOST_RESOLVER_STALE_TTL_MS = 24 * 60 * 60 * 1000L;
-    private static final long HOST_RESOLVER_NEGATIVE_TTL_MS = 45 * 1000L;
-    private static final String DNS_NEGATIVE_CACHE_NATIVE_SENTINEL = "dns_negative_cache_hit";
-    private static final String DNS_BLOCKED_ZERO_NATIVE_SENTINEL = "dns_blocked_zero_address";
-    private static final String DNS_REASON_ALL_RESOLVERS_FAILED = "all_resolvers_failed";
-    private static final String DNS_REASON_NO_IPV4_ANSWER = "no_ipv4_answer";
-    private static final String DNS_REASON_NXDOMAIN = "nxdomain";
-    private static final String DNS_REASON_TIMEOUT = "timeout";
-
     private static long lastDnsRequestTime;
 
     public final static int DEFAULT_DATACENTER_ID = Integer.MAX_VALUE;
@@ -227,10 +167,8 @@ public class ConnectionsManager extends BaseController {
     private static AsyncTask currentTask;
 
     private static HashMap<String, ResolveHostByNameTask> resolvingHostnameTasks = new HashMap<>();
-    private static final AtomicInteger dnsResolveGeneration = new AtomicInteger(1);
 
     public static final Executor DNS_THREAD_POOL_EXECUTOR;
-    private static final Executor DNS_DIRECT_EXECUTOR = Runnable::run;
     public static final int CPU_COUNT = Runtime.getRuntime().availableProcessors();
     private static final int CORE_POOL_SIZE = Math.max(2, Math.min(CPU_COUNT - 1, 4));
     private static final int MAXIMUM_POOL_SIZE = CPU_COUNT * 2 + 1;
@@ -271,92 +209,22 @@ public class ConnectionsManager extends BaseController {
         });
     }
 
-    // Насколько быстрый повторный запрос имени считать признаком того, что
-    // выданный адрес не сработал.
-    private static final long ADDRESS_RETRY_WINDOW_MS = 20_000L;
-
     private static class ResolvedDomain {
 
-        public final List<String> ipv4;
-        public final List<String> ipv6;
-        private int preferredIndex;
-        private long lastHandOutTime;
-        final long expiresAtMs;
-        final long staleExpiresAtMs;
-        final String source;
+        public ArrayList<String> addresses;
+        long ttl;
 
-        public ResolvedDomain(List<String> ipv4Addresses, List<String> ipv6Addresses, long expiresAtMs, long staleExpiresAtMs, String source) {
-            ipv4 = ipv4Addresses != null ? ipv4Addresses : new ArrayList<>();
-            ipv6 = ipv6Addresses != null ? ipv6Addresses : new ArrayList<>();
-            this.expiresAtMs = expiresAtMs;
-            this.staleExpiresAtMs = staleExpiresAtMs;
-            this.source = source;
-        }
-
-        public boolean isFresh(long now) {
-            return now <= expiresAtMs && hasAddresses();
-        }
-
-        public boolean isStale(long now) {
-            return now <= staleExpiresAtMs && hasAddresses();
-        }
-
-        public boolean hasAddresses() {
-            return !ipv4.isEmpty() || !ipv6.isEmpty();
+        public ResolvedDomain(ArrayList<String> a, long t) {
+            addresses = a;
+            ttl = t;
         }
 
         public String getAddress() {
-            // IPv6 первым, когда он есть: у веб-релеев Telegram IPv4-адрес
-            // обычно единственный и режется целиком, а IPv6 их сразу два и
-            // блокируют их заметно реже. Если IPv6 у устройства нет, резолвер
-            // его и не вернёт, и остаётся прежнее поведение.
-            // Порядок семейств выбирается по тому, что у устройства реально
-            // есть. При отключённом IPv4 начинать с него — значит тратить
-            // попытку впустую на каждом соединении: диалоги и медиа грузятся
-            // ощутимо дольше. При работающем IPv4 он идёт первым, потому что
-            // глобальный IPv6-адрес ещё не означает маршрут до релея.
-            List<String> addresses;
-            if (!ipv6.isEmpty() && !deviceHasGlobalIpv4()) {
-                addresses = new ArrayList<>(ipv6);
-                addresses.addAll(ipv4);
-            } else {
-                addresses = new ArrayList<>(ipv4);
-                addresses.addAll(ipv6);
-            }
-            if (addresses.isEmpty()) {
-                addresses = ipv4.isEmpty() ? ipv6 : ipv4;
-            }
-            // Держимся адреса, который работает, и уходим с него только при
-            // отказе. Признак отказа — повторный запрос того же имени вскоре
-            // после предыдущего: успешное соединение живёт минутами и заново
-            // резолвить имя не заставляет, а неудачная попытка возвращается
-            // сюда почти сразу.
-            long now = SystemClock.elapsedRealtime();
-            if (lastHandOutTime != 0 && now - lastHandOutTime < ADDRESS_RETRY_WINDOW_MS) {
-                preferredIndex++;
-            }
-            lastHandOutTime = now;
-            int index = Math.abs(preferredIndex) % addresses.size();
-            return addresses.get(index);
-        }
-    }
-
-    private static class NegativeDnsCacheEntry {
-        final long expiresAtMs;
-        final String reason;
-
-        NegativeDnsCacheEntry(long expiresAtMs, String reason) {
-            this.expiresAtMs = expiresAtMs;
-            this.reason = TextUtils.isEmpty(reason) ? DNS_REASON_ALL_RESOLVERS_FAILED : reason;
-        }
-
-        boolean isFresh(long now) {
-            return now <= expiresAtMs;
+            return addresses.get(Utilities.random.nextInt(addresses.size()));
         }
     }
 
     private static HashMap<String, ResolvedDomain> dnsCache = new HashMap<>();
-    private static HashMap<String, NegativeDnsCacheEntry> negativeDnsCache = new HashMap<>();
 
     private static int lastClassGuid = 1;
 
@@ -643,7 +511,7 @@ public class ConnectionsManager extends BaseController {
                             resp = object.deserializeResponse(buff, magic, true);
                         } catch (Exception e2) {
                             boolean dropAnswer = TLParseException.isRpcDropAnswerConstructor(magic);
-                            logTlParseExceptionContext(object, e2, magic, requestToken, requestMsgId, connectionType, dcId, responseSize, dropAnswer);
+                            TlParseLog.logTlParseExceptionContext(object, e2, magic, requestToken, requestMsgId, connectionType, dcId, responseSize, dropAnswer);
                             if (dropAnswer) {
                                 return;
                             }
@@ -716,81 +584,6 @@ public class ConnectionsManager extends BaseController {
         } catch (Exception e) {
             FileLog.e(e);
         }
-    }
-
-    private static void logTlParseExceptionContext(TLObject request, Throwable error, int constructor, int requestToken, long requestMsgId, int connectionType, int dcId, int responseSize, boolean dropAnswer) {
-        StringBuilder builder = new StringBuilder(dropAnswer ? "tl_parse_drop_answer_ignored" : "tl_parse_exception_context");
-        builder.append(" raw_constructor=0x").append(Integer.toHexString(constructor));
-        builder.append(" expected_response=").append(expectedResponseType(request));
-        builder.append(" request=").append(request == null ? "null" : request.getClass().getSimpleName());
-        builder.append(" request_token=").append(requestToken);
-        builder.append(" request_msg_id=0x").append(Long.toHexString(requestMsgId));
-        builder.append(" conType=").append(connectionType);
-        builder.append(" dc=").append(dcId);
-        builder.append(" response_size=").append(responseSize);
-        builder.append(" ").append(fileRequestContext(request));
-        builder.append(" error=").append(error == null ? "null" : error.getClass().getSimpleName());
-        String message = error == null ? null : error.getMessage();
-        if (!TextUtils.isEmpty(message)) {
-            builder.append(" message=").append(message.replace(' ', '_'));
-        }
-        if (dropAnswer) {
-            builder.append(" action=ignored");
-            FileLog.d(builder.toString());
-        } else {
-            FileLog.e(builder.toString());
-        }
-    }
-
-    private static String expectedResponseType(TLObject request) {
-        if (request instanceof TLRPC.TL_upload_getFile) {
-            return "TLRPC.upload_File{0x96a18d5,0xf18cda44}";
-        }
-        if (request instanceof TLRPC.TL_upload_getCdnFile) {
-            return "TLRPC.upload_CdnFile{0xa99fca4f,0xeea8e46e}";
-        }
-        if (request instanceof TLRPC.TL_upload_getFileHashes) {
-            return "Vector<TL_fileHash>";
-        }
-        if (request instanceof TLRPC.TL_upload_getCdnFileHashes) {
-            return "Vector<TL_fileHash>";
-        }
-        return request == null ? "unknown" : request.getClass().getName() + ".deserializeResponse";
-    }
-
-    private static String fileRequestContext(TLObject request) {
-        if (request instanceof TLRPC.TL_upload_getFile) {
-            TLRPC.TL_upload_getFile getFile = (TLRPC.TL_upload_getFile) request;
-            return "file=" + inputFileLocationContext(getFile.location)
-                    + " offset=" + getFile.offset
-                    + " limit=" + getFile.limit
-                    + " precise=" + getFile.precise
-                    + " cdn_supported=" + getFile.cdn_supported;
-        }
-        if (request instanceof TLRPC.TL_upload_getCdnFile) {
-            TLRPC.TL_upload_getCdnFile getCdnFile = (TLRPC.TL_upload_getCdnFile) request;
-            return "file=cdn_token:" + (getCdnFile.file_token == null ? 0 : getCdnFile.file_token.length)
-                    + " offset=" + getCdnFile.offset
-                    + " limit=" + getCdnFile.limit;
-        }
-        return "file=unknown offset=unknown limit=unknown";
-    }
-
-    private static String inputFileLocationContext(TLRPC.InputFileLocation location) {
-        if (location == null) {
-            return "null";
-        }
-        StringBuilder builder = new StringBuilder(location.getClass().getSimpleName());
-        if (location.id != 0) {
-            builder.append(":id=").append(location.id);
-        }
-        if (location.volume_id != 0 || location.local_id != 0) {
-            builder.append(":volume=").append(location.volume_id).append(":local=").append(location.local_id);
-        }
-        if (!TextUtils.isEmpty(location.thumb_size)) {
-            builder.append(":thumb=").append(location.thumb_size);
-        }
-        return builder.toString();
     }
 
     private final ConcurrentHashMap<Integer, RequestCallbacks> requestCallbacks = new ConcurrentHashMap<>();
@@ -1297,7 +1090,7 @@ public class ConnectionsManager extends BaseController {
                 KeepAliveJob.finishJob();
                 Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLRPC.Updates) message, false));
             } else {
-                logTlDebugUnmappedConstructor(constructor);
+                TlParseLog.logTlDebugUnmappedConstructor(constructor);
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -1329,24 +1122,6 @@ public class ConnectionsManager extends BaseController {
         onProxyConnectionStageChanged(currentAccount, diagnostic, endpointKey, "", origin);
     }
 
-    // UI-thread-confined (every write happens in processProxyConnectionStage): last logged
-    // proxy_connection_stage per account, used to log only on an actual stage transition.
-    private static final java.util.HashMap<Integer, String> lastLoggedProxyStage = new java.util.HashMap<>();
-    private static final java.util.HashMap<Integer, String> lastLoggedProxyDiagnosis = new java.util.HashMap<>();
-
-    // Native MTProxy sockets can publish thousands of stage callbacks per second while the first
-    // control/media connections fan out or reconnect. Posting one main-looper Runnable per callback
-    // starves input and rendering before the reducer gets a chance to discard telemetry-only events.
-    // Keep only the newest copy of an identical semantic event and give the UI looper a frame between
-    // bounded batches. remove+put keeps the map ordered by the latest occurrence, which preserves the
-    // final success/failure ordering when different phases alternate during a reconnect storm.
-    private static final Object proxyStageDispatchLock = new Object();
-    private static final LinkedHashMap<String, ProxyConnectionEvent> pendingProxyStageEvents = new LinkedHashMap<>();
-    private static final int MAX_PENDING_PROXY_STAGE_EVENTS = 256;
-    private static final int MAX_PROXY_STAGE_EVENTS_PER_FRAME = 12;
-    private static final long PROXY_STAGE_NEXT_BATCH_DELAY_MS = 16L;
-    private static boolean proxyStageDrainScheduled;
-
     public static void onProxyConnectionStageChanged(final int currentAccount, final String diagnostic, final String endpointKey, final String probeKey, final String origin) {
         onProxyConnectionStageChanged(currentAccount, diagnostic, endpointKey, probeKey, origin, 0);
     }
@@ -1367,93 +1142,7 @@ public class ConnectionsManager extends BaseController {
             return;
         }
         ProxyConnectionEvent event = ProxyConnectionEvent.nativeStage(currentAccount, diagnostic, endpointKey, probeKey, origin, socketRole, activationGeneration, suggestedHoldMs, android.os.SystemClock.elapsedRealtime());
-        enqueueProxyConnectionStage(event);
-    }
-
-    private static void enqueueProxyConnectionStage(ProxyConnectionEvent event) {
-        boolean scheduleDrain = false;
-        synchronized (proxyStageDispatchLock) {
-            String key = proxyStageEventKey(event);
-            pendingProxyStageEvents.remove(key);
-            pendingProxyStageEvents.put(key, event);
-            if (pendingProxyStageEvents.size() > MAX_PENDING_PROXY_STAGE_EVENTS) {
-                Iterator<Map.Entry<String, ProxyConnectionEvent>> iterator = pendingProxyStageEvents.entrySet().iterator();
-                if (iterator.hasNext()) {
-                    iterator.next();
-                    iterator.remove();
-                }
-            }
-            if (!proxyStageDrainScheduled) {
-                proxyStageDrainScheduled = true;
-                scheduleDrain = true;
-            }
-        }
-        if (scheduleDrain) {
-            AndroidUtilities.runOnUIThread(ConnectionsManager::drainProxyConnectionStages);
-        }
-    }
-
-    private static String proxyStageEventKey(ProxyConnectionEvent event) {
-        return event.account + "|" + event.phase + "|" + event.endpointKey + "|" + event.probeKey + "|"
-                + event.origin.wireName + "|" + event.socketRole.wireName + "|" + event.activationGeneration;
-    }
-
-    private static void drainProxyConnectionStages() {
-        ArrayList<ProxyConnectionEvent> batch = new ArrayList<>(MAX_PROXY_STAGE_EVENTS_PER_FRAME);
-        synchronized (proxyStageDispatchLock) {
-            Iterator<Map.Entry<String, ProxyConnectionEvent>> iterator = pendingProxyStageEvents.entrySet().iterator();
-            while (iterator.hasNext() && batch.size() < MAX_PROXY_STAGE_EVENTS_PER_FRAME) {
-                batch.add(iterator.next().getValue());
-                iterator.remove();
-            }
-        }
-        for (int i = 0; i < batch.size(); i++) {
-            processProxyConnectionStage(batch.get(i));
-        }
-        boolean hasMore;
-        synchronized (proxyStageDispatchLock) {
-            hasMore = !pendingProxyStageEvents.isEmpty();
-            if (!hasMore) {
-                proxyStageDrainScheduled = false;
-            }
-        }
-        if (hasMore) {
-            AndroidUtilities.runOnUIThread(ConnectionsManager::drainProxyConnectionStages, PROXY_STAGE_NEXT_BATCH_DELAY_MS);
-        }
-    }
-
-    private static void processProxyConnectionStage(ProxyConnectionEvent event) {
-        if (!SharedConfig.isProxyEnabled()) {
-            return;
-        }
-        int currentAccount = event.account;
-        String endpointKey = event.endpointKey;
-        ProxyRuntimeStateStore.Decision decision = ProxyRuntimeStateStore.onNativeStage(event);
-        String normalizedDiagnostic = event.phase;
-        if (BuildVars.LOGS_ENABLED && decision != null) {
-            long lastSuccessAgeMs = ProxyRuntimeStateStore.lastUsableSuccessAgeMs(SharedConfig.currentProxy, event.timestamp);
-            String diagnosisKey = normalizedDiagnostic + "|" + endpointKey + "|" + event.origin.wireName + "|" + event.socketRole.wireName + "|" + event.probeKey + "|" + event.activationGeneration + "|" + decision.decision + "|" + decision.visibleChanged + "|" + decision.rotationTrigger;
-            if (!diagnosisKey.equals(lastLoggedProxyDiagnosis.get(currentAccount))) {
-                lastLoggedProxyDiagnosis.put(currentAccount, diagnosisKey);
-                FileLog.d("proxy_diagnosis owner=ConnectionsManager.onProxyConnectionStageChanged account=" + currentAccount + " origin=" + event.origin.wireName + " role=" + event.socketRole.wireName + " phase=" + normalizedDiagnostic + " layer=" + decision.verdict.layer + " failure_class=" + decision.verdict.failureClass + " action=" + decision.verdict.action + " decision=" + decision.decision + " endpoint=" + endpointKey + " probe=" + event.probeKey + " activation_generation=" + event.activationGeneration + " last_success_age_ms=" + lastSuccessAgeMs + " visible_changed=" + (decision.visibleChanged ? 1 : 0) + " rotation_trigger=" + (decision.rotationTrigger ? 1 : 0) + " shadowed=" + (decision.shadowed ? 1 : 0));
-            }
-        }
-        if (!shouldNotifyProxyConnectionStage(decision)) {
-            return;
-        }
-        if (BuildVars.LOGS_ENABLED) {
-            String stageKey = normalizedDiagnostic + "|" + endpointKey + "|" + event.origin.wireName + "|" + event.socketRole.wireName + "|" + event.probeKey + "|" + event.activationGeneration;
-            if (!stageKey.equals(lastLoggedProxyStage.get(currentAccount))) {
-                lastLoggedProxyStage.put(currentAccount, stageKey);
-                FileLog.d("proxy_connection_stage owner=ConnectionsManager.onProxyConnectionStageChanged account=" + currentAccount + " origin=" + event.origin.wireName + " role=" + event.socketRole.wireName + " phase=" + normalizedDiagnostic + " endpoint=" + endpointKey + " probe=" + event.probeKey + " activation_generation=" + event.activationGeneration);
-            }
-        }
-        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyConnectionStageChanged, normalizedDiagnostic, endpointKey, event.origin.wireName, event.activationGeneration, event.socketRole.wireName, decision.decision, decision.rotationTrigger ? 1 : 0);
-        AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.proxyConnectionStageChanged, normalizedDiagnostic, endpointKey, event.origin.wireName, event.activationGeneration, event.socketRole.wireName, decision.decision, decision.rotationTrigger ? 1 : 0);
-    }
-
-    private static boolean shouldNotifyProxyConnectionStage(ProxyRuntimeStateStore.Decision decision) {
-        return decision != null && (decision.visibleChanged || decision.rotationTrigger);
+        ProxyStages.enqueueProxyConnectionStage(event);
     }
 
     public static void onLogout(final int currentAccount) {
@@ -1497,6 +1186,10 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onRequestNewServerIpAndPort(final int second, final int currentAccount) {
+        if (Dns.ENABLED) { // ZaStoGram
+            Dns.onRequestNewServerIpAndPort(second, currentAccount);
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             boolean networkOnline = ApplicationLoader.isNetworkOnline();
             Utilities.stageQueue.postRunnable(() -> {
@@ -1510,11 +1203,11 @@ public class ConnectionsManager extends BaseController {
                 lastDnsRequestTime = System.currentTimeMillis();
                 if (second == 2) {
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("start cloudflare txt task");
+                        FileLog.d("start mozilla txt task");
                     }
-                    CloudflareDnsLoadTask task = new CloudflareDnsLoadTask(currentAccount);
+                    MozillaDnsLoadTask task = new MozillaDnsLoadTask(currentAccount);
                     task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
-                    FileLog.d("9. currentTask = cloudflare");
+                    FileLog.d("9. currentTask = mozilla");
                     currentTask = task;
                 } else {
                     if (BuildVars.LOGS_ENABLED) {
@@ -1533,114 +1226,39 @@ public class ConnectionsManager extends BaseController {
         AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needShowAlert, 3));
     }
 
-    private static String normalizeDnsCacheHost(String hostName) {
-        if (TextUtils.isEmpty(hostName)) {
-            return "";
-        }
-        return hostName.trim().toLowerCase(Locale.US);
+    /** For Dns: the address of a buffer is visible in this package only. */
+    public static void applyDnsConfig(int account, NativeByteBuffer config, int responseDate) {
+        native_applyDnsConfig(account, config.address, AccountInstance.getInstance(account).getUserConfig().getClientPhone(), responseDate);
     }
 
-    private static NegativeDnsCacheEntry readNegativeDnsCache(String hostName, long now) {
-        String key = normalizeDnsCacheHost(hostName);
-        if (key.length() == 0) {
-            return null;
-        }
-        synchronized (negativeDnsCache) {
-            NegativeDnsCacheEntry entry = negativeDnsCache.get(key);
-            if (entry == null) {
-                return null;
-            }
-            if (entry.isFresh(now)) {
-                return entry;
-            }
-            negativeDnsCache.remove(key);
-            return null;
-        }
-    }
-
-    private static void recordNegativeDnsCache(String hostName, String reason) {
-        String key = normalizeDnsCacheHost(hostName);
-        if (key.length() == 0) {
-            return;
-        }
-        String safeReason = TextUtils.isEmpty(reason) ? DNS_REASON_ALL_RESOLVERS_FAILED : reason;
-        long now = SystemClock.elapsedRealtime();
-        synchronized (negativeDnsCache) {
-            negativeDnsCache.put(key, new NegativeDnsCacheEntry(now + HOST_RESOLVER_NEGATIVE_TTL_MS, safeReason));
-        }
-        FileLog.d("dns_resolver negative_cache_store host=" + key + " reason=" + safeReason + " ttl_ms=" + HOST_RESOLVER_NEGATIVE_TTL_MS);
-    }
-
-    private static void clearNegativeDnsCache(String hostName) {
-        String key = normalizeDnsCacheHost(hostName);
-        if (key.length() == 0) {
-            return;
-        }
-        synchronized (negativeDnsCache) {
-            negativeDnsCache.remove(key);
-        }
-    }
-
-    private static void logNegativeDnsCacheHit(String hostName, NegativeDnsCacheEntry entry, long now) {
-        String key = normalizeDnsCacheHost(hostName);
-        long ttl = Math.max(0, entry.expiresAtMs - now);
-        FileLog.d("dns_resolver negative_cache_hit host=" + key + " reason=" + entry.reason + " ttl_ms=" + ttl);
-        ProxyRuntimeStateStore.recordDnsNegativeCacheHit(hostName, entry.reason);
-    }
-
+    /** Called by tgnet. */
     public static boolean isHostResolveNegativeCached(String hostName) {
-        long now = SystemClock.elapsedRealtime();
-        NegativeDnsCacheEntry entry = readNegativeDnsCache(hostName, now);
-        if (entry == null) {
-            return false;
-        }
-        logNegativeDnsCacheHit(hostName, entry, now);
-        return true;
+        return Dns.isHostResolveNegativeCached(hostName);
     }
 
     public static void getHostByName(String hostName, long address) {
+        if (Dns.ENABLED) { // ZaStoGram
+            Dns.getHostByName(hostName, address);
+            return;
+        }
         AndroidUtilities.runOnUIThread(() -> {
-            long now = SystemClock.elapsedRealtime();
-            ResolvedDomain resolvedDomain;
-            synchronized (dnsCache) {
-                resolvedDomain = dnsCache.get(hostName);
-            }
-            if (resolvedDomain != null && resolvedDomain.isFresh(now)) {
-                String cachedAddress = resolvedDomain.getAddress();
-                if (isBlockedZeroAddress(cachedAddress)) {
-                    synchronized (dnsCache) {
-                        dnsCache.remove(hostName);
-                    }
-                    native_onHostNameResolved(hostName, address, DNS_BLOCKED_ZERO_NATIVE_SENTINEL);
-                    return;
-                }
-                clearNegativeDnsCache(hostName);
-                logDnsResult("cache", "success", hostName, resolvedDomain);
-                ProxyRuntimeStateStore.recordDnsResolveSuccess(hostName, "cache");
-                native_onHostNameResolved(hostName, address, cachedAddress);
+            ResolvedDomain resolvedDomain = dnsCache.get(hostName);
+            if (resolvedDomain != null && SystemClock.elapsedRealtime() - resolvedDomain.ttl < 5 * 60 * 1000) {
+                native_onHostNameResolved(hostName, address, resolvedDomain.getAddress());
             } else {
-                NegativeDnsCacheEntry negativeEntry = readNegativeDnsCache(hostName, now);
-                if (negativeEntry != null) {
-                    logNegativeDnsCacheHit(hostName, negativeEntry, now);
-                    native_onHostNameResolved(hostName, address, DNS_NEGATIVE_CACHE_NATIVE_SENTINEL);
-                    return;
-                }
                 ResolveHostByNameTask task = resolvingHostnameTasks.get(hostName);
                 if (task == null) {
                     task = new ResolveHostByNameTask(hostName);
-                    task.addAddress(address);
-                    resolvingHostnameTasks.put(hostName, task);
                     try {
                         task.executeOnExecutor(DNS_THREAD_POOL_EXECUTOR, null, null, null);
                     } catch (Throwable e) {
-                        resolvingHostnameTasks.remove(hostName);
                         FileLog.e(e);
                         native_onHostNameResolved(hostName, address, "");
                         return;
                     }
-                } else {
-                    task.addAddress(address);
+                    resolvingHostnameTasks.put(hostName, task);
                 }
+                task.addAddress(address);
             }
         });
     }
@@ -2005,740 +1623,10 @@ public class ConnectionsManager extends BaseController {
         return USE_IPV4_ONLY;
     }
 
-    private static DohJsonResponse loadDohJson(String endpoint, String name, String type, String extraQuery, int connectTimeout, int readTimeout, AsyncTask<?, ?, ?> task) throws Exception {
-        if (TextUtils.isEmpty(name)) {
-            throw new UnknownHostException("empty_host");
-        }
-        StringBuilder urlBuilder = new StringBuilder(endpoint);
-        urlBuilder.append("?name=").append(URLEncoder.encode(name, "UTF-8")).append("&type=").append(URLEncoder.encode(type, "UTF-8"));
-        if (!TextUtils.isEmpty(extraQuery)) {
-            urlBuilder.append("&").append(extraQuery);
-        }
-        URLConnection httpConnection = new URL(urlBuilder.toString()).openConnection();
-        httpConnection.addRequestProperty("User-Agent", DOH_USER_AGENT);
-        httpConnection.addRequestProperty("Accept", "application/dns-json");
-        httpConnection.setConnectTimeout(connectTimeout);
-        httpConnection.setReadTimeout(readTimeout);
-        httpConnection.connect();
-
-        ByteArrayOutputStream outbuf = new ByteArrayOutputStream();
-        InputStream httpConnectionStream = null;
-        try {
-            httpConnectionStream = httpConnection.getInputStream();
-            byte[] data = new byte[1024 * 32];
-            while (true) {
-                if (task != null && task.isCancelled()) {
-                    break;
-                }
-                int read = httpConnectionStream.read(data);
-                if (read > 0) {
-                    outbuf.write(data, 0, read);
-                } else if (read == -1) {
-                    break;
-                } else {
-                    break;
-                }
-            }
-            return new DohJsonResponse(outbuf.toByteArray(), (int) (httpConnection.getDate() / 1000));
-        } finally {
-            try {
-                if (httpConnectionStream != null) {
-                    httpConnectionStream.close();
-                }
-            } catch (Throwable e) {
-                FileLog.e(e, false);
-            }
-            try {
-                outbuf.close();
-            } catch (Exception ignore) {
-
-            }
-        }
-    }
-
-    private static String dohQueryParam(String name, String value) throws Exception {
-        return URLEncoder.encode(name, "UTF-8") + "=" + URLEncoder.encode(value, "UTF-8");
-    }
-
-    private static void logDohExpectedFailure(String source, String host, String endpoint, Throwable e) {
-        FileLog.d("dns_resolver fallback provider=" + source + " host=" + host + " reason=" + e.getClass().getSimpleName() + " endpoint=" + endpoint);
-    }
-
-    private static void logHostResolverExpectedFailure(String provider, String host, String reason) {
-        FileLog.d("dns_resolver fallback provider=" + provider + " host=" + host + " reason=" + reason);
-    }
-
-    private static void logDnsResult(String provider, String result, String host, ResolvedDomain resolvedDomain) {
-        if (!BuildVars.LOGS_ENABLED) {
-            return;
-        }
-        int ipv4Count = resolvedDomain == null ? 0 : resolvedDomain.ipv4.size();
-        int ipv6Count = resolvedDomain == null ? 0 : resolvedDomain.ipv6.size();
-        String source = resolvedDomain == null ? "" : resolvedDomain.source;
-        FileLog.d("dns_resolver provider=" + provider + " result=" + result + " host=" + host + " ipv4=" + ipv4Count + " ipv6=" + ipv6Count + " source=" + source);
-    }
-
-    private static boolean isBlockedZeroAddress(String address) {
-        if (TextUtils.isEmpty(address)) {
-            return false;
-        }
-        String normalized = address.trim();
-        int zoneIndex = normalized.indexOf('%');
-        if (zoneIndex >= 0) {
-            normalized = normalized.substring(0, zoneIndex);
-        }
-        if ("0.0.0.0".equals(normalized)
-                || "::".equals(normalized)
-                || "0:0:0:0:0:0:0:0".equals(normalized)) {
-            return true;
-        }
-        try {
-            return InetAddress.getByName(normalized).isAnyLocalAddress();
-        } catch (Exception ignore) {
-            return false;
-        }
-    }
-
-    private static ArrayList<String> filterBlockedZeroIpv4Addresses(List<String> rawAddresses, ResolveContext context) {
-        ArrayList<String> addresses = new ArrayList<>();
-        if (rawAddresses == null) {
-            return addresses;
-        }
-        for (int a = 0, N = rawAddresses.size(); a < N; a++) {
-            String address = rawAddresses.get(a);
-            if (TextUtils.isEmpty(address)) {
-                continue;
-            }
-            if (isBlockedZeroAddress(address)) {
-                if (context != null) {
-                    context.recordBlockedZeroAddress();
-                }
-                continue;
-            }
-            if (!addresses.contains(address)) {
-                addresses.add(address);
-            }
-        }
-        return addresses;
-    }
-
-    private static ArrayList<String> filterBlockedZeroIpv6Addresses(List<String> rawAddresses, ResolveContext context) {
-        ArrayList<String> addresses = new ArrayList<>();
-        if (rawAddresses == null) {
-            return addresses;
-        }
-        for (int a = 0, N = rawAddresses.size(); a < N; a++) {
-            String address = rawAddresses.get(a);
-            if (TextUtils.isEmpty(address)) {
-                continue;
-            }
-            if (isBlockedZeroAddress(address)) {
-                if (context != null) {
-                    context.recordBlockedZeroAddress();
-                }
-                continue;
-            }
-            if (!addresses.contains(address)) {
-                addresses.add(address);
-            }
-        }
-        return addresses;
-    }
-
-    private static ArrayList<String> filterIpv4Addresses(List<InetAddress> inetAddresses, ResolveContext context) {
-        ArrayList<String> addresses = new ArrayList<>();
-        if (inetAddresses == null) {
-            return addresses;
-        }
-        for (int a = 0, N = inetAddresses.size(); a < N; a++) {
-            InetAddress inetAddress = inetAddresses.get(a);
-            if (inetAddress instanceof Inet4Address) {
-                String hostAddress = inetAddress.getHostAddress();
-                if (isBlockedZeroAddress(hostAddress)) {
-                    if (context != null) {
-                        context.recordBlockedZeroAddress();
-                    }
-                    continue;
-                }
-                if (!TextUtils.isEmpty(hostAddress) && !addresses.contains(hostAddress)) {
-                    addresses.add(hostAddress);
-                }
-            }
-        }
-        return addresses;
-    }
-
-    private static ArrayList<String> filterIpv6Addresses(List<InetAddress> inetAddresses, ResolveContext context) {
-        ArrayList<String> addresses = new ArrayList<>();
-        if (inetAddresses == null) {
-            return addresses;
-        }
-        for (int a = 0, N = inetAddresses.size(); a < N; a++) {
-            InetAddress inetAddress = inetAddresses.get(a);
-            if (inetAddress instanceof Inet6Address) {
-                String hostAddress = inetAddress.getHostAddress();
-                if (isBlockedZeroAddress(hostAddress)) {
-                    if (context != null) {
-                        context.recordBlockedZeroAddress();
-                    }
-                    continue;
-                }
-                if (!TextUtils.isEmpty(hostAddress) && !addresses.contains(hostAddress)) {
-                    addresses.add(hostAddress);
-                }
-            }
-        }
-        return addresses;
-    }
-
-    private static ResolvedDomain resolvedDomainFromIpv4Addresses(ArrayList<String> addresses, String source) {
-        return resolvedDomainFromAddresses(addresses, new ArrayList<>(), source, HOST_RESOLVER_MAX_FRESH_TTL_MS);
-    }
-
-    private static ResolvedDomain resolvedDomainFromAddresses(List<String> ipv4, List<String> ipv6, String source, long ttlMs) {
-        ArrayList<String> filteredIpv4 = filterBlockedZeroIpv4Addresses(ipv4, null);
-        ArrayList<String> filteredIpv6 = filterBlockedZeroIpv6Addresses(ipv6, null);
-        if (filteredIpv4.isEmpty() && filteredIpv6.isEmpty()) {
-            return null;
-        }
-        long now = SystemClock.elapsedRealtime();
-        long freshTtl = Math.max(1, Math.min(ttlMs, HOST_RESOLVER_MAX_FRESH_TTL_MS));
-        return new ResolvedDomain(filteredIpv4, filteredIpv6, now + freshTtl, now + freshTtl + HOST_RESOLVER_STALE_TTL_MS, source);
-    }
-
-    @SuppressLint("NewApi")
-    private static ArrayList<String> queryAndroidDnsResolverAaaa(ResolveContext context) {
-        ArrayList<String> empty = new ArrayList<>();
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return empty;
-        }
-        // Без собственного IPv6 у устройства AAAA-адрес недостижим, и выдать
-        // его значило бы заменить рабочий путь на заведомо мёртвый.
-        if (!deviceHasGlobalIpv6()) {
-            return empty;
-        }
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<ArrayList<String>> result = new AtomicReference<>();
-        CancellationSignal cancellationSignal = new CancellationSignal();
-        try {
-            DnsResolver.getInstance().query(null, context.host, DnsResolver.TYPE_AAAA, DnsResolver.FLAG_EMPTY, DNS_DIRECT_EXECUTOR, cancellationSignal, new DnsResolver.Callback<List<InetAddress>>() {
-                @Override
-                public void onAnswer(List<InetAddress> answer, int rcode) {
-                    result.set(filterIpv6Addresses(answer, context));
-                    latch.countDown();
-                }
-
-                @Override
-                public void onError(DnsResolver.DnsException e) {
-                    latch.countDown();
-                }
-            });
-            if (!latch.await(HOST_RESOLVER_SYSTEM_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                cancellationSignal.cancel();
-                logHostResolverExpectedFailure("system", context.host, "android_aaaa_timeout");
-                return empty;
-            }
-        } catch (InterruptedException e) {
-            cancellationSignal.cancel();
-            Thread.currentThread().interrupt();
-            return empty;
-        } catch (Throwable e) {
-            cancellationSignal.cancel();
-            return empty;
-        }
-        ArrayList<String> addresses = result.get();
-        return addresses != null ? addresses : empty;
-    }
-
-    private static boolean deviceHasGlobalIpv4() {
-        try {
-            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-            while (interfaces != null && interfaces.hasMoreElements()) {
-                NetworkInterface networkInterface = interfaces.nextElement();
-                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
-                    continue;
-                }
-                for (InterfaceAddress interfaceAddress : networkInterface.getInterfaceAddresses()) {
-                    InetAddress inetAddress = interfaceAddress.getAddress();
-                    if (!(inetAddress instanceof Inet4Address)) {
-                        continue;
-                    }
-                    if (inetAddress.isLinkLocalAddress() || inetAddress.isLoopbackAddress()
-                            || inetAddress.isMulticastAddress()) {
-                        continue;
-                    }
-                    return true;
-                }
-            }
-        } catch (Throwable ignore) {
-        }
-        return false;
-    }
-
-    private static boolean deviceHasGlobalIpv6() {
-        try {
-            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-            while (interfaces != null && interfaces.hasMoreElements()) {
-                NetworkInterface networkInterface = interfaces.nextElement();
-                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
-                    continue;
-                }
-                for (InterfaceAddress interfaceAddress : networkInterface.getInterfaceAddresses()) {
-                    InetAddress inetAddress = interfaceAddress.getAddress();
-                    if (!(inetAddress instanceof Inet6Address)) {
-                        continue;
-                    }
-                    if (inetAddress.isLinkLocalAddress() || inetAddress.isLoopbackAddress()
-                            || inetAddress.isMulticastAddress() || inetAddress.isSiteLocalAddress()) {
-                        continue;
-                    }
-                    return true;
-                }
-            }
-        } catch (Throwable ignore) {
-        }
-        return false;
-    }
-
-    @SuppressLint("NewApi")
-    private static ResolvedDomain tryAndroidDnsResolverA(ResolveContext context) {
-        String hostName = context.host;
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return null;
-        }
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<ArrayList<String>> result = new AtomicReference<>();
-        AtomicReference<Throwable> error = new AtomicReference<>();
-        CancellationSignal cancellationSignal = new CancellationSignal();
-        try {
-            DnsResolver.getInstance().query(null, hostName, DnsResolver.TYPE_A, DnsResolver.FLAG_EMPTY, DNS_DIRECT_EXECUTOR, cancellationSignal, new DnsResolver.Callback<List<InetAddress>>() {
-                @Override
-                public void onAnswer(List<InetAddress> answer, int rcode) {
-                    result.set(filterIpv4Addresses(answer, context));
-                    latch.countDown();
-                }
-
-                @Override
-                public void onError(DnsResolver.DnsException e) {
-                    error.set(e);
-                    latch.countDown();
-                }
-            });
-            if (!latch.await(HOST_RESOLVER_SYSTEM_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                cancellationSignal.cancel();
-                logHostResolverExpectedFailure("system", hostName, "android_timeout");
-                return null;
-            }
-        } catch (InterruptedException e) {
-            cancellationSignal.cancel();
-            Thread.currentThread().interrupt();
-            logHostResolverExpectedFailure("system", hostName, "android_" + e.getClass().getSimpleName());
-            return null;
-        } catch (Throwable e) {
-            cancellationSignal.cancel();
-            logHostResolverExpectedFailure("system", hostName, "android_" + e.getClass().getSimpleName());
-            return null;
-        }
-        Throwable resolverError = error.get();
-        if (resolverError != null) {
-            logHostResolverExpectedFailure("system", hostName, "android_" + resolverError.getClass().getSimpleName());
-            return null;
-        }
-        // AAAA спрашиваем отдельным запросом: без него список IPv6 всегда пуст,
-        // и клиент не может воспользоваться шестым протоколом, даже когда он
-        // есть у устройства. У веб-релеев Telegram единичные IPv4-адреса,
-        // которые режутся целиком, поэтому IPv6-путь часто оказывается
-        // единственным рабочим.
-        ArrayList<String> ipv6Addresses = queryAndroidDnsResolverAaaa(context);
-        ResolvedDomain resolvedDomain = resolvedDomainFromAddresses(
-                result.get(), ipv6Addresses, "system", HOST_RESOLVER_MAX_FRESH_TTL_MS);
-        if (resolvedDomain == null) {
-            logHostResolverExpectedFailure("system", hostName, "android_no_ipv4_answer");
-        }
-        return resolvedDomain;
-    }
-
-    private static ResolvedDomain tryInetAddressA(ResolveContext context) {
-        String hostName = context.host;
-        try {
-            InetAddress[] inetAddresses = InetAddress.getAllByName(hostName);
-            ArrayList<String> addresses = new ArrayList<>(inetAddresses.length);
-            ArrayList<String> ipv6Addresses = new ArrayList<>(inetAddresses.length);
-            for (int a = 0; a < inetAddresses.length; a++) {
-                InetAddress inetAddress = inetAddresses[a];
-                if (inetAddress instanceof Inet4Address) {
-                    String hostAddress = inetAddress.getHostAddress();
-                    if (isBlockedZeroAddress(hostAddress)) {
-                        context.recordBlockedZeroAddress();
-                        continue;
-                    }
-                    if (!TextUtils.isEmpty(hostAddress) && !addresses.contains(hostAddress)) {
-                        addresses.add(hostAddress);
-                    }
-                } else if (inetAddress instanceof Inet6Address) {
-                    String hostAddress = inetAddress.getHostAddress();
-                    if (isBlockedZeroAddress(hostAddress)) {
-                        context.recordBlockedZeroAddress();
-                        continue;
-                    }
-                    if (!TextUtils.isEmpty(hostAddress) && !ipv6Addresses.contains(hostAddress)) {
-                        ipv6Addresses.add(hostAddress);
-                    }
-                }
-            }
-            ResolvedDomain resolvedDomain = resolvedDomainFromAddresses(addresses, ipv6Addresses, "system", HOST_RESOLVER_MAX_FRESH_TTL_MS);
-            if (resolvedDomain == null) {
-                logHostResolverExpectedFailure("system", hostName, "inet_no_answer");
-            }
-            return resolvedDomain;
-        } catch (UnknownHostException e) {
-            logHostResolverExpectedFailure("system", hostName, "inet_" + e.getClass().getSimpleName());
-        } catch (Exception e) {
-            FileLog.e(e, false);
-        }
-        return null;
-    }
-
-    private static ResolvedDomain parseDohHostResponse(byte[] bytes, String source, ResolveContext context) throws Exception {
-        JSONObject jsonObject = new JSONObject(new String(bytes));
-        JSONArray array = jsonObject.optJSONArray("Answer");
-        if (array == null) {
-            return null;
-        }
-        ArrayList<String> ipv4 = new ArrayList<>();
-        ArrayList<String> ipv6 = new ArrayList<>();
-        long ttlMs = HOST_RESOLVER_MAX_FRESH_TTL_MS;
-        for (int a = 0; a < array.length(); a++) {
-            JSONObject object = array.getJSONObject(a);
-            int type = object.optInt("type");
-            String data = object.optString("data");
-            if (TextUtils.isEmpty(data)) {
-                continue;
-            }
-            long answerTtl = Math.max(1, object.optLong("TTL", 300)) * 1000L;
-            ttlMs = Math.min(ttlMs, answerTtl);
-            if (type == 1 && data.indexOf('.') > 0 && !ipv4.contains(data)) {
-                if (isBlockedZeroAddress(data)) {
-                    if (context != null) {
-                        context.recordBlockedZeroAddress();
-                    }
-                    continue;
-                }
-                ipv4.add(data);
-            } else if (type == 28 && data.indexOf(':') > 0 && !ipv6.contains(data)) {
-                if (isBlockedZeroAddress(data)) {
-                    if (context != null) {
-                        context.recordBlockedZeroAddress();
-                    }
-                    continue;
-                }
-                ipv6.add(data);
-            }
-        }
-        return resolvedDomainFromAddresses(ipv4, ipv6, source, ttlMs);
-    }
-
-    private static int remainingDnsBudgetMs(ResolveContext context, int requestedMs) {
-        long elapsed = SystemClock.elapsedRealtime() - context.startedAtMs;
-        long remaining = Math.max(1, context.timeoutMs - elapsed);
-        return (int) Math.max(1, Math.min(requestedMs, remaining));
-    }
-
-    private static boolean dnsBudgetExpired(ResolveContext context) {
-        return SystemClock.elapsedRealtime() - context.startedAtMs >= context.timeoutMs;
-    }
-
-    private static ResolvedDomain resolveDohAddress(ResolveContext context, String provider, String endpoint, int type, String extraQuery) throws Exception {
-        if (dnsBudgetExpired(context)) {
-            return null;
-        }
-        String typeName = type == 28 ? "AAAA" : "A";
-        DohJsonResponse response = loadDohJson(
-                endpoint,
-                context.host,
-                typeName,
-                extraQuery,
-                remainingDnsBudgetMs(context, HOST_RESOLVER_DOH_CONNECT_TIMEOUT_MS),
-                remainingDnsBudgetMs(context, HOST_RESOLVER_DOH_READ_TIMEOUT_MS),
-                null
-        );
-        return parseDohHostResponse(response.bytes, provider, context);
-    }
-
-    private static ResolvedDomain resolveFromDnsCache(String host, boolean freshOnly) {
-        ResolvedDomain cached;
-        synchronized (dnsCache) {
-            cached = dnsCache.get(host);
-        }
-        if (cached == null) {
-            return null;
-        }
-        long now = SystemClock.elapsedRealtime();
-        if (cached.isFresh(now) || (!freshOnly && cached.isStale(now))) {
-            return cached;
-        }
-        return null;
-    }
-
-    private static ResolvedDomain resolveHost(String host, int type, ResolveContext context, AsyncTask<?, ?, ?> task) {
-        if (TextUtils.isEmpty(host)) {
-            logDnsResult("chain", "invalid_host", host, null);
-            return null;
-        }
-        ResolvedDomain stale = resolveFromDnsCache(host, false);
-        boolean systemFailed = false;
-        boolean googleFailed = false;
-        boolean cloudflareFailed = false;
-        for (HostResolver resolver : HOST_RESOLVER_CHAIN) {
-            if ((task != null && task.isCancelled()) || dnsBudgetExpired(context)) {
-                if (dnsBudgetExpired(context)) {
-                    context.recordFailureReason(DNS_REASON_TIMEOUT);
-                }
-                break;
-            }
-            String resolverName = resolver.name();
-            try {
-                ResolvedDomain resolved = resolver.resolve(host, type, context);
-                if (resolved != null && resolved.hasAddresses()) {
-                    clearNegativeDnsCache(host);
-                    logDnsResult(resolver.name(), "success", host, resolved);
-                    ProxyRuntimeStateStore.recordDnsResolveSuccess(host, resolver.name());
-                    return resolved;
-                }
-                context.recordFailureReason(DNS_REASON_NO_IPV4_ANSWER);
-                if (isDnsOutageProvider(resolverName)) {
-                    if ("system".equals(resolverName)) {
-                        systemFailed = true;
-                    } else if ("google_json_doh".equals(resolverName)) {
-                        googleFailed = true;
-                    } else if ("cloudflare_json_doh".equals(resolverName)) {
-                        cloudflareFailed = true;
-                    }
-                    ProxyRuntimeStateStore.recordDnsResolverProviderFailure(host, resolver.name(), "empty");
-                }
-            } catch (FileNotFoundException | UnknownHostException | SocketTimeoutException | SSLException e) {
-                context.recordFailureReason(dnsFailureReasonForException(e));
-                if (isDnsOutageProvider(resolverName)) {
-                    if ("system".equals(resolverName)) {
-                        systemFailed = true;
-                    } else if ("google_json_doh".equals(resolverName)) {
-                        googleFailed = true;
-                    } else if ("cloudflare_json_doh".equals(resolverName)) {
-                        cloudflareFailed = true;
-                    }
-                    ProxyRuntimeStateStore.recordDnsResolverProviderFailure(host, resolver.name(), e.getClass().getSimpleName());
-                }
-                FileLog.d("dns_resolver fallback provider=" + resolver.name() + " host=" + host + " reason=" + e.getClass().getSimpleName());
-            } catch (Throwable e) {
-                FileLog.e(e, false);
-            }
-        }
-        if (stale != null && stale.isStale(SystemClock.elapsedRealtime())) {
-            clearNegativeDnsCache(host);
-            logDnsResult("cache", "stale_dns_used", host, stale);
-            ProxyRuntimeStateStore.recordDnsResolveSuccess(host, "cache_stale");
-            return stale;
-        }
-        if (!context.blockedZeroAddress()) {
-            recordNegativeDnsCache(host, context.negativeReason());
-        }
-        ProxyRuntimeStateStore.recordDnsResolveChainFailure(host, systemFailed, googleFailed, cloudflareFailed);
-        logDnsResult("chain", "resolve_failed", host, null);
-        return null;
-    }
-
-    private static String dnsFailureReasonForException(Throwable e) {
-        if (e instanceof SocketTimeoutException) {
-            return DNS_REASON_TIMEOUT;
-        }
-        if (e instanceof UnknownHostException || e instanceof FileNotFoundException) {
-            return DNS_REASON_NXDOMAIN;
-        }
-        return DNS_REASON_ALL_RESOLVERS_FAILED;
-    }
-
-    private static boolean isDnsOutageProvider(String provider) {
-        return "system".equals(provider)
-                || "google_json_doh".equals(provider)
-                || "cloudflare_json_doh".equals(provider);
-    }
-
-    private interface HostResolver {
-        ResolvedDomain resolve(String host, int type, ResolveContext context) throws Exception;
-        String name();
-    }
-
-    private static class ResolveContext {
-        final String host;
-        final boolean preferIpv6;
-        final long startedAtMs;
-        final int generation;
-        final int timeoutMs;
-        private String failureReason = DNS_REASON_ALL_RESOLVERS_FAILED;
-        private boolean blockedZeroAddress;
-
-        ResolveContext(String host, boolean preferIpv6, long startedAtMs, int generation, int timeoutMs) {
-            this.host = host;
-            this.preferIpv6 = preferIpv6;
-            this.startedAtMs = startedAtMs;
-            this.generation = generation;
-            this.timeoutMs = timeoutMs;
-        }
-
-        void recordFailureReason(String reason) {
-            if (TextUtils.isEmpty(reason)) {
-                return;
-            }
-            if (DNS_REASON_TIMEOUT.equals(reason)
-                    || DNS_REASON_ALL_RESOLVERS_FAILED.equals(failureReason)) {
-                failureReason = reason;
-            } else if (DNS_REASON_NXDOMAIN.equals(reason)
-                    && DNS_REASON_NO_IPV4_ANSWER.equals(failureReason)) {
-                failureReason = reason;
-            }
-        }
-
-        void recordBlockedZeroAddress() {
-            blockedZeroAddress = true;
-            recordFailureReason(DNS_REASON_NO_IPV4_ANSWER);
-        }
-
-        boolean blockedZeroAddress() {
-            return blockedZeroAddress;
-        }
-
-        String negativeReason() {
-            if (dnsBudgetExpired(this)) {
-                return DNS_REASON_TIMEOUT;
-            }
-            return TextUtils.isEmpty(failureReason) ? DNS_REASON_ALL_RESOLVERS_FAILED : failureReason;
-        }
-    }
-
-    private static class DnsCacheResolver implements HostResolver {
-        @Override
-        public ResolvedDomain resolve(String host, int type, ResolveContext context) {
-            return resolveFromDnsCache(host, true);
-        }
-
-        @Override
-        public String name() {
-            return "cache";
-        }
-    }
-
-    private static class SystemDnsResolver implements HostResolver {
-        @Override
-        public ResolvedDomain resolve(String host, int type, ResolveContext context) {
-            ResolvedDomain android = tryAndroidDnsResolverA(context);
-            if (android != null) {
-                return android;
-            }
-            return tryInetAddressA(context);
-        }
-
-        @Override
-        public String name() {
-            return "system";
-        }
-    }
-
-    private static class GoogleJsonDohResolver implements HostResolver {
-        @Override
-        public ResolvedDomain resolve(String host, int type, ResolveContext context) throws Exception {
-            return resolveDohAddress(context, name(), DOH_GOOGLE_QUERY_ENDPOINT, type, dohQueryParam("edns_client_subnet", "0.0.0.0/0"));
-        }
-
-        @Override
-        public String name() {
-            return "google_json_doh";
-        }
-    }
-
-    private static class CloudflareJsonDohResolver implements HostResolver {
-        @Override
-        public ResolvedDomain resolve(String host, int type, ResolveContext context) throws Exception {
-            return resolveDohAddress(context, name(), DOH_CLOUDFLARE_QUERY_ENDPOINT, type, "");
-        }
-
-        @Override
-        public String name() {
-            return "cloudflare_json_doh";
-        }
-    }
-
-    private static final HostResolver[] HOST_RESOLVER_CHAIN = new HostResolver[] {
-            new DnsCacheResolver(),
-            new SystemDnsResolver(),
-            new GoogleJsonDohResolver(),
-            new CloudflareJsonDohResolver()
-    };
-
-    private static String randomDohPadding() {
-        int len = Utilities.random.nextInt(116) + 13;
-        final String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        StringBuilder padding = new StringBuilder(len);
-        for (int a = 0; a < len; a++) {
-            padding.append(characters.charAt(Utilities.random.nextInt(characters.length())));
-        }
-        return padding.toString();
-    }
-
-    private static String dnsConfigDomain(int currentAccount) {
-        if (native_isTestBackend(currentAccount) != 0) {
-            return "tapv3.stel.com";
-        }
-        return AccountInstance.getInstance(currentAccount).getMessagesController().dcDomainName;
-    }
-
-    private static NativeByteBuffer parseDnsTxtConfig(byte[] bytes) throws Exception {
-        JSONObject jsonObject = new JSONObject(new String(bytes));
-        JSONArray array = jsonObject.getJSONArray("Answer");
-        int len = array.length();
-        ArrayList<String> arrayList = new ArrayList<>(len);
-        for (int a = 0; a < len; a++) {
-            JSONObject object = array.getJSONObject(a);
-            int type = object.getInt("type");
-            if (type != 16) {
-                continue;
-            }
-            arrayList.add(object.getString("data"));
-        }
-        Collections.sort(arrayList, (o1, o2) -> {
-            int l1 = o1.length();
-            int l2 = o2.length();
-            if (l1 > l2) {
-                return -1;
-            } else if (l1 < l2) {
-                return 1;
-            }
-            return 0;
-        });
-        StringBuilder builder = new StringBuilder();
-        for (int a = 0; a < arrayList.size(); a++) {
-            builder.append(arrayList.get(a).replace("\"", ""));
-        }
-        byte[] decodedBytes = Base64.decode(builder.toString(), Base64.DEFAULT);
-        NativeByteBuffer buffer = new NativeByteBuffer(decodedBytes.length);
-        buffer.writeBytes(decodedBytes);
-        return buffer;
-    }
-
-    private static class DohJsonResponse {
-        final byte[] bytes;
-        final int responseDate;
-
-        DohJsonResponse(byte[] bytes, int responseDate) {
-            this.bytes = bytes;
-            this.responseDate = responseDate;
-        }
-    }
-
     private static class ResolveHostByNameTask extends AsyncTask<Void, Void, ResolvedDomain> {
 
         private ArrayList<Long> addresses = new ArrayList<>();
         private String currentHostName;
-        private boolean blockedZeroAddress;
 
         public ResolveHostByNameTask(String hostName) {
             super();
@@ -2753,25 +1641,87 @@ public class ConnectionsManager extends BaseController {
         }
 
         protected ResolvedDomain doInBackground(Void... voids) {
-            ResolveContext context = new ResolveContext(currentHostName, false, SystemClock.elapsedRealtime(), dnsResolveGeneration.getAndIncrement(), HOST_RESOLVER_TOTAL_TIMEOUT_MS);
-            ResolvedDomain result = resolveHost(currentHostName, DnsResolver.TYPE_A, context, this);
-            blockedZeroAddress = context.blockedZeroAddress();
-            return result;
+            ByteArrayOutputStream outbuf = null;
+            InputStream httpConnectionStream = null;
+            boolean done = false;
+            try {
+                URL downloadUrl = new URL("https://www.google.com/resolve?name=" + currentHostName + "&type=A");
+                URLConnection httpConnection = downloadUrl.openConnection();
+                httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
+                httpConnection.addRequestProperty("Host", "dns.google.com");
+                httpConnection.setConnectTimeout(1000);
+                httpConnection.setReadTimeout(2000);
+                httpConnection.connect();
+                httpConnectionStream = httpConnection.getInputStream();
+
+                outbuf = new ByteArrayOutputStream();
+
+                byte[] data = new byte[1024 * 32];
+                while (true) {
+                    int read = httpConnectionStream.read(data);
+                    if (read > 0) {
+                        outbuf.write(data, 0, read);
+                    } else if (read == -1) {
+                        break;
+                    } else {
+                        break;
+                    }
+                }
+
+                JSONObject jsonObject = new JSONObject(new String(outbuf.toByteArray()));
+                if (jsonObject.has("Answer")) {
+                    JSONArray array = jsonObject.getJSONArray("Answer");
+                    int len = array.length();
+                    if (len > 0) {
+                        ArrayList<String> addresses = new ArrayList<>(len);
+                        for (int a = 0; a < len; a++) {
+                            addresses.add(array.getJSONObject(a).getString("data"));
+                        }
+                        return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+                    }
+                }
+                done = true;
+            } catch (Throwable e) {
+                FileLog.e(e, false);
+            } finally {
+                try {
+                    if (httpConnectionStream != null) {
+                        httpConnectionStream.close();
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e, false);
+                }
+                try {
+                    if (outbuf != null) {
+                        outbuf.close();
+                    }
+                } catch (Exception ignore) {
+
+                }
+            }
+            if (!done) {
+                try {
+                    InetAddress address = InetAddress.getByName(currentHostName);
+                    ArrayList<String> addresses = new ArrayList<>(1);
+                    addresses.add(address.getHostAddress());
+                    return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+                } catch (Exception e) {
+                    FileLog.e(e, false);
+                }
+            }
+            return null;
         }
 
         @Override
         protected void onPostExecute(final ResolvedDomain result) {
             if (result != null) {
-                clearNegativeDnsCache(currentHostName);
-                synchronized (dnsCache) {
-                    dnsCache.put(currentHostName, result);
-                }
+                dnsCache.put(currentHostName, result);
                 for (int a = 0, N = addresses.size(); a < N; a++) {
                     native_onHostNameResolved(currentHostName, addresses.get(a), result.getAddress());
                 }
             } else {
                 for (int a = 0, N = addresses.size(); a < N; a++) {
-                    native_onHostNameResolved(currentHostName, addresses.get(a), blockedZeroAddress ? DNS_BLOCKED_ZERO_NATIVE_SENTINEL : "");
+                    native_onHostNameResolved(currentHostName, addresses.get(a), "");
                 }
             }
             resolvingHostnameTasks.remove(currentHostName);
@@ -2789,16 +1739,90 @@ public class ConnectionsManager extends BaseController {
         }
 
         protected NativeByteBuffer doInBackground(Void... voids) {
-            String domain = "";
+            ByteArrayOutputStream outbuf = null;
+            InputStream httpConnectionStream = null;
             try {
-                domain = dnsConfigDomain(currentAccount);
-                DohJsonResponse response = loadDohJson(DOH_GOOGLE_QUERY_ENDPOINT, domain, "ANY", dohQueryParam("random_padding", randomDohPadding()), 5000, 5000, this);
-                responseDate = response.responseDate;
-                return parseDnsTxtConfig(response.bytes);
-            } catch (FileNotFoundException | UnknownHostException | SocketTimeoutException | SSLException e) {
-                logDohExpectedFailure("google_txt", domain, DOH_GOOGLE_QUERY_ENDPOINT, e);
+                String domain = native_isTestBackend(currentAccount) != 0 ? "tapv3.stel.com" : AccountInstance.getInstance(currentAccount).getMessagesController().dcDomainName;
+                int len = Utilities.random.nextInt(116) + 13;
+                final String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+                StringBuilder padding = new StringBuilder(len);
+                for (int a = 0; a < len; a++) {
+                    padding.append(characters.charAt(Utilities.random.nextInt(characters.length())));
+                }
+                URL downloadUrl = new URL("https://dns.google.com/resolve?name=" + domain + "&type=ANY&random_padding=" + padding);
+                URLConnection httpConnection = downloadUrl.openConnection();
+                httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
+                httpConnection.setConnectTimeout(5000);
+                httpConnection.setReadTimeout(5000);
+                httpConnection.connect();
+                httpConnectionStream = httpConnection.getInputStream();
+                responseDate = (int) (httpConnection.getDate() / 1000);
+
+                outbuf = new ByteArrayOutputStream();
+
+                byte[] data = new byte[1024 * 32];
+                while (true) {
+                    if (isCancelled()) {
+                        break;
+                    }
+                    int read = httpConnectionStream.read(data);
+                    if (read > 0) {
+                        outbuf.write(data, 0, read);
+                    } else if (read == -1) {
+                        break;
+                    } else {
+                        break;
+                    }
+                }
+
+                JSONObject jsonObject = new JSONObject(new String(outbuf.toByteArray()));
+                JSONArray array = jsonObject.getJSONArray("Answer");
+                len = array.length();
+                ArrayList<String> arrayList = new ArrayList<>(len);
+                for (int a = 0; a < len; a++) {
+                    JSONObject object = array.getJSONObject(a);
+                    int type = object.getInt("type");
+                    if (type != 16) {
+                        continue;
+                    }
+                    arrayList.add(object.getString("data"));
+                }
+                Collections.sort(arrayList, (o1, o2) -> {
+                    int l1 = o1.length();
+                    int l2 = o2.length();
+                    if (l1 > l2) {
+                        return -1;
+                    } else if (l1 < l2) {
+                        return 1;
+                    }
+                    return 0;
+                });
+                StringBuilder builder = new StringBuilder();
+                for (int a = 0; a < arrayList.size(); a++) {
+                    builder.append(arrayList.get(a).replace("\"", ""));
+                }
+                byte[] bytes = Base64.decode(builder.toString(), Base64.DEFAULT);
+                NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
+                buffer.writeBytes(bytes);
+                return buffer;
             } catch (Throwable e) {
-                FileLog.e(e, false);
+                FileLog.e(e, !(e instanceof SocketTimeoutException || e instanceof SSLException));
+            } finally {
+                try {
+                    if (httpConnectionStream != null) {
+                        httpConnectionStream.close();
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                try {
+                    if (outbuf != null) {
+                        outbuf.close();
+                    }
+                } catch (Exception ignore) {
+
+                }
             }
             return null;
         }
@@ -2813,38 +1837,113 @@ public class ConnectionsManager extends BaseController {
                 } else {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("failed to get google result");
-                        FileLog.d("start cloudflare task");
+                        FileLog.d("start mozilla task");
                     }
-                    CloudflareDnsLoadTask task = new CloudflareDnsLoadTask(currentAccount);
+                    MozillaDnsLoadTask task = new MozillaDnsLoadTask(currentAccount);
                     task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
-                    FileLog.d("4. currentTask = cloudflare");
+                    FileLog.d("4. currentTask = mozilla");
                     currentTask = task;
                 }
             });
         }
     }
 
-    private static class CloudflareDnsLoadTask extends AsyncTask<Void, Void, NativeByteBuffer> {
+    private static class MozillaDnsLoadTask extends AsyncTask<Void, Void, NativeByteBuffer> {
 
         private int currentAccount;
         private int responseDate;
 
-        public CloudflareDnsLoadTask(int instance) {
+        public MozillaDnsLoadTask(int instance) {
             super();
             currentAccount = instance;
         }
 
         protected NativeByteBuffer doInBackground(Void... voids) {
-            String domain = "";
+            ByteArrayOutputStream outbuf = null;
+            InputStream httpConnectionStream = null;
             try {
-                domain = dnsConfigDomain(currentAccount);
-                DohJsonResponse response = loadDohJson(DOH_CLOUDFLARE_QUERY_ENDPOINT, domain, "TXT", dohQueryParam("random_padding", randomDohPadding()), 5000, 5000, this);
-                responseDate = response.responseDate;
-                return parseDnsTxtConfig(response.bytes);
-            } catch (FileNotFoundException | UnknownHostException | SocketTimeoutException | SSLException e) {
-                logDohExpectedFailure("cloudflare_txt", domain, DOH_CLOUDFLARE_QUERY_ENDPOINT, e);
+                String domain = native_isTestBackend(currentAccount) != 0 ? "tapv3.stel.com" : AccountInstance.getInstance(currentAccount).getMessagesController().dcDomainName;
+                int len = Utilities.random.nextInt(116) + 13;
+                final String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+                StringBuilder padding = new StringBuilder(len);
+                for (int a = 0; a < len; a++) {
+                    padding.append(characters.charAt(Utilities.random.nextInt(characters.length())));
+                }
+                URL downloadUrl = new URL("https://mozilla.cloudflare-dns.com/dns-query?name=" + domain + "&type=TXT&random_padding=" + padding);
+                URLConnection httpConnection = downloadUrl.openConnection();
+                httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
+                httpConnection.addRequestProperty("accept", "application/dns-json");
+                httpConnection.setConnectTimeout(5000);
+                httpConnection.setReadTimeout(5000);
+                httpConnection.connect();
+                httpConnectionStream = httpConnection.getInputStream();
+                responseDate = (int) (httpConnection.getDate() / 1000);
+
+                outbuf = new ByteArrayOutputStream();
+
+                byte[] data = new byte[1024 * 32];
+                while (true) {
+                    if (isCancelled()) {
+                        break;
+                    }
+                    int read = httpConnectionStream.read(data);
+                    if (read > 0) {
+                        outbuf.write(data, 0, read);
+                    } else if (read == -1) {
+                        break;
+                    } else {
+                        break;
+                    }
+                }
+
+                JSONObject jsonObject = new JSONObject(new String(outbuf.toByteArray()));
+                JSONArray array = jsonObject.getJSONArray("Answer");
+                len = array.length();
+                ArrayList<String> arrayList = new ArrayList<>(len);
+                for (int a = 0; a < len; a++) {
+                    JSONObject object = array.getJSONObject(a);
+                    int type = object.getInt("type");
+                    if (type != 16) {
+                        continue;
+                    }
+                    arrayList.add(object.getString("data"));
+                }
+                Collections.sort(arrayList, (o1, o2) -> {
+                    int l1 = o1.length();
+                    int l2 = o2.length();
+                    if (l1 > l2) {
+                        return -1;
+                    } else if (l1 < l2) {
+                        return 1;
+                    }
+                    return 0;
+                });
+                StringBuilder builder = new StringBuilder();
+                for (int a = 0; a < arrayList.size(); a++) {
+                    builder.append(arrayList.get(a).replace("\"", ""));
+                }
+                byte[] bytes = Base64.decode(builder.toString(), Base64.DEFAULT);
+                NativeByteBuffer buffer = new NativeByteBuffer(bytes.length);
+                buffer.writeBytes(bytes);
+                return buffer;
             } catch (Throwable e) {
                 FileLog.e(e, false);
+            } finally {
+                try {
+                    if (httpConnectionStream != null) {
+                        httpConnectionStream.close();
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+                try {
+                    if (outbuf != null) {
+                        outbuf.close();
+                    }
+                } catch (Exception ignore) {
+
+                }
             }
             return null;
         }
@@ -2858,7 +1957,7 @@ public class ConnectionsManager extends BaseController {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
                 } else {
                     if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("failed to get cloudflare txt result");
+                        FileLog.d("failed to get mozilla txt result");
                     }
                 }
             });

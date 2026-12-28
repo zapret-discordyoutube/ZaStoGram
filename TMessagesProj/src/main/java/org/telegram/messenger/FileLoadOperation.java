@@ -19,6 +19,7 @@ import org.telegram.tgnet.Vector;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Storage.CacheModel;
+import org.telegram.zastogram.media.LoadDiagnostics;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -813,37 +814,37 @@ public class FileLoadOperation {
 
     public String getDiagnosticSnapshot(String event) {
         StringBuilder result = new StringBuilder(768);
-        appendDiagnostic(result, "event", event);
-        appendDiagnostic(result, "file_key", fileName);
-        appendDiagnostic(result, "state", diagnosticStateName(state));
-        appendDiagnostic(result, "started", started);
-        appendDiagnostic(result, "paused", paused);
-        appendDiagnostic(result, "priority", priority);
-        appendDiagnostic(result, "queue_position", getPositionInQueue());
-        appendDiagnostic(result, "initial_dc", initialDatacenterId);
-        appendDiagnostic(result, "current_dc", isCdn ? cdnDatacenterId : datacenterId);
-        appendDiagnostic(result, "source_dc", datacenterId);
-        appendDiagnostic(result, "cdn", isCdn);
-        appendDiagnostic(result, "cdn_dc", cdnDatacenterId);
-        appendDiagnostic(result, "stream", isStream || stream != null);
-        appendDiagnostic(result, "stream_offset", streamOffset);
-        appendDiagnostic(result, "stream_priority", streamPriority);
-        appendDiagnostic(result, "preload", isPreloadVideoOperation);
-        appendDiagnostic(result, "total_bytes", totalBytesCount);
-        appendDiagnostic(result, "downloaded_bytes", downloadedBytes);
-        appendDiagnostic(result, "requested_bytes", requestedBytesCount);
-        appendDiagnostic(result, "chunk_bytes", currentDownloadChunkSize);
-        appendDiagnostic(result, "request_count", requestsCount);
-        appendDiagnostic(result, "requesting_reference", requestingReference);
-        appendDiagnostic(result, "last_error", lastDiagnosticError);
-        appendDiagnostic(result, "last_error_time_ms", lastDiagnosticErrorTime);
+        LoadDiagnostics.append(result, "event", event);
+        LoadDiagnostics.append(result, "file_key", fileName);
+        LoadDiagnostics.append(result, "state", diagnosticStateName(state));
+        LoadDiagnostics.append(result, "started", started);
+        LoadDiagnostics.append(result, "paused", paused);
+        LoadDiagnostics.append(result, "priority", priority);
+        LoadDiagnostics.append(result, "queue_position", getPositionInQueue());
+        LoadDiagnostics.append(result, "initial_dc", initialDatacenterId);
+        LoadDiagnostics.append(result, "current_dc", isCdn ? cdnDatacenterId : datacenterId);
+        LoadDiagnostics.append(result, "source_dc", datacenterId);
+        LoadDiagnostics.append(result, "cdn", isCdn);
+        LoadDiagnostics.append(result, "cdn_dc", cdnDatacenterId);
+        LoadDiagnostics.append(result, "stream", isStream || stream != null);
+        LoadDiagnostics.append(result, "stream_offset", streamOffset);
+        LoadDiagnostics.append(result, "stream_priority", streamPriority);
+        LoadDiagnostics.append(result, "preload", isPreloadVideoOperation);
+        LoadDiagnostics.append(result, "total_bytes", totalBytesCount);
+        LoadDiagnostics.append(result, "downloaded_bytes", downloadedBytes);
+        LoadDiagnostics.append(result, "requested_bytes", requestedBytesCount);
+        LoadDiagnostics.append(result, "chunk_bytes", currentDownloadChunkSize);
+        LoadDiagnostics.append(result, "request_count", requestsCount);
+        LoadDiagnostics.append(result, "requesting_reference", requestingReference);
+        LoadDiagnostics.append(result, "last_error", lastDiagnosticError);
+        LoadDiagnostics.append(result, "last_error_time_ms", lastDiagnosticErrorTime);
         if (location != null) {
-            appendDiagnostic(result, "location_type", location.getClass().getSimpleName());
-            appendDiagnostic(result, "location_id", location.id);
-            appendDiagnostic(result, "location_access_hash", location.access_hash);
-            appendDiagnostic(result, "location_volume_id", location.volume_id);
-            appendDiagnostic(result, "location_local_id", location.local_id);
-            appendDiagnostic(result, "location_reference", diagnosticFileReference(location.file_reference));
+            LoadDiagnostics.append(result, "location_type", location.getClass().getSimpleName());
+            LoadDiagnostics.append(result, "location_id", location.id);
+            LoadDiagnostics.append(result, "location_access_hash", location.access_hash);
+            LoadDiagnostics.append(result, "location_volume_id", location.volume_id);
+            LoadDiagnostics.append(result, "location_local_id", location.local_id);
+            LoadDiagnostics.append(result, "location_reference", LoadDiagnostics.fileReference(location.file_reference));
         }
 
         ArrayList<RequestInfo> active = null;
@@ -853,7 +854,7 @@ public class FileLoadOperation {
             }
         } catch (Throwable ignore) {
         }
-        appendDiagnostic(result, "active_requests", active != null ? active.size() : 0);
+        LoadDiagnostics.append(result, "active_requests", active != null ? active.size() : 0);
         if (active != null) {
             long now = System.currentTimeMillis();
             for (int i = 0; i < active.size(); i++) {
@@ -861,24 +862,17 @@ public class FileLoadOperation {
                 if (request == null) {
                     continue;
                 }
-                appendDiagnostic(result, "request[" + i + "]",
+                LoadDiagnostics.append(result, "request[" + i + "]",
                         "token=" + request.requestToken
                                 + " offset=" + request.offset
                                 + " limit=" + request.chunkSize
-                                + " connection_type=" + diagnosticConnectionType(request.connectionType)
+                                + " connection_type=" + LoadDiagnostics.connectionType(request.connectionType)
                                 + " age_ms=" + (request.requestStartTime > 0 ? Math.max(0, now - request.requestStartTime) : 0)
                                 + " cancelling=" + request.cancelling
                                 + " cancelled=" + request.cancelled);
             }
         }
         return result.toString();
-    }
-
-    private static void appendDiagnostic(StringBuilder result, String key, Object value) {
-        if (result.length() > 0) {
-            result.append('\n');
-        }
-        result.append(key).append(": ").append(value != null ? value : "null");
     }
 
     private static String diagnosticStateName(int value) {
@@ -891,25 +885,6 @@ public class FileLoadOperation {
             case stateCancelling: return "cancelling";
             default: return "unknown(" + value + ")";
         }
-    }
-
-    private static String diagnosticConnectionType(int value) {
-        int lane = value & 0x0000ffff;
-        String name;
-        if (lane == ConnectionsManager.ConnectionTypeDownload) {
-            name = "download";
-        } else if (lane == ConnectionsManager.ConnectionTypeUpload) {
-            name = "upload";
-        } else if (lane == ConnectionsManager.ConnectionTypeGeneric) {
-            name = "generic";
-        } else {
-            name = "type_" + lane;
-        }
-        return name + "(" + value + ")";
-    }
-
-    private static String diagnosticFileReference(byte[] reference) {
-        return reference == null ? "none" : "bytes=" + reference.length + ",sha256=" + Utilities.bytesToHex(Utilities.computeSHA256(reference));
     }
 
     public long getDocumentId() {

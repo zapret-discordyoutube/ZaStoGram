@@ -322,7 +322,7 @@ def main() -> int:
         require(android_utilities, literal, "Version footer must show Telegram and ZaStoGram identities", failures)
     require(
         settings_activity,
-        "return AndroidUtilities.getBuildVersionInfo();",
+        "final String zVersion = AndroidUtilities.getBuildVersionInfo();",
         "Settings footer must use the combined build identity",
         failures,
     )

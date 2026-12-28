@@ -1,5 +1,5 @@
 #!/bin/bash
-# WEB proxy bench: the app's org.telegram.proxy classes in a small harness APK
+# WEB proxy bench: the app's org.telegram.utils.proxy classes in a small harness APK
 # on an Android emulator, a real WebView loading the real bridge page from a
 # real tproxy-server (websocket carrier) behind nginx, all traffic shaped by
 # netem. Only tgnet (Bench.java, a loopback workload) and Telegram
@@ -142,15 +142,15 @@ cmd_emulator() {
 cmd_build() {
     local src=$1 out=$2 L W
     L=$(libs); W=$(mktemp -d); cert
-    mkdir -p "$W/src/org/telegram/proxy" "$W/classes" "$W/dex" "$W/res/raw" "$W/res/xml"
+    mkdir -p "$W/src/org/telegram/utils/proxy" "$W/classes" "$W/dex" "$W/res/raw" "$W/res/xml"
     if [ -d "$src" ]; then
-        cp "$src"/WebProxy*.java "$W/src/org/telegram/proxy/"
+        cp "$src"/WebProxy*.java "$W/src/org/telegram/utils/proxy/"
     else
-        for f in $(git -C "$REPO" ls-tree --name-only "$src" TMessagesProj/src/main/java/org/telegram/proxy/ | grep '/WebProxy'); do
-            git -C "$REPO" show "$src:$f" > "$W/src/org/telegram/proxy/$(basename "$f")"
+        for f in $(git -C "$REPO" ls-tree --name-only "$src" TMessagesProj/src/main/java/org/telegram/utils/proxy/ | grep '/WebProxy'); do
+            git -C "$REPO" show "$src:$f" > "$W/src/org/telegram/utils/proxy/$(basename "$f")"
         done
     fi
-    rm -f "$W/src/org/telegram/proxy/WebProxyConnectionTester.java"
+    rm -f "$W/src/org/telegram/utils/proxy/WebProxyConnectionTester.java"
     cp "$WORK/cert.pem" "$W/res/raw/benchca.pem"
     cp "$HERE/android/res/xml/nsc.xml" "$W/res/xml/"
     javac -nowarn --release 8 -cp "$AJ:$L/webkit.jar:$L/annotation.jar" -d "$W/classes" \

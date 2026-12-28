@@ -8,6 +8,8 @@ import tempfile
 
 from analyze_mtproxy_markers import Attempt
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 ANALYZER = ROOT / "Tools/analyze_mtproxy_markers.py"
@@ -23,7 +25,7 @@ def require(condition, message):
 
 
 def check_phase_contract():
-    socket = SOCKET.read_text(encoding="utf-8", errors="replace")
+    socket = connection_socket()
     analyzer = ANALYZER.read_text(encoding="utf-8", errors="replace")
     diagnostics = DIAGNOSTICS.read_text(encoding="utf-8", errors="replace")
 

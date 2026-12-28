@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
@@ -34,7 +36,7 @@ def has_member_field(section: str, field: str) -> bool:
 
 def main() -> int:
     failures: list[str] = []
-    socket_cpp = read(SOCKET_CPP)
+    socket_cpp = connection_socket()
     socket_h = read(SOCKET_H)
     machine_cpp = read(MACHINE_CPP)
     machine_h = read(MACHINE_H)

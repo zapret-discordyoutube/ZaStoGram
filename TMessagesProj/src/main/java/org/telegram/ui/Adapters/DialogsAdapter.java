@@ -28,7 +28,6 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import androidx.collection.LongSparseArray;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
@@ -40,18 +39,17 @@ import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
-import org.telegram.messenger.ZaStoPrivacy;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.zastogram.promo.PromoRow;
 import org.telegram.tgnet.tl.TL_chatlists;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
@@ -113,12 +111,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             VIEW_TYPE_ARCHIVE_FULLSCREEN = 19,
             VIEW_TYPE_GRAY_SECTION = 20,
             VIEW_TYPE_FORWARD_TO_STORIES_CELL = 21,
-            VIEW_TYPE_ZASTOGRAM_PROMO = 22,
-            VIEW_TYPE_HEADER_3 = 23,
-            VIEW_TYPE_DIALOG_COMMUNITY = 24;
-
-    public static final String ZASTOGRAM_PROMO_USERNAME = "zastogram";
-    private static final long ZASTOGRAM_PROMO_POST_REFRESH_INTERVAL = 60_000L;
+            VIEW_TYPE_HEADER_3 = 22,
+            VIEW_TYPE_DIALOG_COMMUNITY = 23;
 
     private Context mContext;
     private ArchiveHintCell archiveHintCell;
@@ -154,20 +148,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     private DialogsActivity parentFragment;
     private boolean isTransitionSupport;
-    private boolean zastogramPromoResolveRequested;
-    private long zastogramPromoDialogId;
-    private int zastogramPromoItemPosition = -1;
-    private boolean zastogramPromoPostRequestInFlight;
-    private boolean zastogramPromoPostRefreshScheduled;
-    private long zastogramPromoPostLastRequestTime;
-    private MessageObject zastogramPromoPost;
-    private final Runnable zastogramPromoPostRefreshRunnable = () -> {
-        zastogramPromoPostRefreshScheduled = false;
-        if (parentFragment != null && parentFragment.isPaused()) {
-            return;
-        }
-        requestZastogramPromoPost(MessagesController.getInstance(currentAccount));
-    };
+    public final PromoRow promoRow; // ZaStoGram
 
     private TLRPC.RequestPeerType requestPeerType;
     public boolean isEmpty;
@@ -189,6 +170,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             this.preloader = new DialogsPreloader();
         }
         this.requestPeerType = requestPeerType;
+        promoRow = new PromoRow(this, fragment, account, folder, onlySelect);
     }
 
     public void setRecyclerListView(RecyclerListView recyclerListView) {
@@ -213,9 +195,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         if (allowForwardAsStories && dialogsType == DialogsActivity.DIALOGS_TYPE_FORWARD) {
             position -= 1;
         }
-        if (zastogramPromoItemPosition >= 0 && position > zastogramPromoItemPosition) {
-            position--;
-        }
+        position = promoRow.skip(position);
         if (dialogsType == DialogsActivity.DIALOGS_TYPE_IMPORT_HISTORY_GROUPS || dialogsType == DialogsActivity.DIALOGS_TYPE_IMPORT_HISTORY) {
             position -= 2;
         } else if (dialogsType == DialogsActivity.DIALOGS_TYPE_IMPORT_HISTORY_USERS) {
@@ -245,205 +225,11 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         return dialogsType;
     }
 
-    private boolean shouldShowZastogramPromo() {
-        return ZaStoPrivacy.SHOW_ZASTOGRAM_PROMO &&
-                folderId == 0 &&
-                dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT &&
-                !isOnlySelect &&
-                parentFragment != null &&
-                !parentFragment.isArchive();
-    }
-
-    public boolean isZastogramPromoDialog(int position) {
-        if (!shouldShowZastogramPromo() || position < 0 || position >= itemInternals.size() || zastogramPromoDialogId == 0) {
-            return false;
+    private void insertPromoRow() { // ZaStoGram
+        final int position = promoRow.place(itemInternals.size(), i -> itemInternals.get(i).viewType == VIEW_TYPE_DIALOG ? itemInternals.get(i).dialog : null);
+        if (position >= 0) {
+            itemInternals.add(position, new ItemInternal(PromoRow.VIEW_TYPE));
         }
-        return itemInternals.get(position).viewType == VIEW_TYPE_ZASTOGRAM_PROMO;
-    }
-
-    private ArrayList<TLRPC.Dialog> filterLegacyProxySponsorDialogs(ArrayList<TLRPC.Dialog> dialogs, MessagesController messagesController) {
-        ArrayList<TLRPC.Dialog> filteredDialogs = null;
-        for (int i = 0; i < dialogs.size(); i++) {
-            TLRPC.Dialog dialog = dialogs.get(i);
-            if (dialog != null &&
-                    (ZaStoPrivacy.DISABLE_ADS || messagesController.promoDialogType == MessagesController.PROMO_TYPE_PROXY) &&
-                    messagesController.isAnyPromoDialog(dialog.id, true)) {
-                if (filteredDialogs == null) {
-                    filteredDialogs = new ArrayList<>(dialogs.subList(0, i));
-                }
-                continue;
-            }
-            if (filteredDialogs != null) {
-                filteredDialogs.add(dialog);
-            }
-        }
-        return filteredDialogs != null ? filteredDialogs : dialogs;
-    }
-
-    private boolean isArchiveDialog(TLRPC.Dialog dialog) {
-        return dialog instanceof TLRPC.TL_dialogFolder || dialog != null && DialogObject.isFolderDialogId(dialog.id);
-    }
-
-    private ArrayList<TLRPC.Dialog> removeZastogramPromoDialogFromArray(ArrayList<TLRPC.Dialog> dialogs, MessagesController messagesController) {
-        if (!shouldShowZastogramPromo()) {
-            return dialogs;
-        }
-        long dialogId = getZastogramPromoDialogId(messagesController);
-        ArrayList<TLRPC.Dialog> result = null;
-        for (int i = 0; i < dialogs.size(); i++) {
-            TLRPC.Dialog dialog = dialogs.get(i);
-            if (dialog != null && (dialog.id == dialogId || isZastogramPromoPeer(dialog.id, messagesController))) {
-                zastogramPromoDialogId = dialog.id;
-                if (result == null) {
-                    result = new ArrayList<>(dialogs.subList(0, i));
-                }
-                continue;
-            }
-            if (result != null) {
-                result.add(dialog);
-            }
-        }
-        return result != null ? result : dialogs;
-    }
-
-    private void insertZastogramPromoItem(MessagesController messagesController) {
-        if (!shouldShowZastogramPromo() || getZastogramPromoDialogId(messagesController) == 0) {
-            return;
-        }
-        int insertIndex = 0;
-        for (int i = 0; i < itemInternals.size(); i++) {
-            ItemInternal item = itemInternals.get(i);
-            if (item.viewType == VIEW_TYPE_DIALOG && item.dialog != null) {
-                insertIndex = isArchiveDialog(item.dialog) ? i + 1 : i;
-                break;
-            }
-        }
-        itemInternals.add(insertIndex, new ItemInternal(VIEW_TYPE_ZASTOGRAM_PROMO));
-        zastogramPromoItemPosition = insertIndex;
-    }
-
-    private long getZastogramPromoDialogId(MessagesController messagesController) {
-        TLObject object = messagesController.getUserOrChat(ZASTOGRAM_PROMO_USERNAME);
-        if (object instanceof TLRPC.User) {
-            zastogramPromoDialogId = ((TLRPC.User) object).id;
-        } else if (object instanceof TLRPC.Chat) {
-            zastogramPromoDialogId = -((TLRPC.Chat) object).id;
-        }
-        if (zastogramPromoDialogId == 0) {
-            requestZastogramPromoResolve(messagesController);
-        }
-        return zastogramPromoDialogId;
-    }
-
-    private boolean isZastogramPromoPeer(long dialogId, MessagesController messagesController) {
-        TLObject object = dialogId > 0 ? messagesController.getUser(dialogId) : messagesController.getChat(-dialogId);
-        return isZastogramPromoObject(object);
-    }
-
-    private boolean isZastogramPromoObject(TLObject object) {
-        if (object instanceof TLRPC.User) {
-            TLRPC.User user = (TLRPC.User) object;
-            return isZastogramPromoUsername(user.username) || hasZastogramPromoUsername(user.usernames);
-        } else if (object instanceof TLRPC.Chat) {
-            TLRPC.Chat chat = (TLRPC.Chat) object;
-            return isZastogramPromoUsername(chat.username) || hasZastogramPromoUsername(chat.usernames);
-        }
-        return false;
-    }
-
-    private boolean hasZastogramPromoUsername(ArrayList<TLRPC.TL_username> usernames) {
-        if (usernames == null) {
-            return false;
-        }
-        for (int i = 0; i < usernames.size(); i++) {
-            TLRPC.TL_username username = usernames.get(i);
-            if (username != null && username.active && isZastogramPromoUsername(username.username)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean isZastogramPromoUsername(String username) {
-        return username != null && ZASTOGRAM_PROMO_USERNAME.equalsIgnoreCase(username);
-    }
-
-    private void requestZastogramPromoResolve(MessagesController messagesController) {
-        if (zastogramPromoResolveRequested) {
-            return;
-        }
-        zastogramPromoResolveRequested = true;
-        messagesController.getUserNameResolver().resolve(ZASTOGRAM_PROMO_USERNAME, peerId -> {
-            zastogramPromoResolveRequested = false;
-            if (peerId == null || peerId == Long.MAX_VALUE) {
-                return;
-            }
-            zastogramPromoDialogId = peerId;
-            notifyDataSetChanged();
-        });
-    }
-
-    private void scheduleZastogramPromoPostRefresh(long delay) {
-        if (zastogramPromoPostRefreshScheduled || !shouldShowZastogramPromo()) {
-            return;
-        }
-        zastogramPromoPostRefreshScheduled = true;
-        AndroidUtilities.runOnUIThread(zastogramPromoPostRefreshRunnable, Math.max(0, delay));
-    }
-
-    private void requestZastogramPromoPost(MessagesController messagesController) {
-        if (zastogramPromoDialogId == 0 || zastogramPromoPostRequestInFlight) {
-            return;
-        }
-        long now = SystemClock.elapsedRealtime();
-        if (zastogramPromoPostLastRequestTime != 0) {
-            long elapsed = now - zastogramPromoPostLastRequestTime;
-            if (elapsed < ZASTOGRAM_PROMO_POST_REFRESH_INTERVAL) {
-                scheduleZastogramPromoPostRefresh(ZASTOGRAM_PROMO_POST_REFRESH_INTERVAL - elapsed);
-                return;
-            }
-        }
-        TLRPC.InputPeer inputPeer = messagesController.getInputPeer(zastogramPromoDialogId);
-        if (inputPeer == null) {
-            return;
-        }
-        zastogramPromoPostRequestInFlight = true;
-        zastogramPromoPostLastRequestTime = now;
-
-        TLRPC.TL_messages_getHistory request = new TLRPC.TL_messages_getHistory();
-        request.peer = inputPeer;
-        request.limit = 1;
-        ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            zastogramPromoPostRequestInFlight = false;
-            scheduleZastogramPromoPostRefresh(ZASTOGRAM_PROMO_POST_REFRESH_INTERVAL);
-            if (!(response instanceof TLRPC.messages_Messages)) {
-                return;
-            }
-            TLRPC.messages_Messages messages = (TLRPC.messages_Messages) response;
-            messagesController.putUsers(messages.users, false);
-            messagesController.putChats(messages.chats, false);
-            if (messages.messages.isEmpty()) {
-                return;
-            }
-            LongSparseArray<TLRPC.User> users = new LongSparseArray<>();
-            LongSparseArray<TLRPC.Chat> chats = new LongSparseArray<>();
-            for (int i = 0; i < messages.users.size(); i++) {
-                TLRPC.User user = messages.users.get(i);
-                users.put(user.id, user);
-            }
-            for (int i = 0; i < messages.chats.size(); i++) {
-                TLRPC.Chat chat = messages.chats.get(i);
-                chats.put(chat.id, chat);
-            }
-            TLRPC.Message message = messages.messages.get(0);
-            message.dialog_id = zastogramPromoDialogId;
-            int previousId = zastogramPromoPost != null ? zastogramPromoPost.getId() : 0;
-            zastogramPromoPost = new MessageObject(currentAccount, message, users, chats, false, true);
-            if (zastogramPromoPost.getId() == previousId) {
-                return;
-            }
-            notifyDataSetChanged();
-        }));
     }
 
     public int getDialogsCount() {
@@ -610,7 +396,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             this.emptyType = viewTypeEmpty;
             if (viewTypeEmpty == VIEW_TYPE_LAST_EMPTY) {
                 stableId = 1;
-            } else if (viewTypeEmpty == VIEW_TYPE_ZASTOGRAM_PROMO) {
+            } else if (viewTypeEmpty == PromoRow.VIEW_TYPE) {
                 stableId = 6;
             } else {
                 if (viewType == VIEW_TYPE_ARCHIVE_FULLSCREEN) {
@@ -912,11 +698,11 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 }
                 view = dialogCell2;
                 break;
-            case VIEW_TYPE_ZASTOGRAM_PROMO:
+            case PromoRow.VIEW_TYPE:
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL:
             case VIEW_TYPE_DIALOG:
-                if (viewType == VIEW_TYPE_DIALOG && (dialogsType == DialogsActivity.DIALOGS_TYPE_ADD_USERS_TO ||
-                    dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER)) {
+                if (dialogsType == DialogsActivity.DIALOGS_TYPE_ADD_USERS_TO ||
+                    dialogsType == DialogsActivity.DIALOGS_TYPE_BOT_REQUEST_PEER) {
                     view = new ProfileSearchCell(mContext);
                 } else {
                     DialogCell dialogCell = new DialogCell(parentFragment, mContext, true, false, currentAccount, null);
@@ -1164,26 +950,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i) {
         switch (holder.getItemViewType()) {
-            case VIEW_TYPE_ZASTOGRAM_PROMO: {
-                DialogCell cell = (DialogCell) holder.itemView;
-                MessagesController messagesController = MessagesController.getInstance(currentAccount);
-                long dialogId = getZastogramPromoDialogId(messagesController);
-                TLRPC.Dialog promoDialog = dialogId != 0 ? messagesController.dialogs_dict.get(dialogId) : null;
-
-                cell.useSeparator = false;
-                cell.fullSeparator = false;
-                cell.setChecked(false, false);
-                cell.setCustomMessage(null);
-                cell.setZastogramPromo(true);
-                if (promoDialog != null) {
-                    cell.setDialog(promoDialog, dialogsType, folderId);
-                } else if (dialogId != 0) {
-                    requestZastogramPromoPost(messagesController);
-                    cell.setDialog(zastogramPromoDialogId, zastogramPromoPost, zastogramPromoPost != null ? zastogramPromoPost.messageOwner.date : 0, false, false);
-                }
-                cell.checkHeight();
+            case PromoRow.VIEW_TYPE:
+                promoRow.bind((DialogCell) holder.itemView);
                 break;
-            }
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL: {
                 TLRPC.Dialog nextDialog = (TLRPC.Dialog) getItem(i + 1);
 
@@ -1802,7 +1571,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 int cellHeight = AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 76 : 70);
                 int dialogsHeight = 0;
                 for (int i = 0; i < size; i++) {
-                    if (itemInternals.get(i).viewType == VIEW_TYPE_DIALOG || itemInternals.get(i).viewType == VIEW_TYPE_ZASTOGRAM_PROMO) {
+                    if (itemInternals.get(i).viewType == VIEW_TYPE_DIALOG || itemInternals.get(i).viewType == PromoRow.VIEW_TYPE) {
                         if (itemInternals.get(i).isForumCell && !collapsedView) {
                             dialogsHeight += AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 86 : 91);
                         } else {
@@ -1862,7 +1631,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     private void updateItemListForCommunity() {
         itemInternals.clear();
-        zastogramPromoItemPosition = -1;
         updateHasHints();
 
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
@@ -1901,9 +1669,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     } else if (peer.user != null) {
                         itemInternals.add(new ItemInternal(VIEW_TYPE_DIALOG_COMMUNITY, peer.user));
                     }
-                    }
                 }
             }
+        }
     }
 
     private void updateItemList() {
@@ -1913,7 +1681,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         }
 
         itemInternals.clear();
-        zastogramPromoItemPosition = -1;
         updateHasHints();
 
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
@@ -1928,8 +1695,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
         }
 
-        array = filterLegacyProxySponsorDialogs(array, messagesController);
-        array = removeZastogramPromoDialogFromArray(array, messagesController);
+        array = promoRow.withoutPromo(array, messagesController);
         dialogsCount = array.size();
         isEmpty = false;
         if (dialogsCount == 0 && parentFragment.isArchive()) {
@@ -2017,7 +1783,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     itemInternals.add(new ItemInternal(VIEW_TYPE_DIALOG, array.get(k)));
                 }
             }
-            insertZastogramPromoItem(messagesController);
+            insertPromoRow();
             itemInternals.add(new ItemInternal(VIEW_TYPE_LAST_EMPTY));
             return;
         }
@@ -2118,7 +1884,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
         }
 
-        insertZastogramPromoItem(messagesController);
+        insertPromoRow();
 
         if (!messagesController.hiddenUndoChats.isEmpty()) {
             for (int i = 0; i < itemInternals.size(); ++i) {
@@ -2132,7 +1898,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     public int getItemHeight(int position) {
-        if (itemInternals.get(position).viewType == VIEW_TYPE_DIALOG || itemInternals.get(position).viewType == VIEW_TYPE_ZASTOGRAM_PROMO) {
+        if (itemInternals.get(position).viewType == VIEW_TYPE_DIALOG || itemInternals.get(position).viewType == PromoRow.VIEW_TYPE) {
             if (itemInternals.get(position).isForumCell && !collapsedView) {
                 return AndroidUtilities.dp(SharedConfig.useThreeLinesLayout ? 86 : 91) + 1;
             } else {

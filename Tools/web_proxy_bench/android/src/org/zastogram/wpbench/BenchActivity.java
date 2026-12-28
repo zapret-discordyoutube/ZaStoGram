@@ -14,7 +14,7 @@ import androidx.webkit.ProxyController;
 import androidx.webkit.WebViewCompat;
 
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.proxy.WebProxyTransport;
+import org.telegram.utils.proxy.WebProxyTransport;
 
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -33,7 +33,7 @@ import javax.crypto.spec.SecretKeySpec;
  * One bench run per launch (am start -S ... --es key value ...); the result
  * is one "WPBENCH RESULT {json}" logcat line.
  *
- * mode=java (default): the app's own org.telegram.proxy classes, compiled
+ * mode=java (default): the app's own org.telegram.utils.proxy classes, compiled
  * into this APK, carry Bench's workload through a real WebView and the real
  * bridge page. mode=page: the same workload runs inside the bridge page
  * (assets/pagebench.js stands in for the app behind TelegramWebProxy), the

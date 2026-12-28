@@ -281,6 +281,7 @@ add_library(tgnet STATIC
         tgnet/ConnectionsManager.cpp
         tgnet/TLSHello.cpp
         tgnet/ConnectionSocket.cpp
+        tgnet/zsg/ConnectionSocketZsg.cpp
         tgnet/ConnectionSocketStateMachine.cpp
         tgnet/wss/WssSocket.cpp
         tgnet/wss/WssPool.cpp

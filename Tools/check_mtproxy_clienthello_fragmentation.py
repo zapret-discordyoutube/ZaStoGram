@@ -3,9 +3,11 @@ from pathlib import Path
 import re
 import sys
 
+from zasto_sources import CONNECTION_SOCKET_CPP
+
 
 ROOT = Path(__file__).resolve().parents[1]
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+SOCKET_CPP = CONNECTION_SOCKET_CPP
 SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
 MACHINE_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
 MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"

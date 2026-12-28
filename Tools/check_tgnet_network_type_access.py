@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
@@ -21,7 +23,7 @@ def require(condition: bool, message: str, failures: list[str]) -> None:
 def main() -> int:
     failures: list[str] = []
     manager_cpp = read(MANAGER_CPP)
-    socket_cpp = read(SOCKET_CPP)
+    socket_cpp = connection_socket()
     socket_h = read(SOCKET_H)
 
     require(

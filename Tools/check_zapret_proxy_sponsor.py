@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DIALOGS_ADAPTER = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java"
+PROMO_ROW = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/promo/PromoRow.java"
 DIALOGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
 DIALOG_CELL = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java"
 SETTINGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
@@ -43,9 +44,11 @@ EXPECTED_LINKS = {
 
 def main() -> int:
     dialogs_adapter = DIALOGS_ADAPTER.read_text(encoding="utf-8")
+    promo_row = PROMO_ROW.read_text(encoding="utf-8")
     dialogs_activity = DIALOGS_ACTIVITY.read_text(encoding="utf-8")
     dialog_cell = DIALOG_CELL.read_text(encoding="utf-8")
     settings_activity = SETTINGS_ACTIVITY.read_text(encoding="utf-8")
+    settings_section = (ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/SettingsSection.java").read_text(encoding="utf-8")
     free_proxy_settings_activity = FREE_PROXY_SETTINGS_ACTIVITY.read_text(encoding="utf-8")
     strings = STRINGS.read_text(encoding="utf-8")
     errors: list[str] = []
@@ -60,22 +63,21 @@ def main() -> int:
             f"Missing string resource {name}={value}",
         )
 
-    require(
-        "VIEW_TYPE_ZASTOGRAM_PROMO" in dialogs_adapter,
-        "ZaStoGram promo must use a stable dedicated item type",
-    )
-    require(
-        "shouldShowZastogramPromo()" in dialogs_adapter,
-        "DialogsAdapter must gate the ZaStoGram row to the default chat list",
-    )
-    should_show_start = dialogs_adapter.find("private boolean shouldShowZastogramPromo()")
-    should_show_end = dialogs_adapter.find("public boolean isZastogramPromoDialog", should_show_start)
-    should_show_body = dialogs_adapter[should_show_start:should_show_end]
+    for hook, what in (
+        ("promoRow = new PromoRow(", "create the ZaStoGram row"),
+        ("promoRow.skip(position)", "leave the row out of the positions of chats"),
+        ("promoRow.withoutPromo(array, messagesController)", "take the channel and sponsors out of the chats"),
+        ("promoRow.place(", "find the place of the row"),
+        ("new ItemInternal(PromoRow.VIEW_TYPE)", "insert the row"),
+        ("promoRow.bind((DialogCell) holder.itemView)", "fill the row"),
+    ):
+        require(hook in dialogs_adapter, f"DialogsAdapter must {what}: {hook}")
+    require(dialogs_adapter.count("insertPromoRow();") == 2, "DialogsAdapter must insert the row in both kinds of lists")
+    shown = promo_row[promo_row.find("private boolean isShown()"):promo_row.find("public boolean isAt(")]
     # The only allowed dependency is the user's own "pin the ZaStoGram channel"
     # choice (on by default); proxy and ad state must never hide the row.
-    other_privacy_flags = should_show_body.replace("ZaStoPrivacy.SHOW_ZASTOGRAM_PROMO", "")
     require(
-        "SharedConfig" not in should_show_body and "ZaStoPrivacy" not in other_privacy_flags,
+        "SharedConfig" not in shown and "ZaStoPrivacy" not in shown.replace("ZaStoPrivacy.SHOW_ZASTOGRAM_PROMO", ""),
         "ZaStoGram promo must not depend on proxy or ad state (only on SHOW_ZASTOGRAM_PROMO)",
     )
     zasto_privacy = ZASTO_PRIVACY.read_text(encoding="utf-8")
@@ -84,58 +86,34 @@ def main() -> int:
         and "getBoolean(KEY_SHOW_ZASTOGRAM_PROMO, true)" in zasto_privacy,
         "The ZaStoGram channel must stay pinned by default",
     )
+    require('USERNAME = "zastogram"' in promo_row, "The row must use the real ZaStoGram channel username")
     require(
-        'ZASTOGRAM_PROMO_USERNAME = "zastogram"' in dialogs_adapter,
-        "DialogsAdapter must use the real ZaStoGram channel username",
+        "messagesController.promoDialogType == MessagesController.PROMO_TYPE_PROXY" in promo_row,
+        "The legacy Telegram proxy promo dialog must be removed",
+    )
+    require("archive ? i + 1 : i" in promo_row, "ZaStoGram stays before chats but after the archive row")
+    require("return isShown() && dialogId != 0" in promo_row, "ZaStoGram row detection must be limited to the main chat list")
+    require("CustomDialog" not in promo_row, "ZaStoGram row must not be rendered as a fake CustomDialog")
+    require(
+        "getUserNameResolver().resolve(USERNAME" in promo_row and "messagesController.dialogs_dict.get(id)" in promo_row,
+        "The row must resolve @zastogram and prefer an existing real dialog",
     )
     require(
-        "filterLegacyProxySponsorDialogs(" in dialogs_adapter
-        and "messagesController.promoDialogType == MessagesController.PROMO_TYPE_PROXY" in dialogs_adapter,
-        "DialogsAdapter must remove the legacy Telegram proxy promo dialog",
-    )
-    require(
-        "removeZastogramPromoDialogFromArray(" in dialogs_adapter
-        and "insertZastogramPromoItem(" in dialogs_adapter
-        and "isArchiveDialog(item.dialog) ? i + 1 : i" in dialogs_adapter,
-        "DialogsAdapter must keep ZaStoGram before chats but after the archive row",
-    )
-    is_promo_method = dialogs_adapter[
-        dialogs_adapter.find("public boolean isZastogramPromoDialog"):
-        dialogs_adapter.find("private ArrayList<TLRPC.Dialog> filterLegacyProxySponsorDialogs")
-    ]
-    require(
-        "!shouldShowZastogramPromo()" in is_promo_method,
-        "ZaStoGram row detection must be limited to the main chat list",
-    )
-    require(
-        "DialogCell.CustomDialog" not in extract_promo_adapter_region(dialogs_adapter)
-        and "customDialog.name" not in extract_promo_adapter_region(dialogs_adapter)
-        and "customDialog.message" not in extract_promo_adapter_region(dialogs_adapter),
-        "ZaStoGram row must not be rendered as a fake CustomDialog",
-    )
-    require(
-        "getUserNameResolver().resolve(ZASTOGRAM_PROMO_USERNAME" in dialogs_adapter
-        and "messagesController.dialogs_dict.get(dialogId)" in dialogs_adapter,
-        "DialogsAdapter must resolve @zastogram and prefer an existing real dialog",
-    )
-    require(
-        "cell.setZastogramPromo(true)" in dialogs_adapter
-        and "cell.setDialog(promoDialog, dialogsType, folderId)" in dialogs_adapter
-        and "cell.setDialog(zastogramPromoDialogId, zastogramPromoPost" in dialogs_adapter
+        "cell.setZastogramPromo(true)" in promo_row
+        and "cell.setDialog(dialog, adapter.getDialogsType(), folderId)" in promo_row
+        and "cell.setDialog(dialogId, post" in promo_row
         and "timeString = getString(R.string.AppName)" in dialog_cell,
         "ZaStoGram row must bind the real peer and render the app-name promo badge",
     )
     require(
-        "TLRPC.TL_messages_getHistory" in dialogs_adapter
-        and "request.limit = 1" in dialogs_adapter
-        and "zastogramPromoPost = new MessageObject" in dialogs_adapter
-        and "zastogramPromoPostLastRequestTime != 0" in dialogs_adapter
-        and "requestZastogramPromoPost(messagesController)" in dialogs_adapter,
-        "ZaStoGram row must load and render one latest public post for non-subscribers without delaying the first request",
+        "TLRPC.TL_messages_getHistory" in promo_row
+        and "request.limit = 1" in promo_row
+        and "post = new MessageObject" in promo_row
+        and "postRequestTime != 0" in promo_row,
+        "ZaStoGram row must load one latest public post for non-subscribers without delaying the first request",
     )
     require(
-        "isZastogramPromoDialog(position)" in dialogs_activity
-        and "openByUserName(DialogsAdapter.ZASTOGRAM_PROMO_USERNAME" in dialogs_activity,
+        "promoRow.isAt(position)" in dialogs_activity and "openByUserName(org.telegram.zastogram.promo.PromoRow.USERNAME" in dialogs_activity,
         "DialogsActivity must open @zastogram through Telegram username resolution",
     )
     custom_dialog_start = dialog_cell.find("public void setDialog(CustomDialog dialog)")
@@ -165,10 +143,10 @@ def main() -> int:
     )
 
     require(
-        "SettingCell.Factory.of(1004," in settings_activity
-        and "getString(R.string.FreeProxyChannels)" in settings_activity
-        and "case 1004:" in settings_activity
-        and "presentSettingFragment(new FreeProxySettingsActivity())" in settings_activity,
+        "SettingsSection.addItems(items, getVersionName())" in settings_activity
+        and "SettingsSection.onClick(item.id, this, this::presentSettingFragment)" in settings_activity
+        and "getString(R.string.FreeProxyChannels)" in settings_section
+        and "open.run(new FreeProxySettingsActivity())" in settings_section,
         "Settings must open the dedicated FreeProxySettingsActivity",
     )
     require(
@@ -220,16 +198,6 @@ def main() -> int:
 
     print("Zapret proxy sponsor check passed")
     return 0
-
-
-def extract_promo_adapter_region(dialogs_adapter: str) -> str:
-    start = dialogs_adapter.find("ZASTOGRAM_PROMO")
-    if start < 0:
-        return ""
-    end = dialogs_adapter.find("case VIEW_TYPE_FORWARD_TO_STORIES_CELL", start)
-    if end < 0:
-        end = dialogs_adapter.find("case VIEW_TYPE_EMPTY", start)
-    return dialogs_adapter[start:end]
 
 
 if __name__ == "__main__":

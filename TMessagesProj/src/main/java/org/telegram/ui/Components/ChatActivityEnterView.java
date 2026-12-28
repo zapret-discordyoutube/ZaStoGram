@@ -15356,7 +15356,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             final CharSequence fieldText = messageEditText.getText();
             final CharSequence initialText = parseFieldMarkdown(fieldText);
             editor = new RichEditor(initialText);
-            if (initialText == fieldText && !RichMessageConvert.hasTypedDetails(fieldText)) {
+            if (initialText == fieldText && !org.telegram.zastogram.chat.TypedDetails.has(fieldText)) {
                 int selStart = messageEditText.getSelectionStart();
                 int selEnd = messageEditText.getSelectionEnd();
                 if (selStart < 0) selStart = messageEditText.length();
@@ -15595,10 +15595,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             return false;
         }
         final CharSequence text = messageEditText.getTextToUse();
-        if (!RichMessageConvert.hasTypedDetails(text)) {
+        if (!org.telegram.zastogram.chat.TypedDetails.has(text)) {
             return false;
         }
-        final ArrayList<TL_iv.PageBlock> blocks = RichMessageConvert.blocksFromTypedText(text);
+        final ArrayList<TL_iv.PageBlock> blocks = org.telegram.zastogram.chat.TypedDetails.toBlocks(text);
         if (blocks == null || blocks.isEmpty()) {
             return false;
         }

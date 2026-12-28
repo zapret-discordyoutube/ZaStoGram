@@ -2,7 +2,7 @@ package org.telegram.messenger;
 
 import android.util.Base64;
 
-import org.telegram.proxy.WebProxyTransport;
+import org.telegram.utils.proxy.WebProxyTransport;
 
 import java.net.IDN;
 import java.nio.charset.StandardCharsets;

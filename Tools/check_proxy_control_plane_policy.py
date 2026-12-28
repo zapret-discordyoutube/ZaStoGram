@@ -5,6 +5,8 @@ import sys
 
 from mtproxy_phase_contract import ENDPOINT_EXACT, ENDPOINT_NETWORK, endpoint_key_phases, rotation_phases
 
+from zasto_sources import connections_manager
+
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_ROOT = ROOT / "TMessagesProj/src/main/java/org/telegram"
@@ -95,7 +97,7 @@ def main() -> int:
     scheduler = read(SCHEDULER)
     rotation = read(ROTATION)
     engine = require_file(ENGINE, failures)
-    connections = read(CONNECTIONS)
+    connections = connections_manager()
     diagnostics = read(DIAGNOSTICS)
 
     require(endpoint_key, "public final class ProxyEndpointKey", "ProxyEndpointKey must own endpoint identity helpers", failures)

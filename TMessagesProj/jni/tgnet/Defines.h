@@ -177,7 +177,7 @@ typedef struct ConnectiosManagerDelegate {
     virtual void onPremiumFloodWait(int32_t instanceNum, int32_t requestToken, bool isUpload) = 0;
     virtual void onIntegrityCheckClassic(int32_t instanceNum, int32_t requestToken, std::string project, std::string nonce) = 0;
     virtual void onCaptchaCheck(int32_t instanceNum, int32_t requestToken, int32_t generation, std::string action, std::string key_id) = 0;
-    // WEB proxy loopback bridge (org.telegram.proxy.WebProxyTransport). The
+    // WEB proxy loopback bridge (org.telegram.utils.proxy.WebProxyTransport). The
     // stream is named by the bridge port and the socket's local port.
     virtual void onWebProxyStreamOpened(int32_t bridgePort, int32_t localPort, int32_t streamClass, int32_t instanceNum) = 0;
     // WebProxyFlow.Decision JNI encoding: > 0 wait ((waitMs << 4) | reason),

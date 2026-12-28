@@ -72,9 +72,9 @@ def main() -> int:
         failures,
     )
     require(
-        "private void deleteStoredNotificationChannels(" in controller
+        "StoredChannels.delete(systemNotificationManager, preferences, editor," in controller
         and '"org.telegram.key" + dialogId + "_" + topicId' in controller
-        and 'deleteStoredNotificationChannels(preferences, editor, baseKey, baseKey + "_ia")' in controller,
+        and 'StoredChannels.delete(systemNotificationManager, preferences, editor, baseKey, baseKey + "_ia")' in controller,
         "channel cleanup must delete hashed current keys for one dialog/topic or global category without crossing ownership boundaries",
         failures,
     )

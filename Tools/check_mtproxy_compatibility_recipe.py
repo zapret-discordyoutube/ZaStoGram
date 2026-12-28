@@ -5,6 +5,8 @@ import sys
 
 from mtproxy_phase_contract import java_phase_names, java_policy, native_phase_names
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SOCKET = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
@@ -110,7 +112,7 @@ def has_phase(source: str, phase: str, native_constants: dict[str, str]) -> bool
 
 def main() -> int:
     failures: list[str] = []
-    socket = read(SOCKET)
+    socket = connection_socket()
     endpoint_policy = read(ENDPOINT_POLICY)
     endpoint_policy_h = read(ENDPOINT_POLICY_H)
     probe_coordinator = read(PROBE_COORDINATOR)

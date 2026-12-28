@@ -969,7 +969,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
             final boolean isVideo = mo.isVideo() || mo.isRoundVideo();
             final android.content.Context ctx = containerView.getContext();
             org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
-                java.io.File f = org.telegram.messenger.MediaController.getPlaintextFileForSave(currentAccount, mo);
+                java.io.File f = org.telegram.zastogram.media.MediaSave.plaintextFile(currentAccount, mo);
                 if (f != null) {
                     AndroidUtilities.runOnUIThread(() -> org.telegram.messenger.MediaController.saveFile(f.getAbsolutePath(), ctx, isVideo ? 1 : 0, null, null));
                 }

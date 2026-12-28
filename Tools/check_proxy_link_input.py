@@ -115,16 +115,17 @@ def main() -> int:
     if "pasteProxyLink = parsedProxyLink;" not in paste_body:
         fail("clipboard paste flow must keep the shared ProxyLink object")
 
+    helper = (ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyLinkHelper.java").read_text(encoding="utf-8")
     for needle in (
-        "public static boolean showClipboardProxyAlertIfNeeded(Activity activity)",
-        "ProxyLinkHelper.firstFromClipboard(activity)",
-        "lastClipboardProxyAlertKey",
-        "ProxyLinkHelper.dedupeKey(link)",
-        "showProxyAlert(activity, link.toSettings())",
+        "public static boolean showClipboardAlertIfNeeded(Activity activity)",
+        "firstFromClipboard(activity)",
+        "lastClipboardAlertKey = key",
+        "dedupeKey(link)",
+        "AndroidUtilities.showProxyAlert(activity, link.toSettings())",
     ):
-        if needle not in android_utilities:
-            fail(f"AndroidUtilities clipboard prompt missing {needle}")
-    if "AndroidUtilities.showClipboardProxyAlertIfNeeded(this);" not in launch_activity:
+        if needle not in helper:
+            fail(f"ProxyLinkHelper clipboard prompt missing {needle}")
+    if "ProxyLinkHelper.showClipboardAlertIfNeeded(this);" not in launch_activity:
         fail("LaunchActivity.onResume must check clipboard proxy links")
 
     print("proxy link input check passed")

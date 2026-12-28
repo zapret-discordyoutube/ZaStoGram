@@ -16,6 +16,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.zastogram.media.LoadDiagnostics;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -24,11 +25,9 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -199,12 +198,12 @@ public class FileLoader extends BaseController {
 
     private final FileLoaderPriorityQueue[] smallFilesQueue = new FileLoaderPriorityQueue[5];
     private final FileLoaderPriorityQueue[] largeFilesQueue = new FileLoaderPriorityQueue[5];
+    private final ProxyWarmupLoads proxyWarmup = new ProxyWarmupLoads(currentAccount, fileLoaderQueue, smallFilesQueue, largeFilesQueue); // ZaStoGram
 
     public final static long DEFAULT_MAX_FILE_SIZE = 1024L * 1024L * 2000L;
     public final static long DEFAULT_MAX_FILE_SIZE_PREMIUM = DEFAULT_MAX_FILE_SIZE * 2L;
 
     public final static int PRELOAD_CACHE_TYPE = 11;
-    public static final int ERROR_INVALID_LOCATION = 2;
 
     private volatile static DispatchQueue2 fileLoaderQueue = new DispatchQueue2("fileUploadQueue");
     private final FilePathDatabase filePathDatabase;
@@ -219,12 +218,7 @@ public class FileLoader extends BaseController {
 
     private final ConcurrentHashMap<String, FileLoadOperation> loadOperationPaths = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, LoadOperationUIObject> loadOperationPathsUI = new ConcurrentHashMap<>(10, 1, 2);
-    private final LinkedHashMap<String, String> recentLoadDiagnostics = new LinkedHashMap<String, String>(128, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
-            return size() > 128;
-        }
-    };
+    public final LoadDiagnostics loadDiagnostics = new LoadDiagnostics(loadOperationPaths::get); // ZaStoGram
     private final HashMap<String, Long> uploadSizes = new HashMap<>();
 
     private final HashMap<String, Boolean> loadingVideos = new HashMap<>();
@@ -256,62 +250,10 @@ public class FileLoader extends BaseController {
         super(instance);
         filePathDatabase = new FilePathDatabase(instance);
         for (int i = 0; i < smallFilesQueue.length; i++)  {
-            smallFilesQueue[i] = new FileLoaderPriorityQueue(instance, this, "smallFilesQueue dc" + (i + 1), FileLoaderPriorityQueue.TYPE_SMALL, fileLoaderQueue);
-            largeFilesQueue[i] = new FileLoaderPriorityQueue(instance, this, "largeFilesQueue dc" + (i + 1), FileLoaderPriorityQueue.TYPE_LARGE, fileLoaderQueue);
+            smallFilesQueue[i] = new FileLoaderPriorityQueue(instance, proxyWarmup, "smallFilesQueue dc" + (i + 1), FileLoaderPriorityQueue.TYPE_SMALL, fileLoaderQueue);
+            largeFilesQueue[i] = new FileLoaderPriorityQueue(instance, proxyWarmup, "largeFilesQueue dc" + (i + 1), FileLoaderPriorityQueue.TYPE_LARGE, fileLoaderQueue);
         }
         dumpFilesQueue();
-    }
-
-    boolean canStartProxyStartupMediaOperation(FileLoadOperation operation, int plannedStarts) {
-        if (operation == null || operation.preFinished) {
-            return true;
-        }
-        ProxyWarmupGate.NetworkRequestClass requestClass = operation.proxyWarmupRequestClass();
-        if (!ProxyWarmupGate.canStartNetworkHeavyOperation(currentAccount, 0, requestClass)) {
-            return false;
-        }
-        if (ProxyWarmupGate.maxUploadGetFileOffsetsPerFile(currentAccount, 1, requestClass) <= 0) {
-            return false;
-        }
-        int limit = ProxyWarmupGate.maxActiveMediaRequestsPerEndpoint(currentAccount, Integer.MAX_VALUE, requestClass);
-        if (limit == Integer.MAX_VALUE || operation.wasStarted()) {
-            return true;
-        }
-        return countProxyStartupActiveLoadOperations() + plannedStarts < limit;
-    }
-
-    void scheduleProxyStartupFanoutRecheck(FileLoaderPriorityQueue queue) {
-        scheduleProxyStartupFanoutRecheck(queue, null);
-    }
-
-    void scheduleProxyStartupFanoutRecheck(FileLoaderPriorityQueue queue, FileLoadOperation operation) {
-        ProxyWarmupGate.NetworkRequestClass requestClass = operation == null ? ProxyWarmupGate.NetworkRequestClass.MEDIA_VISIBLE : operation.proxyWarmupRequestClass();
-        int delay = (int) ProxyWarmupGate.delayForNetworkHeavyOperation(currentAccount, 0, requestClass);
-        if (delay <= 0) {
-            return;
-        }
-        fileLoaderQueue.postRunnable(() -> queue.checkLoadingOperations(), delay);
-    }
-
-    private int countProxyStartupActiveLoadOperations() {
-        return countProxyStartupActiveLoadOperations(smallFilesQueue) + countProxyStartupActiveLoadOperations(largeFilesQueue);
-    }
-
-    private int countProxyStartupActiveLoadOperations(FileLoaderPriorityQueue[] queues) {
-        int count = 0;
-        for (int i = 0; i < queues.length; i++) {
-            FileLoaderPriorityQueue queue = queues[i];
-            if (queue == null) {
-                continue;
-            }
-            for (int a = 0; a < queue.allOperations.size(); a++) {
-                FileLoadOperation operation = queue.allOperations.get(a);
-                if (operation != null && operation.wasStarted() && !operation.preFinished) {
-                    count++;
-                }
-            }
-        }
-        return count;
     }
 
     public static void setMediaDirs(SparseArray<File> dirs) {
@@ -814,95 +756,6 @@ public class FileLoader extends BaseController {
         return fileName != null && loadOperationPathsUI.containsKey(fileName);
     }
 
-    public String getLoadOperationDiagnostics(final String fileName) {
-        if (TextUtils.isEmpty(fileName)) {
-            return "none (file key unavailable)";
-        }
-        if (Thread.currentThread() == Utilities.stageQueue) {
-            return getLoadOperationDiagnosticsOnStage(fileName);
-        }
-        String[] result = new String[1];
-        CountDownLatch ready = new CountDownLatch(1);
-        Utilities.stageQueue.postRunnable(() -> {
-            try {
-                result[0] = getLoadOperationDiagnosticsOnStage(fileName);
-            } finally {
-                ready.countDown();
-            }
-        });
-        try {
-            if (ready.await(750, TimeUnit.MILLISECONDS)) {
-                return result[0];
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        return "snapshot_timeout";
-    }
-
-    private String getLoadOperationDiagnosticsOnStage(String fileName) {
-        FileLoadOperation operation = loadOperationPaths.get(fileName);
-        if (operation != null) {
-            try {
-                return operation.getDiagnosticSnapshot("active");
-            } catch (Throwable e) {
-                FileLog.e(e);
-            }
-        }
-        synchronized (recentLoadDiagnostics) {
-            String snapshot = recentLoadDiagnostics.get(fileName);
-            return snapshot != null ? snapshot : "none (no active or recent operation)";
-        }
-    }
-
-    public int getLoadOperationDatacenterId(final String fileName) {
-        if (TextUtils.isEmpty(fileName)) {
-            return 0;
-        }
-        if (Thread.currentThread() == Utilities.stageQueue) {
-            FileLoadOperation operation = loadOperationPaths.get(fileName);
-            return operation != null ? operation.getDiagnosticDatacenterId() : 0;
-        }
-        int[] result = new int[1];
-        CountDownLatch ready = new CountDownLatch(1);
-        Utilities.stageQueue.postRunnable(() -> {
-            try {
-                FileLoadOperation operation = loadOperationPaths.get(fileName);
-                result[0] = operation != null ? operation.getDiagnosticDatacenterId() : 0;
-            } finally {
-                ready.countDown();
-            }
-        });
-        try {
-            ready.await(750, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        return result[0];
-    }
-
-    private void rememberLoadDiagnostic(String fileName, FileLoadOperation operation, String event) {
-        if (TextUtils.isEmpty(fileName) || operation == null) {
-            return;
-        }
-        try {
-            synchronized (recentLoadDiagnostics) {
-                recentLoadDiagnostics.put(fileName, operation.getDiagnosticSnapshot(event));
-            }
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
-    }
-
-    private void rememberLoadDiagnostic(String fileName, String snapshot) {
-        if (TextUtils.isEmpty(fileName) || TextUtils.isEmpty(snapshot)) {
-            return;
-        }
-        synchronized (recentLoadDiagnostics) {
-            recentLoadDiagnostics.put(fileName, snapshot);
-        }
-    }
-
     public float getBufferedProgressFromPosition(final float position, final String fileName) {
         if (TextUtils.isEmpty(fileName)) {
             return 0;
@@ -977,69 +830,24 @@ public class FileLoader extends BaseController {
     }
 
 
-    private boolean isInvalidAttachFileName(String fileName) {
-        return TextUtils.isEmpty(fileName) || fileName.contains("" + Integer.MIN_VALUE) || fileName.startsWith("0_0");
-    }
-
-    private boolean failInvalidFileLoad(String fileName, TLRPC.Document document, SecureDocument secureDocument, WebFile webDocument, TLRPC.TL_fileLocationToBeDeprecated location, ImageLocation imageLocation, Object parentObject, int priority, int cacheType) {
-        if (!isInvalidAttachFileName(fileName)) {
+    /** ZaStoGram: a file without a name or a hash is reported as failed instead of loading for ever. */
+    private boolean failInvalidFileLoad(String fileName, TLRPC.Document document, SecureDocument secureDocument, WebFile webDocument, TLRPC.TL_fileLocationToBeDeprecated location, ImageLocation imageLocation, Object parentObject) {
+        if (!LoadDiagnostics.isInvalidName(fileName)) {
             return false;
         }
-        String safeFileName = fileName != null ? fileName : "";
-        if (!TextUtils.isEmpty(safeFileName)) {
-            loadOperationPathsUI.remove(safeFileName);
-            loadOperationPaths.remove(safeFileName);
+        final String name = fileName != null ? fileName : "";
+        if (!TextUtils.isEmpty(name)) {
+            loadOperationPathsUI.remove(name);
+            loadOperationPaths.remove(name);
         }
-        if (document != null && safeFileName.startsWith("0_0")) {
-            FileLog.e("file_loader_missing_hash document=" + safeDocInfo(document)
-                    + " location=" + safeLocationInfo(secureDocument, webDocument, location, imageLocation)
-                    + " requestClass=" + classifyProxyWarmupRequest(document, webDocument, imageLocation, parentObject, priority, cacheType));
-        } else {
-            FileLog.e("file_loader_invalid_location fileName=" + safeFileName
-                    + " document=" + safeDocInfo(document)
-                    + " location=" + safeLocationInfo(secureDocument, webDocument, location, imageLocation)
-                    + " requestClass=" + classifyProxyWarmupRequest(document, webDocument, imageLocation, parentObject, priority, cacheType));
-        }
-        rememberLoadDiagnostic(safeFileName, "event: invalid_location\nfile_key: " + safeFileName + "\nlast_error: invalid media location");
+        loadDiagnostics.onInvalidLocation(name, document, secureDocument, webDocument, location, imageLocation);
         if (delegate != null) {
-            delegate.fileDidFailedLoad(safeFileName, ERROR_INVALID_LOCATION);
+            delegate.fileDidFailedLoad(name, LoadDiagnostics.ERROR_INVALID_LOCATION);
         }
-        if (document != null && parentObject instanceof MessageObject) {
-            MessageObject messageObject = (MessageObject) parentObject;
-            if (messageObject.getDocument() != null) {
-                getDownloadController().onDownloadFail(messageObject, ERROR_INVALID_LOCATION);
-            }
+        if (document != null && parentObject instanceof MessageObject && ((MessageObject) parentObject).getDocument() != null) {
+            getDownloadController().onDownloadFail((MessageObject) parentObject, LoadDiagnostics.ERROR_INVALID_LOCATION);
         }
         return true;
-    }
-
-    private String safeDocInfo(TLRPC.Document document) {
-        if (document == null) {
-            return "null";
-        }
-        String documentName = getDocumentFileName(document);
-        return "{class=" + document.getClass().getSimpleName()
-                + " id=" + document.id
-                + " dc=" + document.dc_id
-                + " size=" + document.size
-                + " mime=" + document.mime_type
-                + " name=" + (documentName != null ? documentName : "")
-                + " accessHashSet=" + (document.access_hash != 0)
-                + " fileReferenceBytes=" + (document.file_reference != null ? document.file_reference.length : -1)
-                + "}";
-    }
-
-    private String safeLocationInfo(SecureDocument secureDocument, WebFile webDocument, TLRPC.TL_fileLocationToBeDeprecated location, ImageLocation imageLocation) {
-        if (location != null) {
-            return "{type=fileLocation dc=" + location.dc_id + " volume=" + location.volume_id + " local=" + location.local_id + "}";
-        } else if (secureDocument != null && secureDocument.secureFile != null) {
-            return "{type=secureDocument dc=" + secureDocument.secureFile.dc_id + " id=" + secureDocument.secureFile.id + "}";
-        } else if (webDocument != null) {
-            return "{type=webDocument urlHash=" + Utilities.MD5(webDocument.url) + " size=" + webDocument.size + "}";
-        } else if (imageLocation != null) {
-            return "{type=imageLocation dc=" + imageLocation.dc_id + " documentId=" + imageLocation.documentId + " photoId=" + imageLocation.photoId + " size=" + imageLocation.currentSize + " imageType=" + imageLocation.imageType + "}";
-        }
-        return "null";
     }
 
     private FileLoadOperation loadFileInternal(final TLRPC.Document document, final SecureDocument secureDocument, final WebFile webDocument, TLRPC.TL_fileLocationToBeDeprecated location, final ImageLocation imageLocation, Object parentObject, final String locationExt, final long locationSize, int priority, FileLoadOperationStream stream, final long streamOffset, boolean streamPriority, final int cacheType) {
@@ -1055,10 +863,10 @@ public class FileLoader extends BaseController {
         } else {
             fileName = null;
         }
-        if (failInvalidFileLoad(fileName, document, secureDocument, webDocument, location, imageLocation, parentObject, priority, cacheType)) {
+        if (failInvalidFileLoad(fileName, document, secureDocument, webDocument, location, imageLocation, parentObject)) {
             return null;
         }
-        if (cacheType != 10 && !isInvalidAttachFileName(fileName)) {
+        if (cacheType != 10 && !LoadDiagnostics.isInvalidName(fileName)) {
             loadOperationPathsUI.put(fileName, new LoadOperationUIObject());
         }
 
@@ -1221,7 +1029,7 @@ public class FileLoader extends BaseController {
 
             @Override
             public void didFinishLoadingFile(FileLoadOperation operation, File finalFile) {
-                rememberLoadDiagnostic(fileName, operation, "finished");
+                loadDiagnostics.onFinished(fileName, operation);
                 if (!operation.isPreloadVideoOperation() && operation.isPreloadFinished()) {
                     checkDownloadQueue(operation, operation.getQueue(), 0);
                     return;
@@ -1249,7 +1057,7 @@ public class FileLoader extends BaseController {
 
             @Override
             public void didFailedLoadingFile(FileLoadOperation operation, int reason) {
-                rememberLoadDiagnostic(fileName, operation, "failed(reason=" + reason + ")");
+                loadDiagnostics.onFailed(fileName, operation, reason);
                 loadOperationPathsUI.remove(fileName);
                 checkDownloadQueue(operation, operation.getQueue());
                 if (delegate != null) {
@@ -1288,7 +1096,6 @@ public class FileLoader extends BaseController {
         operation.setDelegate(fileLoadOperationDelegate);
 
         loadOperationPaths.put(finalFileName, operation);
-        rememberLoadDiagnostic(finalFileName, operation, "created");
         operation.setPriority(priority);
         if (stream == null) {
             stream = FileStreamLoadOperation.allStreams.get(documentId);
@@ -1384,64 +1191,13 @@ public class FileLoader extends BaseController {
         } else {
             fileName = null;
         }
-        if (cacheType != 10 && !isInvalidAttachFileName(fileName)) {
+        Runnable runnable = proxyWarmup.delayable(() -> loadFileInternal(document, secureDocument, webDocument, location, imageLocation, parentObject, locationExt, locationSize, priority, null, 0, false, cacheType), document, webDocument, imageLocation, parentObject, priority, cacheType);
+        if (cacheType != 10 && !LoadDiagnostics.isInvalidName(fileName)) {
             LoadOperationUIObject uiObject = new FileLoader.LoadOperationUIObject();
+            uiObject.loadInternalRunnable = runnable;
             loadOperationPathsUI.put(fileName, uiObject);
         }
-        final Runnable[] runnableRef = new Runnable[1];
-        runnableRef[0] = () -> {
-            if (maybeDelayProxyStartupLoadFile(document, webDocument, imageLocation, parentObject, priority, cacheType, runnableRef[0])) {
-                return;
-            }
-            loadFileInternal(document, secureDocument, webDocument, location, imageLocation, parentObject, locationExt, locationSize, priority, null, 0, false, cacheType);
-        };
-        if (cacheType != 10 && !isInvalidAttachFileName(fileName)) {
-            LoadOperationUIObject uiObject = loadOperationPathsUI.get(fileName);
-            if (uiObject != null) {
-                uiObject.loadInternalRunnable = runnableRef[0];
-            }
-        }
-        fileLoaderQueue.postRunnable(runnableRef[0]);
-    }
-
-    private boolean maybeDelayProxyStartupLoadFile(final TLRPC.Document document, final WebFile webDocument, final ImageLocation imageLocation, final Object parentObject, final int priority, final int cacheType, final Runnable runnable) {
-        ProxyWarmupGate.NetworkRequestClass requestClass = classifyProxyWarmupRequest(document, webDocument, imageLocation, parentObject, priority, cacheType);
-        if (requestClass == ProxyWarmupGate.NetworkRequestClass.MEDIA_VISIBLE) {
-            return false;
-        }
-        return ProxyWarmupGate.delayNetworkHeavyOperationIfNeeded(currentAccount, 0, requestClass, runnable, (operation, delay) -> fileLoaderQueue.postRunnable(operation, delay));
-    }
-
-    private ProxyWarmupGate.NetworkRequestClass classifyProxyWarmupRequest(final TLRPC.Document document, final WebFile webDocument, final ImageLocation imageLocation, final Object parentObject, final int priority, final int cacheType) {
-        if (parentObject instanceof TL_stories.StoryItem && priority <= PRIORITY_LOW) {
-            return ProxyWarmupGate.NetworkRequestClass.STORIES_PREFETCH;
-        }
-        if (isStickerProxyWarmupRequest(document, imageLocation)) {
-            return ProxyWarmupGate.NetworkRequestClass.STICKER_PREFETCH;
-        }
-        if (cacheType == PRELOAD_CACHE_TYPE || webDocument != null && priority <= PRIORITY_LOW) {
-            return ProxyWarmupGate.NetworkRequestClass.MEDIA_PREFETCH;
-        }
-        return ProxyWarmupGate.NetworkRequestClass.MEDIA_VISIBLE;
-    }
-
-    private boolean isStickerProxyWarmupRequest(final TLRPC.Document document, final ImageLocation imageLocation) {
-        if (imageLocation != null) {
-            if (imageLocation.stickerSet != null
-                    || imageLocation.imageType == IMAGE_TYPE_LOTTIE
-                    || imageLocation.imageType == IMAGE_TYPE_SVG
-                    || imageLocation.imageType == IMAGE_TYPE_SVG_WHITE) {
-                return true;
-            }
-            if (imageLocation.document != null) {
-                return isStickerProxyWarmupRequest(imageLocation.document, null);
-            }
-        }
-        return document != null
-                && ("application/x-tgsticker".equals(document.mime_type)
-                || "application/x-tgwallpattern".equals(document.mime_type)
-                || MessageObject.isAnimatedStickerDocument(document, true)
-                || MessageObject.isVideoSticker(document));
+        fileLoaderQueue.postRunnable(runnable);
     }
 
     // Holds the stream open for a player that is about to be created, so the first requests

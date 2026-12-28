@@ -8902,38 +8902,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             parentActivity.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
             return;
         }
-        Bitmap bitmap = getCurrentVideoFrameBitmap();
-        if (bitmap == null) {
-            BulletinFactory.of(containerView, resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.UnknownError)).show();
-            return;
-        }
-        MediaController.saveBitmapToGallery(bitmap, parentActivity, uri -> {
-            if (uri != null) {
-                BulletinFactory.createSaveToGalleryBulletin(containerView, false, 0xf9222222, 0xffffffff).show();
-            } else {
-                BulletinFactory.of(containerView, resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.UnknownError)).show();
-            }
-        });
+        org.telegram.zastogram.media.MediaSave.frameToGallery(parentActivity, videoTextureView, usedSurfaceView ? videoSurfaceView : null,
+            () -> BulletinFactory.createSaveToGalleryBulletin(containerView, false, 0xf9222222, 0xffffffff).show(),
+            () -> BulletinFactory.of(containerView, resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.UnknownError)).show());
     }
 
-    private Bitmap getCurrentVideoFrameBitmap() {
-        try {
-            if (videoTextureView != null && videoTextureView.isAvailable() && videoTextureView.getWidth() > 0 && videoTextureView.getHeight() > 0) {
-                Bitmap bitmap = videoTextureView.getBitmap();
-                if (bitmap != null && !bitmap.isRecycled()) {
-                    return bitmap;
-                }
-            }
-            if (usedSurfaceView && videoSurfaceView != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && videoSurfaceView.getWidth() > 0 && videoSurfaceView.getHeight() > 0 && videoSurfaceView.getHolder().getSurface().isValid()) {
-                Bitmap bitmap = Bitmaps.createBitmap(videoSurfaceView.getWidth(), videoSurfaceView.getHeight(), Bitmap.Config.ARGB_8888);
-                AndroidUtilities.getBitmapFromSurface(videoSurfaceView, bitmap);
-                return bitmap;
-            }
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
-        return null;
-    }
     private void captureCurrentFrame() {
         if (captureFrameAtTime == -1 || videoTextureView == null) {
             return;

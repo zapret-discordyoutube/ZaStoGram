@@ -50,6 +50,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
@@ -65,9 +67,9 @@ MT_PROXY_OPTIONS_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyOptions.h"
 TGNET_WRAPPER_CPP = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
 DEFINES_H = ROOT / "TMessagesProj/jni/tgnet/Defines.h"
 CONNECTIONS_MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
-WEB_TRANSPORT_JAVA = JAVA / "proxy/WebProxyTransport.java"
-WEB_FLOW_JAVA = JAVA / "proxy/WebProxyFlow.java"
-WEB_ENGINE_JAVA = JAVA / "proxy/WebProxyEngine.java"
+WEB_TRANSPORT_JAVA = JAVA / "utils/proxy/WebProxyTransport.java"
+WEB_FLOW_JAVA = JAVA / "utils/proxy/WebProxyFlow.java"
+WEB_ENGINE_JAVA = JAVA / "utils/proxy/WebProxyEngine.java"
 WEB_FLOW_TEST = ROOT / "Tools/web_proxy_flow_tests/WebProxyFlowTest.java"
 WEB_ENGINE_TEST = ROOT / "Tools/web_proxy_flow_tests/WebProxyEngineTest.java"
 
@@ -112,7 +114,7 @@ def check_web_bridge_bypasses_pacing(require) -> None:
             and "nativeOptions.webBridge = env->GetBooleanField(options, jclass_MtProxyOptions_webBridge) == JNI_TRUE;" in wrapper,
             "the JNI bridge must read MtProxyOptions.webBridge into native options")
 
-    socket_cpp = CONNECTION_SOCKET_CPP.read_text(encoding="utf-8")
+    socket_cpp = connection_socket()
     open_connection = method_body(socket_cpp, "void ConnectionSocket::openConnection(std::string address")
     require("stateMachine.endpointGate.webProxyBridge = proxyOptions.webBridge && !proxyAddress->empty() && !proxySecret->empty();" in open_connection,
             "openConnection must take the WEB bridge marker from the effective proxy options")
@@ -266,7 +268,7 @@ def check_carrier_aware_data_path(require) -> None:
                 and f"public static final int CLASS_{name} = {value};" in flow,
                 f"stream class {name} must be {value} on both sides of JNI")
     java_reasons = re.search(r"REASON_NAMES = \{(.*?)\};", flow, re.S)
-    socket_cpp = CONNECTION_SOCKET_CPP.read_text(encoding="utf-8")
+    socket_cpp = connection_socket()
     native_reasons = re.search(r"kWebProxyReceiveReasonNames\[\] = \{(.*?)\};", socket_cpp, re.S)
     java_list = re.findall(r'"([a-z_]+)"', java_reasons.group(1)) if java_reasons else []
     native_list = re.findall(r'"([a-z_]+)"', native_reasons.group(1)) if native_reasons else []
@@ -364,7 +366,7 @@ def run_flow_tests(require) -> None:
                 "WebProxyFlow, WebProxyEngine and their tests must compile for Java 8 without warnings:\n" + compile_result.stdout + compile_result.stderr)
         if compile_result.returncode != 0:
             return
-        for test in ("org.telegram.proxy.WebProxyFlowTest", "org.telegram.proxy.WebProxyEngineTest"):
+        for test in ("org.telegram.utils.proxy.WebProxyFlowTest", "org.telegram.utils.proxy.WebProxyEngineTest"):
             run_result = subprocess.run(
                 [java, "-ea", "-cp", out, test],
                 capture_output=True, text=True, check=False, timeout=120)
@@ -429,7 +431,7 @@ def main() -> int:
         "proxyAddress.empty() && !ConnectionsManager::getInstance(currentDatacenter->instanceNum).proxySecret.empty()) {\n            useSecret = 1;" in connection_cpp,
         "a proxied connection must be keyed by the proxy secret, not the DC secret",
     )
-    socket_cpp = CONNECTION_SOCKET_CPP.read_text(encoding="utf-8")
+    socket_cpp = connection_socket()
     require(
         "bool shouldUseWss = overrideProxyAddress.empty()\n            && manager.wssEnabled\n            && proxyAddress->empty();" in socket_cpp,
         "WSS substitution must never apply while a proxy (including the WEB bridge) is selected",

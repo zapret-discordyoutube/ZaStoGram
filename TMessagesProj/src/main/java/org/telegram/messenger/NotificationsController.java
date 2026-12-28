@@ -3492,34 +3492,6 @@ public class NotificationsController extends BaseController implements Notificat
         return true;
     }
 
-    public void deleteNotificationChannel(long dialogId, long topicId) {
-        deleteNotificationChannel(dialogId, topicId, -1);
-    }
-
-    private void deleteStoredNotificationChannels(SharedPreferences preferences, SharedPreferences.Editor editor, String baseKey, String excludedPrefix) {
-        Map<String, ?> values = preferences.getAll();
-        for (Map.Entry<String, ?> entry : values.entrySet()) {
-            String key = entry.getKey();
-            boolean matchesBase = key.equals(baseKey) || key.startsWith(baseKey + "_");
-            boolean excluded = excludedPrefix != null && key.startsWith(excludedPrefix);
-            if (key.endsWith("_s") || !matchesBase || excluded) {
-                continue;
-            }
-            editor.remove(key).remove(key + "_s");
-            Object value = entry.getValue();
-            if (value instanceof String) {
-                try {
-                    systemNotificationManager.deleteNotificationChannel((String) value);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("delete stored notification channel " + value + " for " + key);
-                }
-            }
-        }
-    }
-
     private void deleteNotificationChannelInternal(long dialogId, long topicId, int what) {
         if (Build.VERSION.SDK_INT < 26) {
             return;
@@ -3528,24 +3500,28 @@ public class NotificationsController extends BaseController implements Notificat
             SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
             SharedPreferences.Editor editor = preferences.edit();
             if (what == 0 || what == -1) {
-                deleteStoredNotificationChannels(preferences, editor, "org.telegram.key" + dialogId + "_" + topicId, null);
+                org.telegram.zastogram.app.StoredChannels.delete(systemNotificationManager, preferences, editor, "org.telegram.key" + dialogId + "_" + topicId, null);
                 String legacyKey = "org.telegram.key" + dialogId;
                 if (topicId != 0) {
                     legacyKey += ".topic" + topicId;
                 }
-                deleteStoredNotificationChannels(preferences, editor, legacyKey, legacyKey + "_");
+                org.telegram.zastogram.app.StoredChannels.delete(systemNotificationManager, preferences, editor, legacyKey, legacyKey + "_");
             }
             if (what == 1 || what == -1) {
-                deleteStoredNotificationChannels(preferences, editor, "org.telegram.keyia" + dialogId + "_" + topicId, null);
+                org.telegram.zastogram.app.StoredChannels.delete(systemNotificationManager, preferences, editor, "org.telegram.keyia" + dialogId + "_" + topicId, null);
                 if (topicId == 0) {
                     String legacyKey = "org.telegram.keyia" + dialogId;
-                    deleteStoredNotificationChannels(preferences, editor, legacyKey, legacyKey + "_");
+                    org.telegram.zastogram.app.StoredChannels.delete(systemNotificationManager, preferences, editor, legacyKey, legacyKey + "_");
                 }
             }
             editor.commit();
         } catch (Exception e) {
             FileLog.e(e);
         }
+    }
+
+    public void deleteNotificationChannel(long dialogId, long topicId) {
+        deleteNotificationChannel(dialogId, topicId, -1);
     }
 
     public void deleteNotificationChannel(long dialogId, long topicId, int what) {
@@ -3579,7 +3555,7 @@ public class NotificationsController extends BaseController implements Notificat
                 } else {
                     baseKey = "private";
                 }
-                deleteStoredNotificationChannels(preferences, editor, baseKey, baseKey + "_ia");
+                org.telegram.zastogram.app.StoredChannels.delete(systemNotificationManager, preferences, editor, baseKey, baseKey + "_ia");
             }
 
             if (what == 1 || what == -1) {
@@ -3595,7 +3571,7 @@ public class NotificationsController extends BaseController implements Notificat
                 } else {
                     baseKey = "private_ia";
                 }
-                deleteStoredNotificationChannels(preferences, editor, baseKey, null);
+                org.telegram.zastogram.app.StoredChannels.delete(systemNotificationManager, preferences, editor, baseKey, null);
             }
             String overwriteKey;
             if (type == TYPE_CHANNEL) {
@@ -3633,7 +3609,7 @@ public class NotificationsController extends BaseController implements Notificat
                 Map<String, ?> values = preferences.getAll();
                 SharedPreferences.Editor editor = preferences.edit();
                 for (String baseKey : new String[]{"channels", "groups", "private", "stories", "reactions"}) {
-                    deleteStoredNotificationChannels(preferences, editor, baseKey, null);
+                    org.telegram.zastogram.app.StoredChannels.delete(systemNotificationManager, preferences, editor, baseKey, null);
                 }
                 for (Map.Entry<String, ?> entry : values.entrySet()) {
                     String key = entry.getKey();

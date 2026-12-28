@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
@@ -44,7 +46,7 @@ def write_markers(directory: Path, body: str) -> Path:
 def main() -> int:
     collector = COLLECTOR.read_text(encoding="utf-8", errors="replace")
     readme = README.read_text(encoding="utf-8", errors="replace")
-    socket = SOCKET.read_text(encoding="utf-8", errors="replace")
+    socket = connection_socket()
     socket_header = SOCKET_HEADER.read_text(encoding="utf-8", errors="replace")
     publisher_header = PUBLISHER_HEADER.read_text(encoding="utf-8", errors="replace")
     publisher_cpp = PUBLISHER_CPP.read_text(encoding="utf-8", errors="replace")

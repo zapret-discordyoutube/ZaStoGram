@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connections_manager, connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
@@ -200,12 +202,12 @@ def main() -> int:
     health = read(MESSENGER / "ProxyHealthStore.java")
     rotation = read(MESSENGER / "ProxyRotationController.java")
     rotation_engine = read(MESSENGER / "ProxyRotationEngine.java")
-    connections_java = read(TGNET_JAVA / "ConnectionsManager.java")
+    connections_java = connections_manager()
     defines = read(TGNET / "Defines.h")
     wrapper = read(JNI / "TgNetWrapper.cpp")
     connection = read(TGNET / "Connection.cpp")
     socket_h = read(TGNET / "ConnectionSocket.h")
-    socket_cpp = read(TGNET / "ConnectionSocket.cpp")
+    socket_cpp = connection_socket()
     all_checks = read(ROOT / "Tools/check_mtproxy_all.py")
     verifier = read(ROOT / "Tools/verify_mtproxy_runtime_logs.py")
     strings = read(ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml")

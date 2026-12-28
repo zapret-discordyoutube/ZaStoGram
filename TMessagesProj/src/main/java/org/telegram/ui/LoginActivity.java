@@ -141,7 +141,6 @@ import org.telegram.messenger.SRPHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
-import org.telegram.proxy.ProxyWssFallback;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.SerializedData;
@@ -1203,56 +1202,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), text);
     }
 
-    private static String loginConnectionStateName(int state) {
-        switch (state) {
-            case ConnectionsManager.ConnectionStateConnecting:
-                return "connecting";
-            case ConnectionsManager.ConnectionStateWaitingForNetwork:
-                return "waiting_for_network";
-            case ConnectionsManager.ConnectionStateConnected:
-                return "connected";
-            case ConnectionsManager.ConnectionStateConnectingToProxy:
-                return "connecting_to_proxy";
-            case ConnectionsManager.ConnectionStateUpdating:
-                return "updating";
-            default:
-                return "unknown_" + state;
-        }
-    }
-
-    /**
-     * One-line snapshot of how this install reaches Telegram: connection state,
-     * datacenter and which transport (proxy, WSS, VPN) is active. It is shown
-     * with login failures so that a tester can report what the login screen
-     * was doing instead of only "it does not log in".
-     */
-    private String buildLoginConnectionDiagnostics(boolean full) {
-        final StringBuilder sb = new StringBuilder();
-        try {
-            final ConnectionsManager connectionsManager = getConnectionsManager();
-            sb.append("state=").append(loginConnectionStateName(connectionsManager.getConnectionState()));
-            sb.append("; dc=").append(connectionsManager.getCurrentDatacenterId());
-            String proxy = "none";
-            final SharedConfig.ProxyInfo proxyInfo = SharedConfig.currentProxy;
-            if (SharedConfig.isProxyEnabled() && proxyInfo != null && proxyInfo.settings != null) {
-                proxy = proxyInfo.isWebProxy() ? "web" : TextUtils.isEmpty(proxyInfo.settings.getSecret()) ? "socks5" : "mtproxy";
-                if (ProxyWssFallback.isEngaged()) {
-                    proxy += "(wss_fallback)";
-                }
-            }
-            sb.append("; proxy=").append(proxy);
-            sb.append("; wss=").append(ConnectionsManager.isWssTransportActive() ? "on" : SharedConfig.wssTransportEnabled ? "suspended" : "off");
-            if (full) {
-                sb.append("; vpn=").append(org.telegram.zastogram.app.NetworkWatch.isVpnActive() ? "yes" : "no");
-                sb.append("; network=").append(ApplicationLoader.isNetworkOnline() ? "online" : "offline");
-                sb.append("; build=").append(BuildVars.BUILD_VERSION_STRING);
-            }
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
-        return sb.toString();
-    }
-
     /**
      * Terminal login failure: restores the phone form and shows the reason
      * together with the connection snapshot, which can be copied for support.
@@ -1262,7 +1211,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (getParentActivity() == null || getParentActivity().isFinishing()) {
             return;
         }
-        final String diagnostics = buildLoginConnectionDiagnostics(true);
+        final String diagnostics = org.telegram.zastogram.app.LoginDiagnostics.describe(currentAccount, true);
         final String full = TextUtils.isEmpty(diagnostics) ? text : text + "\n\n" + diagnostics;
         FileLog.e("phone_login failure " + diagnostics + " text=" + text);
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
@@ -2899,7 +2848,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 // connection is doing instead of leaving a silent spinner.
                 BulletinFactory.of(LoginActivity.this).createSimpleBulletin(
                         R.raw.info,
-                        formatString(R.string.LoginCodeRequestSlow, buildLoginConnectionDiagnostics(false))).show();
+                        formatString(R.string.LoginCodeRequestSlow, org.telegram.zastogram.app.LoginDiagnostics.describe(currentAccount, false))).show();
             };
             AndroidUtilities.runOnUIThread(phoneCodeRequestHint, PHONE_CODE_REQUEST_HINT_MS);
         }

@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import sys
 
+from zasto_sources import CONNECTION_SOCKET_CPP
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
@@ -11,7 +13,7 @@ PROXY_LIST = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivi
 WRAPPER_CPP = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
 MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
 MANAGER_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+SOCKET_CPP = CONNECTION_SOCKET_CPP
 SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
 MACHINE_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
 SHAPER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyDataPathShaper.cpp"

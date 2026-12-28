@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connections_manager, connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
@@ -210,13 +212,13 @@ def main() -> int:
     diagnostics = read(MESSENGER / "ProxyCheckDiagnostics.java")
     scheduler = read(MESSENGER / "ProxyCheckScheduler.java")
     rotation = read(ROTATION)
-    java_connections = read(TGNET_JAVA)
+    java_connections = connections_manager()
     wrapper = read(JNI / "TgNetWrapper.cpp")
     defines = read(TGNET / "Defines.h")
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")
     socket_h = read(TGNET / "ConnectionSocket.h")
-    socket_cpp = read(TGNET / "ConnectionSocket.cpp")
+    socket_cpp = connection_socket()
     connection_h = read(TGNET / "Connection.h")
     connection_cpp = read(TGNET / "Connection.cpp")
     endpoint_policy_h = read(TGNET.parent / "mtproxy/MtProxyEndpointPolicy.h")

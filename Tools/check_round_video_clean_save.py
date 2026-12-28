@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CHAT = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
-MEDIA = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java"
+MEDIA = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/media/CleanRoundVideo.java"
 STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
@@ -21,9 +21,9 @@ def main():
 
     require(chat, "OPTION_SAVE_CLEAN_ROUND_VIDEO", "round-video clean-save menu option")
     require(chat, "selectedObject.isRoundVideo()", "round-video menu guard")
-    require(chat, "MediaController.saveCleanRoundVideo(", "round-video clean-save handler")
-    require(media, "saveCleanRoundVideo(", "clean round-video export entrypoint")
-    require(media, "ROUND_VIDEO_CLEAN_CROP_RATIO", "safe center crop ratio")
+    require(chat, "CleanRoundVideo.save(", "round-video clean-save handler")
+    require(media, "public static void save(", "clean round-video export entrypoint")
+    require(media, "CROP_RATIO", "safe center crop ratio")
     require(media, "MediaCodecVideoConvertor.ConvertVideoParams.of(", "real video transcode path")
     require(strings, 'name="SaveCleanRoundVideo"', "English clean-save string")
     require(strings_ru, 'name="SaveCleanRoundVideo"', "Russian clean-save string")

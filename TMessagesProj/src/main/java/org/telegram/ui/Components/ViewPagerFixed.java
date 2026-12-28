@@ -2298,7 +2298,7 @@ public class ViewPagerFixed extends FrameLayout {
                         req.order.add(filters.get(a).id);
                     }
                 }
-                MessagesController.getInstance(UserConfig.selectedAccount).saveLocalFoldersOrder();
+                org.telegram.messenger.ZsgFoldersInList.saveOrder(MessagesController.getInstance(UserConfig.selectedAccount));
                 ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> {
 
                 });

@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
@@ -213,7 +215,7 @@ def main() -> int:
     failures: list[str] = []
     coordinator_h = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.h")
     coordinator_cpp = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.cpp")
-    socket_cpp = read(TGNET / "ConnectionSocket.cpp")
+    socket_cpp = connection_socket()
     socket_h = read(TGNET / "ConnectionSocket.h")
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")

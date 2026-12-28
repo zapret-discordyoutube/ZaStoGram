@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connections_manager
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CONNECTIONS = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
@@ -22,7 +24,7 @@ def require(condition: bool, message: str, failures: list[str]) -> None:
 def main() -> int:
     failures: list[str] = []
     connections = read(CONNECTIONS)
-    java_connections = read(JAVA_CONNECTIONS)
+    java_connections = connections_manager()
     tlrpc = read(TLRPC)
     mtproxy_all = read(MTPROXY_ALL)
 

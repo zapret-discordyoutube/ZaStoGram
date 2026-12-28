@@ -645,6 +645,10 @@ public class FileLog {
         if (!BuildVars.LOGS_ENABLED) {
             return;
         }
+        if (message != null && message.startsWith("FileStreamLoadOperation ")) { // ZaStoGram: the life of a video stream is not an error
+            d(message);
+            return;
+        }
         ensureInitied();
         Log.e(tag, message);
         writeLogLine("E", message);
@@ -761,7 +765,7 @@ public class FileLog {
     }
 
     public static void d(final String message) {
-        if (!BuildVars.LOGS_ENABLED) {
+        if (!BuildVars.LOGS_ENABLED || message != null && message.startsWith("get file path ")) { // ZaStoGram: one per every picture shown
             return;
         }
         ensureInitied();

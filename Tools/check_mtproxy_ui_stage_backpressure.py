@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connections_manager
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
@@ -32,12 +34,12 @@ def require(condition: bool, message: str, failures: list[str]) -> None:
 
 
 def main() -> int:
-    source = CONNECTIONS.read_text(encoding="utf-8", errors="replace")
+    source = connections_manager()
     callback = method_body(
         source,
         "public static void onProxyConnectionStageChanged(final int currentAccount, final String diagnostic, final String endpointKey, final String probeKey, final String origin, final String socketRole, final int activationGeneration, final int suggestedHoldMs)",
     )
-    enqueue = method_body(source, "private static void enqueueProxyConnectionStage(ProxyConnectionEvent event)")
+    enqueue = method_body(source, "public static void enqueueProxyConnectionStage(ProxyConnectionEvent event)")
     key = method_body(source, "private static String proxyStageEventKey(ProxyConnectionEvent event)")
     drain = method_body(source, "private static void drainProxyConnectionStages()")
     process = method_body(source, "private static void processProxyConnectionStage(ProxyConnectionEvent event)")

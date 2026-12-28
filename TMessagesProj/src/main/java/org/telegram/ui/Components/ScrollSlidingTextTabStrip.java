@@ -458,6 +458,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     private final AnimatedFloat left = new AnimatedFloat(this, 420, CubicBezierInterpolator.EASE_OUT_QUINT);
     private final AnimatedFloat open = new AnimatedFloat(this, 420, CubicBezierInterpolator.EASE_OUT_QUINT);
 
+    private boolean rectWasAnimating;
     private void checkBoundsAndClipping() {
         final float rectT = this.rectT.set(1f);
         rect.set(getPaddingLeft(), 0, getMeasuredWidth() - getPaddingRight(), getMeasuredHeight());
@@ -707,9 +708,11 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
         if (backgroundDrawable != null) {
-            if (rectT.set(1f) < 1) {
+            final boolean rectAnimating = rectT.set(1f) < 1;
+            if (rectAnimating || rectWasAnimating) { // ZaStoGram: the last step too, or a slow display keeps the strip cut
                 checkBoundsAndClipping();
             }
+            rectWasAnimating = rectAnimating;
             canvas.translate(getScrollX(), 0);
             backgroundDrawable.setShadowAlpha(this.open.set(isOpen));
             backgroundDrawable.draw(canvas);

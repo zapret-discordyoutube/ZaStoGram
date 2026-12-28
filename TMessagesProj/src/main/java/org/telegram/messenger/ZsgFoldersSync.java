@@ -103,7 +103,7 @@ public class ZsgFoldersSync extends BaseController {
         }
         started = true;
         ZsgFolders.getInstance(currentAccount).load();
-        getMessagesController().applyLocalFolders();
+        ZsgFoldersInList.apply(getMessagesController());
         schedule(START_DELAY);
     }
 

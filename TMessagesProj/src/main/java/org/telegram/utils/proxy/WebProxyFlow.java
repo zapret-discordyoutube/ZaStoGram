@@ -1,4 +1,4 @@
-package org.telegram.proxy;
+package org.telegram.utils.proxy;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;

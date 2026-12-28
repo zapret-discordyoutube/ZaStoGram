@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
+
+from zasto_sources import connections_manager, CONNECTION_SOCKET_CPP
 import re
 import sys
 
@@ -28,7 +30,7 @@ FILES = {
     "values_ru": ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml",
     "defines": ROOT / "TMessagesProj/jni/tgnet/Defines.h",
     "wrapper": ROOT / "TMessagesProj/jni/TgNetWrapper.cpp",
-    "socket": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp",
+    "socket": CONNECTION_SOCKET_CPP,
     "socket_h": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h",
     "collector": ROOT / "Tools/collect_mtproxy_logs.ps1",
     "scheduler": ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckScheduler.java",
@@ -38,6 +40,8 @@ LIVE_PHASES = sorted(java_visible_live_phases() & native_phase_names())
 
 
 def text(name: str) -> str:
+    if name == "connections_java":
+        return connections_manager()
     return FILES[name].read_text(encoding="utf-8", errors="replace")
 
 

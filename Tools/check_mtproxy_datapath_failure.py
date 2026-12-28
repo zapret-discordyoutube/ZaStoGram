@@ -4,6 +4,8 @@ import sys
 
 from mtproxy_phase_contract import ENDPOINT_EXACT, phases
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,7 +31,7 @@ def slice_between(text: str, start: str, end: str) -> str:
 
 def main() -> int:
     failures: list[str] = []
-    socket = read("TMessagesProj/jni/tgnet/ConnectionSocket.cpp")
+    socket = connection_socket()
     socket_h = read("TMessagesProj/jni/tgnet/ConnectionSocket.h")
     machine_h = read("TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h")
     connection = read("TMessagesProj/jni/tgnet/Connection.cpp")

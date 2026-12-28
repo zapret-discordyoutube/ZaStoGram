@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SOCKET = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
@@ -38,7 +40,7 @@ def slice_from(source: str, start: str) -> str:
 
 
 def main() -> None:
-    socket = read(SOCKET)
+    socket = connection_socket()
     scheduler = read(SCHEDULER)
     scheduler_header = read(SCHEDULER_HEADER)
     connection = read(CONNECTION)

@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import sys
 
+from zasto_sources import connections_manager, connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
@@ -62,7 +64,7 @@ def main() -> int:
     runtime = read(MESSENGER / "ProxyRuntimeStateStore.java")
     reducer = read(MESSENGER / "ProxyEventReducer.java")
     event = read(MESSENGER / "ProxyConnectionEvent.java")
-    java_connections = read(TGNET_JAVA)
+    java_connections = connections_manager()
     proxy_scheduler = read(MESSENGER / "ProxyCheckScheduler.java")
     shared_config = read(MESSENGER / "SharedConfig.java")
     status_mirror = read(MESSENGER / "ProxyStatusMirror.java")
@@ -70,7 +72,7 @@ def main() -> int:
     proxy_settings = read(ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxySettingsActivity.java")
     android_utilities = read(MESSENGER / "AndroidUtilities.java")
     connection_socket_h = read(TGNET / "ConnectionSocket.h")
-    connection_socket_cpp = read(TGNET / "ConnectionSocket.cpp")
+    connection_socket_cpp = connection_socket()
     startup_timeline = read(TGNET.parent / "mtproxy/MtProxyStartupTimeline.cpp")
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")

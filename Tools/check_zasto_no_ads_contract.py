@@ -12,7 +12,7 @@ MESSAGES_CONTROLLER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger
 CHAT_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
 VIDEO_ADS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/video/VideoAds.java"
 DIALOGS_SEARCH_ADAPTER = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java"
-DIALOGS_ADAPTER = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsAdapter.java"
+PROMO_ROW = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/promo/PromoRow.java"
 
 
 def read(path: Path) -> str:
@@ -44,7 +44,7 @@ def main() -> int:
     chat_activity = read(CHAT_ACTIVITY)
     video_ads = read(VIDEO_ADS)
     dialogs_search_adapter = read(DIALOGS_SEARCH_ADAPTER)
-    dialogs_adapter = read(DIALOGS_ADAPTER)
+    promo_row = read(PROMO_ROW)
     failures: list[str] = []
 
     def require(condition: bool, message: str) -> None:
@@ -123,8 +123,8 @@ def main() -> int:
     )
 
     require(
-        "ZaStoPrivacy.DISABLE_ADS" in method_body(dialogs_adapter, "private ArrayList<TLRPC.Dialog> filterLegacyProxySponsorDialogs"),
-        "DialogsAdapter must remove legacy Telegram proxy sponsor dialogs while DISABLE_ADS is enabled",
+        "ZaStoPrivacy.DISABLE_ADS" in method_body(promo_row, "public ArrayList<TLRPC.Dialog> withoutPromo"),
+        "The chat list must remove legacy Telegram proxy sponsor dialogs while DISABLE_ADS is enabled",
     )
 
     if failures:

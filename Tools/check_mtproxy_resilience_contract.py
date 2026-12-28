@@ -5,6 +5,8 @@ import sys
 
 from mtproxy_phase_contract import analyzer_failure_phases, java_phase_names
 
+from zasto_sources import connections_manager, connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -62,7 +64,7 @@ def has_phase(source: str, phase: str, constants: dict[str, str]) -> bool:
 
 
 def main() -> None:
-    socket = read(SOCKET)
+    socket = connection_socket()
     endpoint_policy = read(ENDPOINT_POLICY)
     adaptive_policy = read(ADAPTIVE_POLICY)
     handshake_plan = read(HANDSHAKE_PLAN)
@@ -71,7 +73,7 @@ def main() -> None:
     data_path_shaper = read(DATA_PATH_SHAPER)
     socket_h = read(SOCKET_H)
     socket_state = socket_h + "\n" + read(MACHINE_H) + "\n" + socket
-    connections_java = read(CONNECTIONS_JAVA)
+    connections_java = connections_manager()
     proxy_list = read(PROXY_LIST)
     diagnostics = read(DIAGNOSTICS)
     scheduler = read(SCHEDULER)
@@ -129,7 +131,7 @@ def main() -> None:
         connections_java,
         "public static void onProxyConnectionStageChanged",
         "public static void onLogout",
-    )
+    ) + connections_java[connections_java.index("public final class ProxyStages"):]
     ui_notifications = slice_between(
         proxy_list,
         "public void didReceivedNotification",

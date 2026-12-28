@@ -1,4 +1,4 @@
-package org.telegram.proxy;
+package org.telegram.utils.proxy;
 
 /**
  * Plain-JVM tests of WebProxyFlow, compiled and run by

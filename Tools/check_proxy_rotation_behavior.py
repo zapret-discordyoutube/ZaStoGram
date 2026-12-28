@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connections_manager
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
@@ -305,7 +307,7 @@ def main() -> int:
     health = read(HEALTH)
     status = read(STATUS)
     scheduler = read(SCHEDULER)
-    connections = read(CONNECTIONS)
+    connections = connections_manager()
     check_all = read(CHECK_ALL)
     policy = read(MESSENGER / "ProxyPhasePolicy.java")
 

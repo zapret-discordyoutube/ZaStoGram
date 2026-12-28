@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
@@ -43,7 +45,7 @@ def main() -> int:
     failures: list[str] = []
     connection = read(CONNECTION_CPP)
     connection_h = read(CONNECTION_H)
-    socket = read(SOCKET_CPP)
+    socket = connection_socket()
     socket_h = read(SOCKET_H)
     manager = read(MANAGER_CPP)
     java = read(MANAGER_JAVA)

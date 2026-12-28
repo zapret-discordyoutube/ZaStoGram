@@ -14,6 +14,8 @@ import hashlib
 import re
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
@@ -60,7 +62,7 @@ OP_RE = re.compile(
 
 
 def main() -> int:
-    cpp = CPP.read_text(encoding="utf-8")
+    cpp = connection_socket()
     header = HDR.read_text(encoding="utf-8")
     machine_header = MACHINE_HDR.read_text(encoding="utf-8")
     connection_cpp = CONNECTION_CPP.read_text(encoding="utf-8")

@@ -62,4 +62,25 @@ public final class ZaStoDeletedStore {
 
     private ZaStoDeletedStore() {
     }
+
+    /**
+     * Restores the "deleted by sender" mark of loaded messages. Channels and secret chats number their messages
+     * themselves (key = dialogId), everything else shares one numbering (key 0).
+     */
+    static void markDeleted(MessagesController controller, long dialogId, java.util.ArrayList<MessageObject> messages) {
+        if (!ZaStoPrivacy.KEEP_DELETED || messages == null || messages.isEmpty()) {
+            return;
+        }
+        boolean ownNumbers = ChatObject.isChannel(controller.getChat(-dialogId)) || DialogObject.isEncryptedDialog(dialogId);
+        Set<Integer> deleted = get(controller.currentAccount, ownNumbers ? dialogId : 0);
+        if (deleted.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < messages.size(); i++) {
+            MessageObject message = messages.get(i);
+            if (message != null && deleted.contains(message.getId())) {
+                message.deletedBySender = true;
+            }
+        }
+    }
 }

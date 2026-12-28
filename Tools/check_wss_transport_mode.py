@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import CONNECTION_SOCKET_CPP
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
@@ -13,7 +15,7 @@ MINI_BRIDGE = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/WssMini
 WRAPPER_CPP = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
 MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
 MANAGER_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+SOCKET_CPP = CONNECTION_SOCKET_CPP
 SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
 SOCKET_STATE_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
 CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"

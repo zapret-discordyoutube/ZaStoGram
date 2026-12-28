@@ -4924,9 +4924,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position == addMemberRow) {
                 openAddMember();
             } else if (position == peerIdRow) {
-                copyPeerId();
+                org.telegram.zastogram.profile.PeerIds.copyId(this, userId, chatId, dialogId);
             } else if (position == dcIdRow) {
-                copyDcId();
+                org.telegram.zastogram.profile.PeerIds.copyDc(this, userId, chatId);
             } else if (position == usernameRow) {
                 processOnClickOrPress(position, view, x, y);
             } else if (position == linkedCommunityRow) {
@@ -8002,92 +8002,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         presentFragment(fragment);
     }
 
-    private String getPeerIdText() {
-        if (userId != 0) {
-            return Long.toString(userId);
-        }
-        if (chatId != 0) {
-            return Long.toString(chatId);
-        }
-        if (dialogId != 0) {
-            return Long.toString(Math.abs(dialogId));
-        }
-        return null;
-    }
-
-    private boolean copyPeerId() {
-        final String peerId = getPeerIdText();
-        if (TextUtils.isEmpty(peerId)) {
-            return false;
-        }
-        AndroidUtilities.addToClipboard(peerId);
-        BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PeerIdCopied), resourcesProvider).show();
-        return true;
-    }
-
-    // The API never reports another account's home DC directly. Like other
-    // forks, we take dc_id from the profile photo: avatars are stored on the
-    // owner's home DC. Accounts without an avatar keep the row hidden, except
-    // our own account, where the current datacenter is known natively.
-    private int getDcIdValue() {
-        if (userId != 0) {
-            final TLRPC.User user = getMessagesController().getUser(userId);
-            if (user != null && user.photo != null && user.photo.dc_id > 0) {
-                return user.photo.dc_id;
-            }
-            if (UserObject.isUserSelf(user)) {
-                return getConnectionsManager().getCurrentDatacenterId();
-            }
-        } else if (chatId != 0) {
-            final TLRPC.Chat chat = getMessagesController().getChat(chatId);
-            if (chat != null && chat.photo != null && chat.photo.dc_id > 0) {
-                return chat.photo.dc_id;
-            }
-        }
-        return 0;
-    }
-
-    private static String getDcName(int dcId) {
-        switch (dcId) {
-            case 1:
-                return "Miami (pluto)";
-            case 2:
-                return "Amsterdam (venus)";
-            case 3:
-                return "Miami (aurora)";
-            case 4:
-                return "Amsterdam (vesta)";
-            case 5:
-                return "Singapore (flora)";
-            default:
-                return null;
-        }
-    }
-
-    private String getDcIdText() {
-        final int dcId = getDcIdValue();
-        if (dcId <= 0) {
-            return null;
-        }
-        final String name = getDcName(dcId);
-        return name != null ? String.format(Locale.US, "DC%d, %s", dcId, name) : String.format(Locale.US, "DC%d", dcId);
-    }
-
-    private boolean copyDcId() {
-        final String dcText = getDcIdText();
-        if (TextUtils.isEmpty(dcText)) {
-            return false;
-        }
-        AndroidUtilities.addToClipboard(dcText);
-        BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.ProfileDcCopied), resourcesProvider).show();
-        return true;
-    }
-
     private boolean processOnClickOrPress(final int position, final View view, final float x, final float y) {
         if (position == peerIdRow) {
-            return copyPeerId();
+            return org.telegram.zastogram.profile.PeerIds.copyId(this, userId, chatId, dialogId);
         } else if (position == dcIdRow) {
-            return copyDcId();
+            return org.telegram.zastogram.profile.PeerIds.copyDc(this, userId, chatId);
         } else if (position == usernameRow || position == setUsernameRow) {
             final String username;
             final TLRPC.TL_username usernameObj;
@@ -11861,7 +11780,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     usernameRow = rowCount++;
                 }
                 peerIdRow = rowCount++;
-                if (getDcIdValue() > 0) {
+                if (org.telegram.zastogram.profile.PeerIds.getDc(currentAccount, userId, chatId) > 0) {
                     dcIdRow = rowCount++;
                 }
                 if (userInfo != null) {
@@ -11994,7 +11913,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             usernameRow = rowCount++;
             peerIdRow = rowCount++;
-            if (getDcIdValue() > 0) {
+            if (org.telegram.zastogram.profile.PeerIds.getDc(currentAccount, userId, chatId) > 0) {
                 dcIdRow = rowCount++;
             }
             if (actionsView == null) {
@@ -12044,7 +11963,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     infoHeaderRow = rowCount++;
                 }
                 peerIdRow = rowCount++;
-                if (getDcIdValue() > 0) {
+                if (org.telegram.zastogram.profile.PeerIds.getDc(currentAccount, userId, chatId) > 0) {
                     dcIdRow = rowCount++;
                 }
             }
@@ -14500,9 +14419,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
                         detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);
                     } else if (position == peerIdRow) {
-                        detailCell.setTextAndValue(getPeerIdText(), LocaleController.getString(R.string.PeerId), false);
+                        detailCell.setTextAndValue(org.telegram.zastogram.profile.PeerIds.getIdText(userId, chatId, dialogId), LocaleController.getString(R.string.PeerId), false);
                     } else if (position == dcIdRow) {
-                        detailCell.setTextAndValue(getDcIdText(), LocaleController.getString(R.string.ProfileDc), false);
+                        detailCell.setTextAndValue(org.telegram.zastogram.profile.PeerIds.getDcText(currentAccount, userId, chatId), LocaleController.getString(R.string.ProfileDc), false);
                     } else if (position == noteRow) {
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(userId);
                         if (userInfo == null) return;

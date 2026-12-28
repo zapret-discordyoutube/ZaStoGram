@@ -4,12 +4,14 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connections_manager
+
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 TL_PARSE_EXCEPTION = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/TLParseException.java"
 TLRPC = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java"
-FILE_STREAM = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileStreamLoadOperation.java"
+FILE_LOG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLog.java"
 RUNTIME_VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
 
@@ -77,10 +79,10 @@ def run_runtime_checks(failures: list[str]) -> None:
 
 def main() -> int:
     failures: list[str] = []
-    java_connections = read(JAVA_CONNECTIONS)
+    java_connections = connections_manager()
     tl_parse_exception = read(TL_PARSE_EXCEPTION)
     tlrpc = read(TLRPC)
-    file_stream = read(FILE_STREAM)
+    file_log = read(FILE_LOG)
     runtime_verifier = read(RUNTIME_VERIFIER)
     mtproxy_all = read(MTPROXY_ALL)
 
@@ -129,8 +131,7 @@ def main() -> int:
         failures,
     )
     require(
-        'FileLog.e("FileStreamLoadOperation ' not in file_stream
-        and 'FileLog.d("FileStreamLoadOperation ' in file_stream,
+        'message.startsWith("FileStreamLoadOperation ")' in file_log,
         "FileStreamLoadOperation open/close lifecycle logs must be debug, not E/tmessages",
         failures,
     )

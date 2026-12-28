@@ -65,7 +65,7 @@ public class ZsgFoldersUi {
             final int id = ZsgFolders.getInstance(account).create(name, parentId);
             if (id != 0) {
                 final MessagesController controller = fragment.getMessagesController();
-                controller.applyLocalFolders();
+                org.telegram.messenger.ZsgFoldersInList.apply(controller);
                 final MessagesController.DialogFilter filter = controller.dialogFiltersById.get(id);
                 if (filter != null) {
                     fragment.presentFragment(new FilterCreateActivity(filter));

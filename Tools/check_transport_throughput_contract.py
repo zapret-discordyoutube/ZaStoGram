@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import sys
 
+from zasto_sources import CONNECTION_SOCKET_CPP
+
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_LOADER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
@@ -10,7 +12,7 @@ NETWORK_WATCH = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/N
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 CHAT_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
-CONNECTION_SOCKET = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"
+CONNECTION_SOCKET = CONNECTION_SOCKET_CPP
 CONNECTIONS_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
 TRANSPORT_SOCKET = ROOT / "TMessagesProj/jni/tgnet/transport/TransportSocket.h"
 WSS_SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/wss/WssSocket.h"

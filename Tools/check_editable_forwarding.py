@@ -8,7 +8,9 @@ DRAFT = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/EditableForwa
 PREVIEW_PARAMS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/MessagePreviewParams.java"
 PREVIEW_VIEW = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Components/MessagePreviewView.java"
 CHAT_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
-SEND_HELPER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java"
+FORWARDING = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/send/EditableForwarding.java"
+MENU = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/send/EditableForwardMenu.java"
+SENDER = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/send/EditableForwardSend.java"
 STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
@@ -28,7 +30,9 @@ def main() -> int:
     params = read(PREVIEW_PARAMS)
     view = read(PREVIEW_VIEW)
     chat = read(CHAT_ACTIVITY)
-    helper = read(SEND_HELPER)
+    forwarding = read(FORWARDING)
+    menu = read(MENU)
+    sender = read(SENDER)
     strings = read(STRINGS)
     strings_ru = read(STRINGS_RU)
 
@@ -46,30 +50,24 @@ def main() -> int:
     ):
         require(token in draft, f"EditableForwardDraft must contain {token}", failures)
 
-    require("EditableForwardDraft editableForwardDraft" in params, "MessagePreviewParams must own the editable draft", failures)
-    require("enableEditableForwarding(" in params, "MessagePreviewParams must enable editable forwarding", failures)
-    require("disableEditableForwarding(" in params, "MessagePreviewParams must disable editable forwarding", failures)
-    require("rebuildForwardPreviewFromDraft(" in params, "MessagePreviewParams must rebuild forward previews from the draft", failures)
-    require("editableForwardDraft.buildPreviewMessages" in params, "Preview rebuild must use draft-built messages", failures)
+    require("editableForwarding = new org.telegram.zastogram.send.EditableForwarding(this)" in params, "MessagePreviewParams must own the editable forwarding state", failures)
+    require("editableForwarding.onForwardUpdated(forwardMessages, dialogId)" in params, "MessagePreviewParams must tell about a new list of messages", failures)
+    require("draft.buildPreviewMessages(" in forwarding, "Preview rebuild must use draft-built messages", failures)
 
-    require("EditableForwardMode" in view, "MessagePreviewView must expose editable mode UI", failures)
-    require("EditableForwardSeparatePosts" in view, "MessagePreviewView must expose separate-posts grouping UI", failures)
-    require("showEditableForwardCaptionEditor(" in view, "MessagePreviewView must edit per-item captions", failures)
-    require("messagePreviewParams.editEditableForwardCaption" in view, "Caption editor must write through MessagePreviewParams", failures)
-    require("setGroupingMode(EditableForwardDraft.GroupingMode.SEPARATE_POSTS" in view, "Separate-posts button must set draft grouping", failures)
-    require("setGroupingMode(EditableForwardDraft.GroupingMode.ALBUM" in view, "Album button must set draft grouping", failures)
+    require("new EditableForwardMenu(" in view and ".addTo(menu)" in view, "MessagePreviewView must show the editable mode rows", failures)
+    require("EditableForwardMenu.editCaption(" in view, "MessagePreviewView must edit per-item captions", failures)
+    require("editableForwarding.rebuildPreview()" in view, "MessagePreviewView must show the draft", failures)
+    require("R.string.EditableForwardMode" in menu and "R.string.EditableForwardSeparatePosts" in menu, "The menu must expose the mode and the grouping", failures)
+    require("forwarding.editCaption(" in menu, "Caption editor must write into the draft", failures)
 
     require("EditableForwardDraft editableForwardDraft" in chat, "ChatActivity forward boundary must accept the draft", failures)
-    require("sendEditableForwardDraft(" in chat, "ChatActivity must call the dedicated editable send path", failures)
-    require("messagePreviewParams.getEditableForwardDraftForSend()" in chat, "ChatActivity must consume draft from MessagePreviewParams", failures)
+    require("EditableForwardSend.send(" in chat, "ChatActivity must call the dedicated editable send path", failures)
+    require("editableForwarding.getDraftForSend()" in chat, "ChatActivity must take the draft from the preview", failures)
 
-    require("int sendEditableForwardDraft(" in helper, "SendMessagesHelper must expose dedicated editable-copy sending", failures)
-    require("EditableForwardDraft.Item" in helper, "SendMessagesHelper must send draft items", failures)
-    require('params.put("groupId"' in helper, "Editable album sending must pass groupId through SendMessageParams", failures)
-    require('params.put("final", "1")' in helper, "Editable album sending must mark final grouped item", failures)
-    method_start = helper.find("int sendEditableForwardDraft(")
-    method_window = helper[method_start:method_start + 4000] if method_start >= 0 else ""
-    require("processForwardFromMyName(" not in method_window, "Editable path must not fall back to server-forward helper inside the dedicated method", failures)
+    require("EditableForwardDraft.Item" in sender, "The sender must send draft items", failures)
+    require('params.put("groupId"' in sender, "Editable album sending must pass groupId", failures)
+    require('params.put("final", "1")' in sender, "Editable album sending must mark final grouped item", failures)
+    require("processForwardFromMyName(" not in sender, "Editable path must not fall back to server-forward helper", failures)
 
     for name in (
         "EditableForwardMode",

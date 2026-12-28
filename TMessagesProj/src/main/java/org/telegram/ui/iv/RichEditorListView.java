@@ -387,7 +387,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         initialSelectionRows = new ArrayList<>();
         final int start = rows.size();
         // ZaStoGram: typed <details> pairs become collapsible blocks
-        flattenBlocks(rows, RichMessageConvert.blocksFromTypedText(text), quoteAuthors);
+        flattenBlocks(rows, org.telegram.zastogram.chat.TypedDetails.toBlocks(text), quoteAuthors);
         for (int i = start; i < rows.size(); i++) {
             initialSelectionRows.add(rows.get(i));
         }

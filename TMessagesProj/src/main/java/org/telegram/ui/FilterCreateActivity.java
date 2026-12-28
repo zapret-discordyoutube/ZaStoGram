@@ -1138,7 +1138,7 @@ public class FilterCreateActivity extends BaseFragment {
         }
         if (org.telegram.messenger.ZsgFolders.isLocalId(filter.id)) {
             // ZaStoGram's own folders are kept on the device (and synchronized through Saved Messages).
-            fragment.getMessagesController().saveLocalFolder(filter, newFilterName, newAlwaysShow, newPinned);
+            org.telegram.messenger.ZsgFoldersInList.save(fragment.getMessagesController(), filter, newFilterName, newAlwaysShow, newPinned);
             if (onFinish != null) {
                 onFinish.run();
             }

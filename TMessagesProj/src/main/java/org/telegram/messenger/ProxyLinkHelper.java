@@ -8,11 +8,12 @@
 
 package org.telegram.messenger;
 
+import android.app.Activity;
 import android.content.Context;
 import android.text.TextUtils;
 
-import org.telegram.proxy.ProxySettings;
-import org.telegram.proxy.WebProxyTransport;
+import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.utils.proxy.WebProxyTransport;
 
 import java.io.UnsupportedEncodingException;
 import java.net.IDN;
@@ -352,5 +353,23 @@ public final class ProxyLinkHelper {
                     .setSecret(secret)
                     .build();
         }
+    }
+
+    private static String lastClipboardAlertKey;
+
+    /** Offers to connect to a proxy copied to the clipboard, once for every link. */
+    public static boolean showClipboardAlertIfNeeded(Activity activity) {
+        ProxyLink link = firstFromClipboard(activity);
+        if (link == null) {
+            lastClipboardAlertKey = null;
+            return false;
+        }
+        String key = dedupeKey(link);
+        if (TextUtils.equals(lastClipboardAlertKey, key)) {
+            return false;
+        }
+        lastClipboardAlertKey = key;
+        AndroidUtilities.showProxyAlert(activity, link.toSettings());
+        return true;
     }
 }

@@ -4,9 +4,11 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
+CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/net/Dns.java"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
 RUNTIME_VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
 
@@ -82,6 +84,9 @@ def main() -> int:
     connections = read(CONNECTIONS)
     mtproxy_all = read(MTPROXY_ALL)
     runtime_verifier = read(RUNTIME_VERIFIER)
+    manager = read(ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java")
+    for hook in ("Dns.onRequestNewServerIpAndPort(second, currentAccount);", "Dns.getHostByName(hostName, address);", "return Dns.isHostResolveNegativeCached(hostName);"):
+        require(hook in manager, f"ConnectionsManager must hand names over to Dns: {hook}", failures)
     resolver_class = method_body(connections, "private static class ResolveHostByNameTask")
     resolver_body = method_body(resolver_class, "protected ResolvedDomain doInBackground")
     get_host_body = method_body(connections, "public static void getHostByName")
@@ -203,8 +208,8 @@ def main() -> int:
     )
     require(
         "virtual bool isHostResolveNegativeCached(std::string domain, int32_t instanceNum) = 0;" in read(ROOT / "TMessagesProj/jni/tgnet/Defines.h")
-        and "isHostResolveNegativeCached(host, instanceNum)" in read(ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp")
-        and "dns_negative_cache_hit" in read(ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp"),
+        and "isHostResolveNegativeCached(host, instanceNum)" in connection_socket()
+        and "dns_negative_cache_hit" in connection_socket(),
         "native host resolve must preflight Java negative DNS cache before publishing host_resolve_start",
         failures,
     )

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 from pathlib import Path
 
+from zasto_sources import connection_socket
+
 ROOT = Path(__file__).resolve().parents[1]
 CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
 CLASSIFICATION_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyPhaseClassification.h"
@@ -26,7 +28,7 @@ def slice_between(text: str, start: str, end: str) -> str:
 
 def main() -> None:
     connection_cpp = CONNECTION_CPP.read_text(encoding="utf-8")
-    socket_cpp = SOCKET_CPP.read_text(encoding="utf-8")
+    socket_cpp = connection_socket()
     diagnostics = DIAGNOSTICS.read_text(encoding="utf-8")
     strings = STRINGS.read_text(encoding="utf-8")
     strings_ru = STRINGS_RU.read_text(encoding="utf-8")

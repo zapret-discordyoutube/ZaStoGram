@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
@@ -24,7 +26,7 @@ def main() -> None:
     proxy_list = PROXY_LIST.read_text(encoding="utf-8", errors="replace")
     wss_cpp = WSS_CPP.read_text(encoding="utf-8", errors="replace")
     connection_cpp = CONNECTION_CPP.read_text(encoding="utf-8", errors="replace")
-    socket_cpp = SOCKET_CPP.read_text(encoding="utf-8", errors="replace")
+    socket_cpp = connection_socket()
     connections_java = CONNECTIONS_JAVA.read_text(encoding="utf-8", errors="replace")
     file_loader = FILE_LOADER.read_text(encoding="utf-8", errors="replace")
 

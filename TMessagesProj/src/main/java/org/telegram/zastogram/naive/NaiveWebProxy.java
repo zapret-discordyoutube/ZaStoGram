@@ -6,7 +6,7 @@ import androidx.webkit.WebViewFeature;
 
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.proxy.ProxySettings;
+import org.telegram.utils.proxy.ProxySettings;
 
 /**
  * Routes the app's WebViews (mini apps, in-app browser) through the selected Naive proxy.

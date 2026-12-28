@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TGNET = ROOT / "TMessagesProj/jni/tgnet"
@@ -34,7 +36,7 @@ def main() -> int:
     endpoint_recorder = read(TGNET.parent / "mtproxy/MtProxyEndpointRecorder.cpp")
     recovery_h = read(TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.h") if (TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.h").exists() else ""
     recovery_cpp = read(TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.cpp") if (TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.cpp").exists() else ""
-    socket = read(TGNET / "ConnectionSocket.cpp")
+    socket = connection_socket()
     secret_domain_cpp = read(TGNET.parent / "mtproxy/MtProxySecretDomain.cpp")
     server_flight_parser = read(TGNET.parent / "mtproxy/MtProxyServerFlightParser.cpp")
     server_flight_parser_h = read(TGNET.parent / "mtproxy/MtProxyServerFlightParser.h")

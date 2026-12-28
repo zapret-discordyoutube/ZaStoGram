@@ -72,7 +72,6 @@ import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.Bitmaps;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChannelBoostsController;
@@ -3774,42 +3773,10 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         if (currentStory.storyItem == null && currentStory.uploadingStory == null || !currentStory.isVideo() || currentStory.isLive) {
             return;
         }
-        Bitmap bitmap = captureCurrentFrameBitmap();
-        if (bitmap == null) {
-            showCurrentFrameSaveError();
-            return;
-        }
-        MediaController.saveBitmapToGallery(bitmap, getContext(), uri -> {
-            if (uri != null) {
-                BulletinFactory.createSaveToGalleryBulletin(storyContainer, false, resourcesProvider).show();
-            } else {
-                showCurrentFrameSaveError();
-            }
-        });
-    }
-
-    private Bitmap captureCurrentFrameBitmap() {
-        if (playerSharedScope == null || !playerSharedScope.firstFrameRendered) {
-            return null;
-        }
-        TextureView textureView = playerSharedScope.textureView;
-        if (textureView != null && textureView.isAvailable() && textureView.getWidth() > 0 && textureView.getHeight() > 0) {
-            Bitmap bitmap = textureView.getBitmap();
-            if (bitmap != null && !bitmap.isRecycled()) {
-                return bitmap;
-            }
-        }
-        SurfaceView surfaceView = playerSharedScope.surfaceView;
-        if (surfaceView != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && surfaceView.getWidth() > 0 && surfaceView.getHeight() > 0 && surfaceView.getHolder().getSurface().isValid()) {
-            Bitmap bitmap = Bitmaps.createBitmap(surfaceView.getWidth(), surfaceView.getHeight(), Bitmap.Config.ARGB_8888);
-            AndroidUtilities.getBitmapFromSurface(surfaceView, bitmap);
-            return bitmap;
-        }
-        return null;
-    }
-
-    private void showCurrentFrameSaveError() {
-        BulletinFactory.of(storyContainer, resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.UnknownError)).show();
+        final boolean ready = playerSharedScope != null && playerSharedScope.firstFrameRendered;
+        org.telegram.zastogram.media.MediaSave.frameToGallery(getContext(), ready ? playerSharedScope.textureView : null, ready ? playerSharedScope.surfaceView : null,
+            () -> BulletinFactory.createSaveToGalleryBulletin(storyContainer, false, resourcesProvider).show(),
+            () -> BulletinFactory.of(storyContainer, resourcesProvider).createSimpleBulletin(R.raw.error, getString(R.string.UnknownError)).show());
     }
 
     private void showDownloadAlert() {

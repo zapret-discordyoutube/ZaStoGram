@@ -93,7 +93,7 @@ checks = [
     (ROTATION, "TERMINAL_STAGE_SWITCH_DELAY_MS", "proxy rotation must accelerate fallback after terminal MTProxy startup phases"),
     (ROTATION, "NotificationCenter.proxyConnectionStageChanged", "proxy rotation must observe concrete MTProxy startup stages"),
     (ROTATION, "rotationTrigger", "proxy rotation must use reducer-confirmed rotation triggers to decide terminal phases"),
-    (JAVA_MANAGER, "ProxyRuntimeStateStore.onNativeStage(event)", "current proxy live terminal stages must update runtime endpoint backoff"),
+    (ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/net/ProxyStages.java", "ProxyRuntimeStateStore.onNativeStage(event)", "current proxy live terminal stages must update runtime endpoint backoff"),
     (ROTATION, "proxy_rotation ", "proxy rotation must emit stable diagnostics"),
     (ROTATION, "scheduled_check skipped background_disabled", "proxy rotation must not launch a full proxy-check sweep while connection is already trying"),
     (DIAGNOSTICS, "hasFreshEndpointCooldown", "proxy diagnostics must expose fresh endpoint cooldown as a rotation blocker"),

@@ -730,7 +730,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 req.order.add(filter.id);
             }
         }
-        getMessagesController().saveLocalFoldersOrder();
+        org.telegram.messenger.ZsgFoldersInList.saveOrder(getMessagesController());
         getConnectionsManager().sendRequest(req, (response, error) -> {
             if (done != null) {
                 AndroidUtilities.runOnUIThread(done);

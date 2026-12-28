@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
@@ -294,7 +296,7 @@ def main() -> int:
     engine = read(MESSENGER / "ProxyRotationEngine.java")
     policy_h = read(NATIVE.parent / "mtproxy/MtProxyEndpointPolicy.h")
     policy_cpp = read(NATIVE.parent / "mtproxy/MtProxyEndpointPolicy.cpp")
-    socket = read(NATIVE / "ConnectionSocket.cpp")
+    socket = connection_socket()
     analyzer = read(ANALYZER)
     runtime_verifier = read(RUNTIME_LOG_VERIFIER)
     all_checks = read(ROOT / "Tools/check_mtproxy_all.py")

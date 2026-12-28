@@ -19,6 +19,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ConfigurationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
@@ -85,7 +86,6 @@ import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.ZaStoAccountArchive;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
@@ -105,7 +105,6 @@ import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
-import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.FloatingDebug.FloatingDebugController;
@@ -788,19 +787,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
-        // ZaStoGram — все кастомные настройки форка в одном отдельном разделе (отдельно от официальных).
-        items.add(UItem.asHeader("ZaStoGram"));
-        items.add(SettingCell.Factory.of(1001, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, "Приватность", "Удалённые, самоуничтожение, view-once, скриншоты, реклама"));
-        items.add(SettingCell.Factory.of(1003, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_folders, "Плагины", "Python-плагины (совместимы с exteraGram)"));
-        // ZaStoGram — каталог бесплатных прокси вынесен на отдельный экран (FreeProxySettingsActivity).
-        items.add(SettingCell.Factory.of(1004, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_data, getString(R.string.FreeProxyChannels), "Каталог каналов и настройки прокси"));
-        // ZaStoGram — экран логов (всегда виден): просмотр, выборочная отправка, удаление.
-        items.add(SettingCell.Factory.of(1005, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_logs, getString(R.string.ZaLogsTitle), "Просмотр и отправка логов"));
-        // ZaStoGram — копии аккаунтов, которые Telegram удалил или заморозил.
-        // ZaStoGram — ручная проверка обновлений: «есть новая версия» (окно обновления) или «у вас последняя версия».
-        items.add(SettingCell.Factory.of(1011, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_data, "Проверить обновления", getVersionName()));
-        items.add(SettingCell.Factory.of(1010, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_data, "Архив аккаунтов", ZaStoAccountArchive.hasUnseen() ? "Есть сохранённый аккаунт" : "Копии удалённых и замороженных аккаунтов"));
-        items.add(UItem.asShadow(null));
+        org.telegram.zastogram.app.SettingsSection.addItems(items, getVersionName());
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
         if (walletAbove && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
@@ -854,11 +841,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
         items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
 
-        items.add(UItem.asShadow(null));
-        items.add(UItem.asHeader(getString(R.string.DurovLalka)));
-        items.add(SettingCell.Factory.of(1006, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_channel, getString(R.string.OurChannel)));
-        items.add(SettingCell.Factory.of(1007, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.OurVpn)));
-        items.add(UItem.asShadow(null));
+        if (BuildVars.DEBUG_PRIVATE_VERSION) { // ZaStoGram: the logs have a screen of their own
+            items.add(UItem.asShadow(null));
+            items.add(UItem.asHeader(getString(R.string.SettingsDebug)));
+            items.add(SettingCell.Factory.of(20, 0xFF55CA47, 0xFF27B434, 0, getString(R.string.DebugSendLogs)));
+            items.add(SettingCell.Factory.of(21, 0xFF55CA47, 0xFF27B434, 0, getString(R.string.DebugSendLastLogs)));
+            items.add(SettingCell.Factory.of(22, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.DebugClearLogs)));
+        }
+
+        org.telegram.zastogram.app.SettingsSection.addLinks(items);
 
         items.add(UItem.asCustomShadow(versionView));
     }
@@ -880,6 +871,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     private void onClick(UItem item, View view, int position, float x, float y) {
+        if (org.telegram.zastogram.app.SettingsSection.onClick(item.id, this, this::presentSettingFragment)) {
+            return;
+        }
         if (item.object instanceof TLRPC.TL_attachMenuBot) {
             TLRPC.TL_attachMenuBot attachMenuBot = (TLRPC.TL_attachMenuBot) item.object;
             if (attachMenuBot.inactive || attachMenuBot.side_menu_disclaimer_needed) {
@@ -934,22 +928,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case 6:
                 presentSettingFragment(new DataSettingsActivity());
                 break;
-            case 1001:
-                presentSettingFragment(new ZaStoPrivacySettingsActivity());
-                break;
-            case 1003:
-                if (org.telegram.zastogram.app.Edition.explainNoPlugins(getParentActivity())) break;
-                presentSettingFragment(new org.telegram.ui.Plugins.PluginsActivity());
-                break;
-            case 1004:
-                presentSettingFragment(new FreeProxySettingsActivity());
-                break;
-            case 1010:
-                presentSettingFragment(new ZaStoAccountArchiveActivity());
-                break;
-            case 1005:
-                presentSettingFragment(new LogsActivity());
-                break;
             case 7:
                 presentSettingFragment(new FiltersSetupActivity());
                 break;
@@ -991,19 +969,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case 19:
                 Browser.openUrl(getParentActivity(), LocaleController.getString(R.string.PrivacyPolicyUrl));
                 break;
-            case 1006:
-                Browser.openUrl(getParentActivity(), "https://t.me/bypassblock");
+
+            case 20:
+                ProfileActivity.sendLogs(getParentActivity(), false);
                 break;
-            case 1011: {
-                if (getParentActivity() instanceof LaunchActivity) {
-                    final Bulletin checking = BulletinFactory.of(this).createSimpleBulletin(R.raw.chats_infotip, "Проверяю обновления…");
-                    checking.show();
-                    ((LaunchActivity) getParentActivity()).checkAppUpdate(true, new Browser.Progress(null, checking::hide));
-                }
+            case 21:
+                ProfileActivity.sendLogs(getParentActivity(), true);
                 break;
-            }
-            case 1007:
-                Browser.openUrl(getParentActivity(), "https://t.me/vpndiscordyooutube");
+            case 22:
+                FileLog.cleanupLogs();
                 break;
             case 23: {
                 if (MessagesController.getInstance(currentAccount).isFrozen()) {
@@ -1048,7 +1022,33 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     public String getVersionName() {
-        return AndroidUtilities.getBuildVersionInfo();
+        final String zVersion = AndroidUtilities.getBuildVersionInfo(); // ZaStoGram: with its own version
+        if (zVersion != null) {
+            return zVersion;
+        }
+        try {
+            PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
+            int code = pInfo.versionCode / 10;
+            String abi = "";
+            switch (pInfo.versionCode % 10) {
+                case 1:
+                case 2:
+                    abi = "store bundled " + Build.CPU_ABI + " " + Build.CPU_ABI2;
+                    break;
+                default:
+                case 9:
+                    if (ApplicationLoader.isStandaloneBuild()) {
+                        abi = "direct " + Build.CPU_ABI + " " + Build.CPU_ABI2;
+                    } else {
+                        abi = "universal " + Build.CPU_ABI + " " + Build.CPU_ABI2;
+                    }
+                    break;
+            }
+            return formatString(R.string.TelegramVersion, String.format(Locale.US, "v%s (%d)\n%s", pInfo.versionName, code, abi));
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return null;
     }
 
     @Override

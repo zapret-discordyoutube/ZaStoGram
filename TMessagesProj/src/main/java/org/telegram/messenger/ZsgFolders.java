@@ -26,7 +26,7 @@ import java.util.UUID;
  *
  * Each folder is shown through the ordinary DialogFilter machinery with an id
  * above ID_BASE (Telegram's own filter ids are small), see
- * MessagesController.applyLocalFolders().
+ * ZsgFoldersInList.
  */
 public class ZsgFolders extends BaseController {
 
@@ -160,7 +160,7 @@ public class ZsgFolders extends BaseController {
     private void changed(boolean fromRemote) {
         save();
         AndroidUtilities.runOnUIThread(() -> {
-            getMessagesController().applyLocalFolders();
+            ZsgFoldersInList.apply(getMessagesController());
             if (!fromRemote) {
                 ZsgFoldersSync.getInstance(currentAccount).onFoldersChanged();
             }

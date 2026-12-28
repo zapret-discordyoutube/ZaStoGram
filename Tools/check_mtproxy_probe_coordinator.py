@@ -4,6 +4,8 @@ import subprocess
 import sys
 import tempfile
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
@@ -147,7 +149,7 @@ def main() -> int:
     publisher_h = read(TGNET.parent / "mtproxy/MtProxySocketPublisher.h")
     publisher_cpp = read(TGNET.parent / "mtproxy/MtProxySocketPublisher.cpp")
     socket_h = read(TGNET / "ConnectionSocket.h")
-    socket_cpp = read(TGNET / "ConnectionSocket.cpp")
+    socket_cpp = connection_socket()
     endpoint_policy = read(TGNET.parent / "mtproxy/MtProxyEndpointPolicy.cpp")
     timeline_h = read(TGNET.parent / "mtproxy/MtProxyStartupTimeline.h")
     timeline_cpp = read(TGNET.parent / "mtproxy/MtProxyStartupTimeline.cpp")

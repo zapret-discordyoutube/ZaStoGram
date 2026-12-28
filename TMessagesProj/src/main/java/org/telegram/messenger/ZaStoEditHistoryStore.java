@@ -91,6 +91,23 @@ public final class ZaStoEditHistoryStore {
         }
     }
 
+    /**
+     * Keeps the media of YOUR OWN message before an edit replaces it. The server echo arrives after the optimistic
+     * local update, when the DB row already holds the new media, so it is captured at send time.
+     */
+    public static void recordOwnMediaEdit(int account, MessageObject messageObject, TLRPC.TL_photo photo, TLRPC.TL_document document) {
+        if (!ZaStoPrivacy.KEEP_EDIT_HISTORY || messageObject.getId() <= 0 || messageObject.messageOwner == null) {
+            return;
+        }
+        TLRPC.MessageMedia old = messageObject.messageOwner.media;
+        boolean replaced =
+            (photo != null && !(old instanceof TLRPC.TL_messageMediaPhoto && old.photo != null && old.photo.id == photo.id))
+            || (document != null && !(old instanceof TLRPC.TL_messageMediaDocument && old.document != null && old.document.id == document.id));
+        if (replaced) {
+            recordEdit(account, messageObject.getDialogId(), messageObject.messageOwner, messageObject.messageOwner, true);
+        }
+    }
+
     public static boolean has(int account, long dialogId, int mid) {
         return prefs(account).contains(key(dialogId, mid));
     }

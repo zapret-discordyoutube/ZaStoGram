@@ -5,6 +5,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 FILE_LOADER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java"
+LOAD_DIAGNOSTICS = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/media/LoadDiagnostics.java"
 FILE_LOAD_OPERATION = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java"
 ANIMATED_STREAM = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/AnimatedFileDrawableStream.java"
 
@@ -40,18 +41,19 @@ def extract_method(text: str, signature: str) -> str:
 def main() -> int:
     failures: list[str] = []
     file_loader = read(FILE_LOADER)
+    diagnostics = read(LOAD_DIAGNOSTICS)
     file_load_operation = read(FILE_LOAD_OPERATION)
     animated_stream = read(ANIMATED_STREAM)
     load_file_internal = extract_method(file_loader, "private FileLoadOperation loadFileInternal(")
-    invalid_name = extract_method(file_loader, "private boolean isInvalidAttachFileName(")
+    invalid_name = extract_method(diagnostics, "public static boolean isInvalidName(")
     fail_invalid = extract_method(file_loader, "private boolean failInvalidFileLoad(")
 
     require(load_file_internal, "FileLoader.loadFileInternal() must exist", failures)
     require(invalid_name, "FileLoader must centralize invalid attach-name checks", failures)
     require(fail_invalid, "FileLoader must have a soft-fail path for invalid file locations", failures)
     require(
-        "public static final int ERROR_INVALID_LOCATION" in file_loader,
-        "FileLoader must expose ERROR_INVALID_LOCATION for invalid document/location failures",
+        "public static final int ERROR_INVALID_LOCATION" in diagnostics,
+        "LoadDiagnostics must expose ERROR_INVALID_LOCATION for invalid document/location failures",
         failures,
     )
     require(
@@ -68,7 +70,7 @@ def main() -> int:
         failures,
     )
     require(
-        "failInvalidFileLoad(fileName, document, secureDocument, webDocument, location, imageLocation, parentObject, priority, cacheType)" in load_file_internal,
+        "failInvalidFileLoad(fileName, document, secureDocument, webDocument, location, imageLocation, parentObject)" in load_file_internal,
         "loadFileInternal() must route invalid locations through the soft-fail helper",
         failures,
     )
@@ -79,28 +81,29 @@ def main() -> int:
             failures,
         )
     require(
-        'FileLog.e("file_loader_missing_hash document=" + safeDocInfo(document)' in fail_invalid
-        and 'requestClass=" + classifyProxyWarmupRequest(' in fail_invalid,
-        "missing document hash log must include safe document info and request class without an exception stack",
+        "file_loader_missing_hash" in diagnostics
+        and 'document=" + safeDocInfo(document)' in diagnostics
+        and "loadDiagnostics.onInvalidLocation(" in fail_invalid,
+        "missing document hash log must include safe document info without an exception stack",
         failures,
     )
     require(
-        "loadOperationPathsUI.remove(safeFileName);" in fail_invalid
-        and "delegate.fileDidFailedLoad(safeFileName, ERROR_INVALID_LOCATION);" in fail_invalid,
+        "loadOperationPathsUI.remove(name);" in fail_invalid
+        and "delegate.fileDidFailedLoad(name, LoadDiagnostics.ERROR_INVALID_LOCATION);" in fail_invalid,
         "invalid locations must clean load UI state and notify the FileLoader delegate",
         failures,
     )
     require(
-        "messageObject.getDocument() != null" in fail_invalid,
+        "((MessageObject) parentObject).getDocument() != null" in fail_invalid,
         "invalid download cleanup must not call DownloadController with a MessageObject that has no document",
         failures,
     )
     require(
-        "private String safeDocInfo(" in file_loader
-        and "document.id" in file_loader
-        and "document.dc_id" in file_loader
-        and "document.access_hash" in file_loader
-        and "document.file_reference" in file_loader,
+        "private static String safeDocInfo(" in diagnostics
+        and "document.id" in diagnostics
+        and "document.dc_id" in diagnostics
+        and "document.access_hash" in diagnostics
+        and "document.file_reference" in diagnostics,
         "safeDocInfo() must log document identifiers without dumping the whole TL object",
         failures,
     )

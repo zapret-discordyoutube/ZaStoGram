@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+from zasto_sources import connection_socket
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,7 +31,7 @@ def require(condition: bool, message: str, failures: list[str]) -> None:
 
 def main() -> int:
     failures: list[str] = []
-    socket_cpp = read(SOCKET_CPP)
+    socket_cpp = connection_socket()
     socket_h = read(SOCKET_H)
     endpoint_h = read(ENDPOINT_H)
     endpoint_cpp = read(ENDPOINT_CPP)

@@ -156,13 +156,14 @@ def main():
     health = read(MESSENGER / "ProxyHealthStore.java")
     warmup = read(MESSENGER / "ProxyWarmupGate.java")
     loader = read(MESSENGER / "FileLoader.java")
+    gate = read(MESSENGER / "ProxyWarmupLoads.java")
     queue = read(MESSENGER / "FileLoaderPriorityQueue.java")
     operation = read(MESSENGER / "FileLoadOperation.java")
     media = read(MESSENGER / "MediaDataController.java")
     stories = read(ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java")
     all_checks = read(TOOLS / "check_mtproxy_all.py")
     verifier = read(RUNTIME_VERIFIER)
-    loader_delay = method_body(loader, "private boolean maybeDelayProxyStartupLoadFile")
+    loader_delay = method_body(gate, "Runnable delayable(")
     media_delay = method_body(media, "private boolean delayProxyWarmupPrefetch")
     stories_delay = method_body(stories, "private boolean delayProxyWarmupPrefetch")
     mark_usable = method_body(runtime, "public static void markConnectionUsable(SharedConfig.ProxyInfo proxyInfo, String diagnostic, long now, int activationGeneration)")
@@ -277,30 +278,29 @@ def main():
         failures,
     )
     require(
-        "new FileLoaderPriorityQueue(instance, this," in loader
-        and "canStartProxyStartupMediaOperation" in loader
-        and "maybeDelayProxyStartupLoadFile" in loader
-        and "classifyProxyWarmupRequest" in loader
-        and "scheduleProxyStartupFanoutRecheck" in loader
-        and "countProxyStartupActiveLoadOperations" in loader
-        and "ProxyWarmupGate.canStartNetworkHeavyOperation" in loader
-        and "ProxyWarmupGate.maxActiveMediaRequestsPerEndpoint" in loader
-        and "ProxyWarmupGate.delayForNetworkHeavyOperation" in loader,
+        loader.count("new FileLoaderPriorityQueue(instance, proxyWarmup,") == 2
+        and "proxyWarmup.delayable(() -> loadFileInternal(" in loader
+        and "boolean canStart(" in gate
+        and "void scheduleRecheck(" in gate
+        and "countActive(smallFilesQueue) + countActive(largeFilesQueue)" in gate
+        and "ProxyWarmupGate.canStartNetworkHeavyOperation" in gate
+        and "ProxyWarmupGate.maxActiveMediaRequestsPerEndpoint" in gate
+        and "ProxyWarmupGate.delayForNetworkHeavyOperation" in gate,
         "FileLoader must delay prefetch operation creation and enforce an account-wide startup media operation gate across all DC queues through ProxyWarmupGate",
         failures,
     )
     require(
-        "ProxyWarmupGate.NetworkRequestClass.STORIES_PREFETCH" in loader
-        and "ProxyWarmupGate.NetworkRequestClass.STICKER_PREFETCH" in loader
-        and "ProxyWarmupGate.NetworkRequestClass.MEDIA_PREFETCH" in loader
-        and "ProxyWarmupGate.NetworkRequestClass.MEDIA_VISIBLE" in loader,
+        "ProxyWarmupGate.NetworkRequestClass.STORIES_PREFETCH" in gate
+        and "ProxyWarmupGate.NetworkRequestClass.STICKER_PREFETCH" in gate
+        and "ProxyWarmupGate.NetworkRequestClass.MEDIA_PREFETCH" in gate
+        and "ProxyWarmupGate.NetworkRequestClass.MEDIA_VISIBLE" in gate,
         "FileLoader must classify stories, stickers, media prefetch, and visible media before creating load operations",
         failures,
     )
     require(
-        "private final FileLoader startupGate;" in queue
-        and "startupGate.canStartProxyStartupMediaOperation" in queue
-        and "startupGate.scheduleProxyStartupFanoutRecheck" in queue,
+        "private final ProxyWarmupLoads proxyWarmup;" in queue
+        and "proxyWarmup.canStart(operation, plannedProxyStartupStarts)" in queue
+        and "proxyWarmup.scheduleRecheck(this, firstProxyStartupBlockedOperation)" in queue,
         "FileLoaderPriorityQueue must consult the account-wide startup gate before starting operations",
         failures,
     )

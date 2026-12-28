@@ -36,6 +36,28 @@ public final class ZaStoLocalPins {
         }
     }
 
+    /**
+     * The answer to messages.toggleDialogPin: it is logged (the "unlimited pins" question of 2026-12-17), and a pin the
+     * server refuses over the limit stays pinned on this device.
+     */
+    static void onServerAnswer(MessagesController controller, boolean pin, long dialogId, int folderId, int pinnedNum, TLRPC.TL_error error) {
+        FileLog.d("zasto_pins toggleDialogPin pin=" + pin + " dialog=" + dialogId + " folder=" + folderId
+                + " answer=" + (error == null ? "ok" : error.code + " " + error.text)
+                + " limit=" + controller.config.maxPinnedDialogsCountDefault.get() + "/" + controller.config.maxPinnedDialogsCountPremium.get());
+        if (!pin) {
+            return;
+        }
+        if (error == null) {
+            AndroidUtilities.runOnUIThread(() -> remove(controller.currentAccount, dialogId));
+        } else if (error.text != null && error.text.startsWith("PINNED_")) {
+            AndroidUtilities.runOnUIThread(() -> {
+                add(controller.currentAccount, dialogId, folderId, pinnedNum);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, org.telegram.ui.Components.Bulletin.TYPE_ERROR_SUBTITLE,
+                        "Закреплено только на этом устройстве", "Сервер Telegram не даёт закрепить больше чатов (" + error.text + "), закреп хранится в ZaStoGram локально.");
+            });
+        }
+    }
+
     public static boolean contains(int account, long dialogId) {
         return prefs(account).contains(Long.toString(dialogId));
     }

@@ -101,12 +101,13 @@ def main() -> int:
             and "req.top_msg_id = topicId;" in messages_controller
             and "unpinAllMessages(currentChat, currentUser, (int) getTopicId())" in chat_activity,
             "unpin-all must use Telegram's topic-scoped API so unloaded pins are removed too", errors)
-    require("getLoadOperationDiagnostics" in file_loader
-            and "recentLoadDiagnostics" in file_loader
-            and "Thread.currentThread() == Utilities.stageQueue" in file_loader
-            and "ready.await(750, TimeUnit.MILLISECONDS)" in file_loader
+    load_diagnostics = (ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/media/LoadDiagnostics.java").read_text(encoding="utf-8")
+    require("loadDiagnostics.onFailed(fileName, operation, reason)" in file_loader
+            and "loadDiagnostics.onFinished(fileName, operation)" in file_loader
+            and "Thread.currentThread() == Utilities.stageQueue" in load_diagnostics
+            and "ready.await(WAIT_MS, TimeUnit.MILLISECONDS)" in load_diagnostics
             and "getDiagnosticSnapshot(String event)" in file_operation
-            and 'appendDiagnostic(result, "request[" + i + "]"' in file_operation
+            and 'LoadDiagnostics.append(result, "request[" + i + "]"' in file_operation
             and "lastDiagnosticError" in file_operation,
             "message diagnostics must retain active and failed media request identifiers", errors)
     require("MessageTechnicalDetailsRefresh" in chat_activity

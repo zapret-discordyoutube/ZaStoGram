@@ -5,11 +5,13 @@ import sys
 
 from mtproxy_phase_contract import java_visible_live_phases, native_phase_names
 
+from zasto_sources import CONNECTION_SOCKET_CPP
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
 FILES = {
-    "socket": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp",
+    "socket": CONNECTION_SOCKET_CPP,
     "endpoint_policy": ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointPolicy.cpp",
     "endpoint_recorder": ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointRecorder.cpp",
     "probe_coordinator": ROOT / "TMessagesProj/jni/mtproxy/MtProxyProbeCoordinator.cpp",

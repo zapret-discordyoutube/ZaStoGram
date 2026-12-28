@@ -7307,7 +7307,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
         updateCurrentConnectionState(currentAccount);
         if (passcodeDialog == null || passcodeDialog.passcodeView.getVisibility() != View.VISIBLE) {
-            AndroidUtilities.showClipboardProxyAlertIfNeeded(this);
+            org.telegram.messenger.ProxyLinkHelper.showClipboardAlertIfNeeded(this);
         }
         if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
             PhotoViewer.getInstance().onResume();

@@ -7897,8 +7897,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         int filterId = 0;
         if (adapter instanceof DialogsAdapter) {
             DialogsAdapter dialogsAdapter = (DialogsAdapter) adapter;
-            if (dialogsAdapter.isZastogramPromoDialog(position)) {
-                getMessagesController().openByUserName(DialogsAdapter.ZASTOGRAM_PROMO_USERNAME, this, 1);
+            if (dialogsAdapter.promoRow.isAt(position)) {
+                getMessagesController().openByUserName(org.telegram.zastogram.promo.PromoRow.USERNAME, this, 1);
                 return;
             }
             int dialogsType = dialogsAdapter.getDialogsType();
@@ -8318,7 +8318,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (adapter.getItemViewType(position) == DialogsAdapter.VIEW_TYPE_FORWARD_TO_STORIES_CELL) {
             return false;
         }
-        if (adapter instanceof DialogsAdapter && ((DialogsAdapter) adapter).isZastogramPromoDialog(position)) {
+        if (adapter instanceof DialogsAdapter && ((DialogsAdapter) adapter).promoRow.isAt(position)) {
             return false;
         }
 
@@ -9878,7 +9878,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 filter.pinnedDialogs.delete(selectedDialog);
             }
             if (org.telegram.messenger.ZsgFolders.isLocalId(filter.id)) {
-                getMessagesController().saveLocalFolder(filter, filter.name, filter.alwaysShow, filter.pinnedDialogs);
+                org.telegram.messenger.ZsgFoldersInList.save(getMessagesController(), filter, filter.name, filter.alwaysShow, filter.pinnedDialogs);
             }
 
             if (animated) {

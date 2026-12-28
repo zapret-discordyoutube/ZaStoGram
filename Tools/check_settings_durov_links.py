@@ -7,7 +7,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SETTINGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
+SETTINGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/SettingsSection.java"
 STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 
 
@@ -18,8 +18,8 @@ EXPECTED_STRINGS = {
 }
 
 EXPECTED_LINKS = {
-    24: ("OurChannel", "settings_channel", "https://t.me/bypassblock"),
-    25: ("OurVpn", "settings_privacy", "https://t.me/vpndiscordyooutube"),
+    "CHANNEL": ("OurChannel", "settings_channel", "https://t.me/bypassblock"),
+    "VPN": ("OurVpn", "settings_privacy", "https://t.me/vpndiscordyooutube"),
 }
 
 
@@ -55,7 +55,7 @@ def main() -> int:
         )
         require(
             re.search(
-                rf"case {item_id}:\s+Browser\.openUrl\(getParentActivity\(\), \"{re.escape(url)}\"\);\s+break;",
+                rf"case {item_id}:\s+Browser\.openUrl\(settings\.getParentActivity\(\), \"{re.escape(url)}\"\);\s+return true;",
                 java,
                 re.DOTALL,
             )

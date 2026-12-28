@@ -5,6 +5,8 @@ import sys
 
 from mtproxy_phase_contract import analyzer_failure_phases, java_phase_names
 
+from zasto_sources import CONNECTION_SOCKET_CPP
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,7 +21,7 @@ FILES = {
     "defines": ROOT / "TMessagesProj/jni/tgnet/Defines.h",
     "connections": ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp",
     "socket_header": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h",
-    "socket": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp",
+    "socket": CONNECTION_SOCKET_CPP,
     "values": ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml",
     "values_ru": ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml",
     "analyzer": ROOT / "Tools/analyze_mtproxy_markers.py",
