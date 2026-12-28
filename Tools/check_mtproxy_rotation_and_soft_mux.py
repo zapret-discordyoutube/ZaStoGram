@@ -18,8 +18,8 @@ HANDSHAKE_SCHEDULER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakeSche
 MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
 MANAGER_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"
 WRAPPER_CPP = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def text(path: Path) -> str:

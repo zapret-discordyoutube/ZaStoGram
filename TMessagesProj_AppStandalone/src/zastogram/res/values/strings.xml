@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="AppName">ZaStoGram</string>
+    <string name="DoubleTapPreviewRational">Double tap this message for a quick reaction.</string>
+    <string name="StoryRemovedFromAlbumTitle_other">%1$d stories removed from **%2$s**</string>
+</resources>

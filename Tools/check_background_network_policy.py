@@ -12,8 +12,8 @@ APP_START = ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/app/AppSt
 NOTIFICATIONS_SERVICE = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/NotificationsService.java"
 APP_START_RECEIVER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/AppStartReceiver.java"
 MANIFEST = ROOT / "TMessagesProj/src/main/AndroidManifest.xml"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def read(path: Path) -> str:

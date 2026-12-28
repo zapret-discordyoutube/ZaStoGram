@@ -87,18 +87,22 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                     telegramModule.fileTree("src/main/res/values") {
                         include("strings.xml")
                     },
+                    telegramModule.fileTree("src/zastogram/res/values") { include("strings.xml") },
                     project.fileTree("src/main/res/values") {
                         include("strings.xml")
-                    }
+                    },
+                    project.fileTree("src/zastogram/res/values") { include("strings.xml") }
                 )
 
                 localizationFiles.from(
                     telegramModule.fileTree("src/main/res") {
                         include("values-*/strings.xml")
                     },
+                    telegramModule.fileTree("src/zastogram/res") { include("values-*/strings.xml") },
                     project.fileTree("src/main/res") {
                         include("values-*/strings.xml")
-                    }
+                    },
+                    project.fileTree("src/zastogram/res") { include("values-*/strings.xml") }
                 )
 
                 stringsOutputDir.set(

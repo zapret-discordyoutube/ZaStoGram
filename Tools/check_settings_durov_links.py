@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 
 
 EXPECTED_STRINGS = {

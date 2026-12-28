@@ -14,8 +14,8 @@ WRAPPER_CPP = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
 PROXY_LIST = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProxyListActivity.java"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 COLLECT = ROOT / "Tools/collect_mtproxy_logs.ps1"
 
 

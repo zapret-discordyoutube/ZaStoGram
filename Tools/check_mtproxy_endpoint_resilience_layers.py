@@ -20,8 +20,8 @@ FILES = {
     "connection": ROOT / "TMessagesProj/jni/tgnet/Connection.cpp",
     "connection_header": ROOT / "TMessagesProj/jni/tgnet/Connection.h",
     "diagnostics": ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckDiagnostics.java",
-    "values": ROOT / "TMessagesProj/src/main/res/values/strings.xml",
-    "values_ru": ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml",
+    "values": ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml",
+    "values_ru": ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml",
     "analyzer": ROOT / "Tools/analyze_mtproxy_markers.py",
     "native_phase_contract": ROOT / "TMessagesProj/jni/mtproxy/MtProxyPhaseContract.h",
 }

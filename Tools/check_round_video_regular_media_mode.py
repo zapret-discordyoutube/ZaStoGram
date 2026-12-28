@@ -20,8 +20,8 @@ def main() -> None:
     chat_activity = read("TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java")
     chat_cell = read("TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java")
     photo_viewer = read("TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java")
-    strings = read("TMessagesProj/src/main/res/values/strings.xml")
-    strings_ru = read("TMessagesProj/src/main/res/values-ru/strings.xml")
+    strings = read("TMessagesProj/src/zastogram/res/values/strings.xml")
+    strings_ru = read("TMessagesProj/src/zastogram/res/values-ru/strings.xml")
 
     require(shared, "public static boolean roundVideosAsRegularMedia;", "SharedConfig flag")
     require(shared, 'getBoolean("roundVideosAsRegularMedia", false)', "default-off load")

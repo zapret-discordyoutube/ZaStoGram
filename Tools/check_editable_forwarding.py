@@ -9,8 +9,8 @@ PREVIEW_PARAMS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/Mess
 PREVIEW_VIEW = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Components/MessagePreviewView.java"
 CHAT_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
 SEND_HELPER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def read(path: Path) -> str:

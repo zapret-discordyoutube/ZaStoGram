@@ -5,8 +5,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PEER_STORIES = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java"
 PHOTO_VIEWER = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java"
 MEDIA = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def require(text, needle, label):

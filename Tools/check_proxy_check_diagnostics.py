@@ -20,8 +20,8 @@ FILES = {
     "connections": ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp",
     "socket_header": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h",
     "socket": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.cpp",
-    "values": ROOT / "TMessagesProj/src/main/res/values/strings.xml",
-    "values_ru": ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml",
+    "values": ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml",
+    "values_ru": ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml",
     "analyzer": ROOT / "Tools/analyze_mtproxy_markers.py",
 }
 

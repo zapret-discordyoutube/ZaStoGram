@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
 TGNET = ROOT / "TMessagesProj/jni/tgnet"
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
-VALUES = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-VALUES_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+VALUES = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+VALUES_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 VERIFIER = TOOLS / "verify_mtproxy_runtime_logs.py"
 
 TERMINAL_PHASES = {

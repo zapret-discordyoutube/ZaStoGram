@@ -25,8 +25,8 @@ STANDALONE_MANIFEST = ROOT / "TMessagesProj/config/release/AndroidManifest_stand
 GOOGLE_SERVICES = ROOT / "TMessagesProj_AppStandalone/google-services.json"
 WORKFLOW = ROOT / ".forgejo/workflows/build-apk.yml"
 PROVIDER_PATHS = ROOT / "TMessagesProj/src/main/res/xml/provider_paths.xml"
-MAIN_STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-RU_STRINGS = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+MAIN_STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+RU_STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def read(path: Path) -> str:

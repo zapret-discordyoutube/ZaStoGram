@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">ZaStoGram</string>
+    <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram-bèta</string>
     <string name="LanguageName">Nederlands</string>
     <string name="English">Engels</string>
@@ -705,7 +705,6 @@
     <string name="AppUpdateNow">Update uitvoeren</string>
     <string name="AppUpdateDownloadNow">Nu downloaden</string>
     <string name="AppUpdateRemindMeLater">Herinner me later</string>
-    <string name="AppUpdateSkipVersion">Deze versie overslaan</string>
     <string name="AppUpdateChangelogEmpty">**Wat is er nieuw?**\n\n• Probleemoplossingen en verbeteringen</string>
     <string name="Permanent">Primaire link</string>
     <string name="LinkHashExpired">Link is niet meer actief</string>

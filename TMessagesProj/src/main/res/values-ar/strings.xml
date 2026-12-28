@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">ZaStoGram</string>
+    <string name="AppName">تيليجرام</string>
     <string name="AppNameBeta">(Beta) تيليجرام</string>
     <string name="LanguageName">العربية</string>
     <string name="English">الإنجليزية</string>
@@ -672,7 +672,6 @@
     <string name="AppUpdateNow">تحديثه الآن</string>
     <string name="AppUpdateDownloadNow">تنزيله الآن</string>
     <string name="AppUpdateRemindMeLater">تذكيري لاحقًا</string>
-    <string name="AppUpdateSkipVersion">تخطي هذا الإصدار</string>
     <string name="AppUpdateChangelogEmpty">**ما الجديد؟**\n\n• إصلاح للمشاكل وتحسينات أخرى.</string>
     <string name="Permanent">الرابط الأساسي</string>
     <string name="LinkHashExpired">لم يعد الرابط نشطًا</string>

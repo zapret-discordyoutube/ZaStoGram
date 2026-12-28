@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
 PROFILE = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java"
 LITE_MODE = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/LiteModeSettingsActivity.java"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def read(path: Path) -> str:

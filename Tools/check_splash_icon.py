@@ -1,43 +1,21 @@
 #!/usr/bin/env python3
+"""The start screen shows the ZaStoGram badge: the app lays its own tg_splash_320 over Telegram's paper plane."""
 from pathlib import Path
 from xml.etree import ElementTree
 
-
 ROOT = Path(__file__).resolve().parents[1]
-SPLASH_DRAWABLE = ROOT / "TMessagesProj/src/main/res/drawable/tg_splash_320.xml"
-STYLE_FILES = [
-    ROOT / "TMessagesProj/src/main/res/values-v31/styles.xml",
-    ROOT / "TMessagesProj/src/main/res/values-night/styles.xml",
-]
-SPLASH_REFERENCE = "@drawable/tg_splash_320"
-REQUIRED_GLASS_MARKERS = [
-    'android:name="glass"',
-    'android:name="cup_rim"',
-    'android:name="cup_body"',
-    'android:name="cup_liquid"',
-]
-
-
-def fail(message: str) -> None:
-    raise SystemExit(f"splash icon check failed: {message}")
+OVERLAY = ROOT / "TMessagesProj_AppStandalone/src/zastogram/res"
+STYLES = [ROOT / f"TMessagesProj/src/main/res/{name}/styles.xml" for name in ("values-v31", "values-night")]
 
 
 def main() -> None:
-    for style_file in STYLE_FILES:
-        ElementTree.parse(style_file)
-        text = style_file.read_text(encoding="utf-8")
-        if SPLASH_REFERENCE not in text:
-            fail(f"{style_file.relative_to(ROOT)} must point startup splash at {SPLASH_REFERENCE}")
-
-    ElementTree.parse(SPLASH_DRAWABLE)
-    splash_text = SPLASH_DRAWABLE.read_text(encoding="utf-8")
-    if 'android:name="plane"' in splash_text:
-        fail("startup splash still contains the Telegram plane path")
-
-    for marker in REQUIRED_GLASS_MARKERS:
-        if marker not in splash_text:
-            fail(f"startup splash is missing glass logo marker {marker}")
-
+    for style in STYLES:
+        if "@drawable/tg_splash_320" not in style.read_text(encoding="utf-8"):
+            raise SystemExit(f"splash icon check failed: {style.relative_to(ROOT)} no longer uses tg_splash_320, "
+                             "the overlay of ZaStoGram would not be shown")
+    drawables = {item.get("name"): item.text for item in ElementTree.parse(OVERLAY / "values/drawables.xml").getroot()}
+    if drawables.get("tg_splash_320") != "@mipmap/zsg_icon_foreground":
+        raise SystemExit("splash icon check failed: the overlay must replace tg_splash_320 with the ZaStoGram badge")
     print("splash icon check passed")
 
 

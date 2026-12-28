@@ -15,8 +15,8 @@ SHARED_CONFIG = MESSENGER / "SharedConfig.java"
 PROXY_SETTINGS = ROOT / "TMessagesProj/src/main/java/org/telegram/proxy/ProxySettings.java"
 PHASE_CONTRACT = ROOT / "Tools/mtproxy_phase_contract.py"
 CHECK_ALL = ROOT / "Tools/check_mtproxy_all.py"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def read(path: Path) -> str:

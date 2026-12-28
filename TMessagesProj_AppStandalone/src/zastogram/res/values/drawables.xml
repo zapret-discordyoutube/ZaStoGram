@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The start screen of Android 12+ shows the round ZaStoGram badge instead of Telegram's paper plane. -->
+    <drawable name="tg_splash_320">@mipmap/zsg_icon_foreground</drawable>
+</resources>

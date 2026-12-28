@@ -7,8 +7,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DIALOGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj_AppStandalone/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj_AppStandalone/src/zastogram/res/values-ru/strings.xml"
 DEBUG_MANIFESTS = (
     ROOT / "TMessagesProj/config/debug/AndroidManifest.xml",
     ROOT / "TMessagesProj/config/debug/AndroidManifest_SDK23.xml",

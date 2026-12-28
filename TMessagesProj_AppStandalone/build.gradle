@@ -170,10 +170,13 @@ android {
         }
     }
 
+    // Icons, app name and corrected texts of ZaStoGram: laid over the files of Telegram with the same names.
     sourceSets.debug {
+        res.srcDirs += 'src/zastogram/res'
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
     }
     sourceSets.standalone {
+        res.srcDirs += 'src/zastogram/res'
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
     }
 

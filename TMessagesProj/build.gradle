@@ -220,6 +220,8 @@ if (zastoRequestedAbiFilter && !zastoAllNativeAbis.contains(zastoRequestedAbiFil
     throw new GradleException("Unsupported zastoAbiFilter '${zastoRequestedAbiFilter}'. Expected one of: ${zastoAllNativeAbis.join(', ')}")
 }
 android {
+    sourceSets.main.res.srcDirs += 'src/zastogram/res' // new texts and pictures of ZaStoGram
+
     compileSdk 36
     buildToolsVersion '36.0.0'
     ndkVersion "27.2.12479018"

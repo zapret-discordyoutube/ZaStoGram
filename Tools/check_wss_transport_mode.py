@@ -23,8 +23,8 @@ WSS_CPP = ROOT / "TMessagesProj/jni/tgnet/wss/WssSocket.cpp"
 OLD_WSS_H = ROOT / "TMessagesProj/jni/tgnet/WssTransport.h"
 OLD_WSS_CPP = ROOT / "TMessagesProj/jni/tgnet/WssTransport.cpp"
 CMAKE = ROOT / "TMessagesProj/jni/CMakeLists.txt"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-STRINGS_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def text(path: Path) -> str:

@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 THEME_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java"
 DIALOGS_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java"
-STRINGS = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
+STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 
 PREF_KEY = "hide_main_screen_stories"
 

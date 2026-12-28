@@ -9,8 +9,8 @@ MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 TGNET_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 TGNET = ROOT / "TMessagesProj/jni/tgnet"
 JNI = ROOT / "TMessagesProj/jni"
-VALUES = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
-VALUES_RU = ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml"
+VALUES = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
+VALUES_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
 
 
 def read(path: Path) -> str:

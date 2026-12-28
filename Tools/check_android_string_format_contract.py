@@ -10,7 +10,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-STRINGS_XML = ROOT / "TMessagesProj/src/main/res/values/strings.xml"
+STRINGS_XML = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 
 STRING_RE = re.compile(r"<string\b(?P<attrs>[^>]*)>(?P<text>.*)</string>")
 NAME_RE = re.compile(r'\bname="(?P<name>[^"]+)"')

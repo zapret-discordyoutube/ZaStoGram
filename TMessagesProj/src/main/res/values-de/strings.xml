@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">ZaStoGram</string>
+    <string name="AppName">Telegram</string>
     <string name="AppNameBeta">Telegram Beta</string>
     <string name="LanguageName">Deutsch</string>
     <string name="English">Englisch</string>
@@ -650,7 +650,6 @@
     <string name="AppUpdateNow">Jetzt aktualisieren</string>
     <string name="AppUpdateDownloadNow">Jetzt herunterladen</string>
     <string name="AppUpdateRemindMeLater">Später erinnern</string>
-    <string name="AppUpdateSkipVersion">Diese Version überspringen</string>
     <string name="AppUpdateChangelogEmpty">**Was ist neu?**\n\n• Fehlerbehebungen und Verbesserungen</string>
     <string name="Permanent">Primärer Link</string>
     <string name="LinkHashExpired">Link ist nicht mehr aktiv</string>

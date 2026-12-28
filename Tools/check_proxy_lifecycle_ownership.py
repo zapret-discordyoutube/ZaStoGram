@@ -208,8 +208,8 @@ def main() -> int:
     socket_cpp = read(TGNET / "ConnectionSocket.cpp")
     all_checks = read(ROOT / "Tools/check_mtproxy_all.py")
     verifier = read(ROOT / "Tools/verify_mtproxy_runtime_logs.py")
-    strings = read(ROOT / "TMessagesProj/src/main/res/values/strings.xml")
-    strings_ru = read(ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml")
+    strings = read(ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml")
+    strings_ru = read(ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml")
 
     require("enum SocketRole" in event, "ProxyConnectionEvent must expose SocketRole", failures)
     require("final SocketRole socketRole" in event, "ProxyConnectionEvent must carry socketRole on every event", failures)
