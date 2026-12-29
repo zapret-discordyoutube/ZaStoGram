@@ -117,8 +117,8 @@ public class ApplicationLoader extends Application {
     protected PushListenerController.IPushListenerServiceProvider onCreatePushProvider() {
         // ZaStoGram: FCM never reaches a fork's package, so an installed UnifiedPush
         // distributor (ntfy and others) takes over push delivery.
-        if (PushListenerController.UnifiedPushListenerServiceProvider.INSTANCE.hasServices()) {
-            return PushListenerController.UnifiedPushListenerServiceProvider.INSTANCE;
+        if (org.telegram.zastogram.app.UnifiedPushProvider.INSTANCE.hasServices()) {
+            return org.telegram.zastogram.app.UnifiedPushProvider.INSTANCE;
         }
         return PushListenerController.GooglePushListenerServiceProvider.INSTANCE;
     }
@@ -744,11 +744,6 @@ public class ApplicationLoader extends Application {
     }
 
     public void addItemOptions(ItemOptions itemOptions) {
-        // ZaStoGram: render plugin DRAWER_MENU items in the navigation drawer popup.
-        try {
-            org.telegram.plugins.PluginsController.getInstance().addDrawerMenuItems(itemOptions);
-        } catch (Throwable ignore) {
-        }
 
     }
 

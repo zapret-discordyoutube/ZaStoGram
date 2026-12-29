@@ -13,6 +13,9 @@ MOVED_OUT = {
     "jni/tgnet/ConnectionsManager.cpp": ["jni/tgnet/zsg/ConnectionsManagerZsg.h", "jni/tgnet/zsg/ConnectionsManagerZsg.cpp"],
     "org/telegram/tgnet/ConnectionsManager.java": [
         "src/main/java/org/telegram/zastogram/net/WssRoute.java", "src/main/java/org/telegram/zastogram/net/MtProxyModes.java"],
+    "jni/tgnet/ConnectionSocket.h": ["jni/tgnet/zsg/ConnectionSocketMembers.h"],
+    "org/telegram/messenger/NotificationsService.java": ["src/main/java/org/telegram/zastogram/app/ConnectionNotification.java"],
+    "org/telegram/messenger/PushListenerController.java": ["src/main/java/org/telegram/zastogram/app/UnifiedPushProvider.java"],
     "org/telegram/messenger/SharedConfig.java": ["src/main/java/org/telegram/zastogram/net/ProxyPrefs.java"],
     "org/telegram/ui/ChatActivity.java": [
         f"src/main/java/org/telegram/zastogram/chat/{name}.java"

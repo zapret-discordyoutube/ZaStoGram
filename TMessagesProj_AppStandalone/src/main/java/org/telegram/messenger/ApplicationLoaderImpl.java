@@ -9,12 +9,12 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.text.SpannableStringBuilder;
-import android.text.TextUtils;
 import android.view.ViewGroup;
 
 import androidx.core.content.FileProvider;
 
 import org.json.JSONObject;
+import org.telegram.messenger.web.BuildConfig;
 import org.telegram.messenger.web.R;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TL_smsjobs;
@@ -23,10 +23,9 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.ForgejoUpdateAlertDialog;
-import org.telegram.ui.Components.ForgejoUpdateLayout;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.UpdateAppAlertDialog;
+import org.telegram.ui.Components.UpdateLayout;
 import org.telegram.ui.IUpdateLayout;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.SMSStatsActivity;
@@ -37,7 +36,7 @@ import java.io.File;
 public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override
     protected String onGetApplicationId() {
-        return getPackageName();
+        return BuildConfig.APPLICATION_ID;
     }
 
     @Override
@@ -110,93 +109,8 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     }
 
     @Override
-    public boolean isCustomUpdate() {
-        return true;
-    }
-
-    @Override
-    public void checkUpdate(boolean force, Runnable whenDone) {
-        ForgejoUpdaterController.getInstance().checkForUpdate(force, whenDone);
-    }
-
-    @Override
-    public BetaUpdate getUpdate() {
-        return ForgejoUpdaterController.getInstance().getUpdate();
-    }
-
-    @Override
-    public void downloadUpdate() {
-        ForgejoUpdaterController.getInstance().downloadUpdate();
-    }
-
-    @Override
-    public void cancelDownloadingUpdate() {
-        ForgejoUpdaterController.getInstance().cancelDownloadingUpdate();
-    }
-
-    @Override
-    public boolean isDownloadingUpdate() {
-        return ForgejoUpdaterController.getInstance().isDownloading();
-    }
-
-    @Override
-    public float getDownloadingUpdateProgress() {
-        return ForgejoUpdaterController.getInstance().getDownloadingProgress();
-    }
-
-    @Override
-    public File getDownloadedUpdateFile() {
-        return ForgejoUpdaterController.getInstance().getDownloadedFile();
-    }
-
-    @Override
-    public boolean lastUpdateCheckFailed() {
-        return ForgejoUpdaterController.getInstance().lastCheckFailed();
-    }
-
-    @Override
-    public void onPasscodeUnlocked() {
-        ForgejoUpdaterController.getInstance().onPasscodeUnlocked();
-    }
-
-    @Override
-    public boolean showCustomUpdateAppPopup(Context context, BetaUpdate update, int account) {
-        // The offer came on resume exactly while the passcode screen was up: the digits typed then dismissed it and the
-        // offer was snoozed (tester report 2026-12-17). It waits for the unlock instead.
-        if (ForgejoUpdaterController.passcodeShown()) {
-            ForgejoUpdaterController.getInstance().holdPopupForPasscode();
-            return false;
-        }
-        try {
-            boolean shown = ForgejoUpdateAlertDialog.show(context, update);
-            if (shown) {
-                ForgejoUpdaterController.getInstance().markUpdatePopupShown();
-            }
-            return shown;
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-        return false;
-    }
-
-    @Override
-    public boolean allowCustomUpdateAppPopup(boolean force, boolean updateChanged) {
-        return ForgejoUpdaterController.getInstance().shouldShowUpdatePopup(force);
-    }
-
-    @Override
-    public String getCustomBuildVersionInfo() {
-        String releaseTag = getString(R.string.ZastoReleaseTag).trim();
-        if (TextUtils.isEmpty(releaseTag)) {
-            releaseTag = getString(R.string.ZastoUpdateChannel).trim();
-        }
-        int buildNumber = getResources().getInteger(R.integer.ZastoBuildNumber);
-        return LocaleController.formatString(org.telegram.messenger.R.string.ZaStoGramVersion, releaseTag, buildNumber);
-    }
-
-    @Override
     public IUpdateLayout takeUpdateLayout(Activity activity, ViewGroup sideMenuContainer) {
-        return new ForgejoUpdateLayout(activity, sideMenuContainer);
+        return new UpdateLayout(activity, sideMenuContainer);
     }
 
     @Override
@@ -216,7 +130,6 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
 
     @Override
     public void addItemOptions(ItemOptions itemOptions) {
-        super.addItemOptions(itemOptions); // ZaStoGram: render plugin DRAWER_MENU items
         if (SMSJobController.getInstance(UserConfig.selectedAccount).isAvailable()) {
             CharSequence text = LocaleController.getString(R.string.SmsJobsMenu);
             if (MessagesController.getGlobalMainSettings().getBoolean("newppsms", true)) {

@@ -2119,9 +2119,9 @@ Lorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider
 HSPLorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider;-><clinit>()V
 HSPLorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider;->hasServices()Z
 HSPLorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider;->onRequestPushToken()V
-Lorg/telegram/messenger/PushListenerController$UnifiedPushListenerServiceProvider;
-HSPLorg/telegram/messenger/PushListenerController$UnifiedPushListenerServiceProvider;-><clinit>()V
-HSPLorg/telegram/messenger/PushListenerController$UnifiedPushListenerServiceProvider;->hasServices()Z
+Lorg/telegram/zastogram/app/UnifiedPushProvider;
+HSPLorg/telegram/zastogram/app/UnifiedPushProvider;-><clinit>()V
+HSPLorg/telegram/zastogram/app/UnifiedPushProvider;->hasServices()Z
 Lorg/telegram/messenger/PushListenerController;
 HSPLorg/telegram/messenger/PushListenerController;-><clinit>()V
 HSPLorg/telegram/messenger/PushListenerController;->sendRegistrationToServer(ILjava/lang/String;)V

@@ -2592,8 +2592,8 @@ HPLorg/telegram/messenger/ProxyWarmupLoads;->isSticker(Lorg/telegram/tgnet/TLRPC
 HSPLorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider;-><clinit>()V
 HSPLorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider;->hasServices()Z
 HSPLorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider;->onRequestPushToken()V
-HSPLorg/telegram/messenger/PushListenerController$UnifiedPushListenerServiceProvider;-><clinit>()V
-HSPLorg/telegram/messenger/PushListenerController$UnifiedPushListenerServiceProvider;->hasServices()Z
+HSPLorg/telegram/zastogram/app/UnifiedPushProvider;-><clinit>()V
+HSPLorg/telegram/zastogram/app/UnifiedPushProvider;->hasServices()Z
 HSPLorg/telegram/messenger/PushListenerController;-><clinit>()V
 HSPLorg/telegram/messenger/PushListenerController;->sendRegistrationToServer(ILjava/lang/String;)V
 HSPLorg/telegram/messenger/ResLottieMeta$Holder;-><clinit>()V
@@ -10180,7 +10180,7 @@ Lorg/telegram/messenger/ProxyWarmupGate$DelayedOperationScheduler;
 Lorg/telegram/messenger/ProxyWarmupLoads;
 Lorg/telegram/messenger/PushListenerController$GooglePushListenerServiceProvider;
 Lorg/telegram/messenger/PushListenerController$IPushListenerServiceProvider;
-Lorg/telegram/messenger/PushListenerController$UnifiedPushListenerServiceProvider;
+Lorg/telegram/zastogram/app/UnifiedPushProvider;
 Lorg/telegram/messenger/PushListenerController;
 Lorg/telegram/messenger/ResLottieMeta$Holder;
 Lorg/telegram/messenger/ResLottieMeta;

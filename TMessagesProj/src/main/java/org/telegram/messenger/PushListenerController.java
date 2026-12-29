@@ -1792,38 +1792,6 @@ public class PushListenerController {
         int getPushType();
     }
 
-    public final static class UnifiedPushListenerServiceProvider implements IPushListenerServiceProvider {
-        public final static UnifiedPushListenerServiceProvider INSTANCE = new UnifiedPushListenerServiceProvider();
-
-        private UnifiedPushListenerServiceProvider() {}
-
-        @Override
-        public String getLogTitle() {
-            return "UnifiedPush";
-        }
-
-        @Override
-        public int getPushType() {
-            return PUSH_TYPE_SIMPLE;
-        }
-
-        @Override
-        public void onRequestPushToken() {
-            final String endpoint = UnifiedPushController.savedEndpoint();
-            if (!TextUtils.isEmpty(endpoint)) {
-                PushListenerController.sendRegistrationToServer(getPushType(), endpoint);
-            }
-            // The distributor answers a repeated registration with the same endpoint,
-            // or with a new one if it moved.
-            UnifiedPushController.register();
-        }
-
-        @Override
-        public boolean hasServices() {
-            return UnifiedPushController.findDistributor() != null;
-        }
-    }
-
     public final static class GooglePushListenerServiceProvider implements IPushListenerServiceProvider {
         public final static GooglePushListenerServiceProvider INSTANCE = new GooglePushListenerServiceProvider();
 
