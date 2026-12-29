@@ -100,6 +100,10 @@ need(JNI / "tgnet/ConnectionsManager.cpp", "sleepTime = awakeSleepMs(now);", "li
      why='"do not pause the network in the background" must not wake every account once a second (17 wakeups a second)')
 need(JAVA / "messenger/LiteMode.java", "|| org.telegram.zastogram.power.SystemPowerSave.isOn()) {",
      why="while the phone saves the battery the effects are off")
+need(JAVA / "messenger/LiteMode.java", "(oldValue ^ newValue) & FLAGS_ANIMATED_EMOJI",
+     why="emoji already on the screen must stop when the effects go off: one in the name of a folder redrew the whole list, 38 % of a core")
+need(JAVA / "ui/Components/RLottieDrawable.java", "nextFrameIsLast = org.telegram.messenger.LiteMode.getValue() == 0;",
+     why="with the effects off no animation repeats for ever")
 need(JAVA / "zastogram/power/Motion.java", "|| SystemPowerSave.isOn();",
      why="the battery saver of Android stops the animators: we must not start them again")
 engine = JNI / "zsg_naive/core/src/wg/warp_engine.cc"

@@ -455,7 +455,7 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
                 }
             } else if (autoRepeat == 1) {
                 currentFrame = 0;
-                nextFrameIsLast = false;
+                nextFrameIsLast = org.telegram.messenger.LiteMode.getValue() == 0; // ZaStoGram: with the effects off one round, then it stands
                 if (resetVibrationAfterRestart) {
                     vibrationPattern = null;
                     resetVibrationAfterRestart = false;

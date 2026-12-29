@@ -403,8 +403,8 @@ public class LiteMode {
 
     private static void onFlagsUpdate(int oldValue, int newValue) {
         int changedFlags = ~oldValue & newValue;
-        if ((changedFlags & FLAGS_ANIMATED_EMOJI) > 0) {
-            AnimatedEmojiDrawable.updateAll();
+        if (((oldValue ^ newValue) & FLAGS_ANIMATED_EMOJI) != 0) { // ZaStoGram: also when they are turned off, the ones on the screen went on for ever
+            AndroidUtilities.runOnUIThread(AnimatedEmojiDrawable::updateAll);
         }
         if ((changedFlags & FLAG_CHAT_BACKGROUND) > 0) {
             SvgHelper.SvgDrawable.updateLiteValues();
