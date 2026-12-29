@@ -91,6 +91,10 @@ void setLivePingInterval(JNIEnv *env, jclass c, jint instanceNum, jint intervalM
     ConnectionsManager::getInstance(instanceNum).setLivePingInterval(intervalMs);
 }
 
+void keepAwakeInBackground(JNIEnv *env, jclass c, jint instanceNum) {
+    ConnectionsManager::getInstance(instanceNum).keepAwakeInBackground();
+}
+
 void cancelProxyCheck(JNIEnv *env, jclass c, jint instanceNum, jlong pingId) {
     ConnectionsManager::getInstance(instanceNum).cancelProxyCheck((int64_t) pingId);
 }

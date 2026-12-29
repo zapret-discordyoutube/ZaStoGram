@@ -15,6 +15,10 @@ static const int64_t TL_UNMAPPED_SUMMARY_INTERVAL_MS = 60 * 1000;
 // The longest sleep of the network thread of a paused account with nothing to wait for.
 static const int32_t PAUSED_MAX_SLEEP_MS = 60 * 1000;
 static constexpr int64_t TRANSPORT_SETTINGS_STARTUP_SETTLE_MS = 800;
+// The network kept awake in the background: one ping in this time instead of 19 s, still under the 60 s after which
+// proxies close a silent connection; the server is told to wait for the next one longer (seconds).
+static constexpr int32_t AWAKE_PING_MS = 55 * 1000;
+static constexpr int32_t AWAKE_DISCONNECT_DELAY = 90;
 
 // A constructor of the server that this version does not know: into the log, not more often than twice a minute.
 void logTlDebugUnmappedConstructor(uint32_t constructor, const char *context);

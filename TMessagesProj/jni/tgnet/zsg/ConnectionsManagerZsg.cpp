@@ -477,6 +477,42 @@ void ConnectionsManager::cancelProxyEndpointAttempts(std::string endpointKey, st
     });
 }
 
+void ConnectionsManager::keepAwakeInBackground() {
+    resumeNetwork(false);
+    scheduleTask([&] {
+        const int64_t now = getCurrentTimeMonotonicMillis();
+        awakeInBackground = true;
+        lastAwakeActivity = now + 10000;  // the app says that it is offline and finishes what it began
+        lastPingTime = now - AWAKE_PING_MS;  // the last ping of the foreground asked the server to wait for 35 s only
+        wssPool->clear("background");
+    });
+}
+
+// Telegram's loop wakes up every second for as long as the network is not paused. In the background that is needed only
+// while something is under way; a socket, a timer and a task end the wait by themselves.
+int32_t ConnectionsManager::awakeSleepMs(int64_t now) {
+    if (now - lastAwakeActivity < 3000) {
+        return 1000;
+    }
+    if (!networkAvailable) {
+        return PAUSED_MAX_SLEEP_MS;
+    }
+    if (!runningRequests.empty() || !requestsQueue.empty() || !requestingSaltsForDc.empty()) {
+        return 1000;
+    }
+    Datacenter *datacenter = getDatacenterWithId(currentDatacenterId);
+    if (datacenter == nullptr || datacenter->isHandshakingAny()) {
+        return 1000;
+    }
+    for (auto connection : activeConnections) {
+        if (!connection->stateMachine.notification.connectedSent) {
+            return 1000;  // its timeout is looked at by the loop
+        }
+    }
+    const int64_t untilPing = lastPingTime + AWAKE_PING_MS - now;
+    return untilPing < 1 ? 1 : (int32_t) std::min<int64_t>(untilPing, PAUSED_MAX_SLEEP_MS);
+}
+
 void ConnectionsManager::warpEntryChanged() {
     scheduleTask([&] {
         requestTransportSettingsReconnect("warp_entry_changed");

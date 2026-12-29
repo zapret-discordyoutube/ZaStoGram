@@ -161,6 +161,7 @@ public final class WarpEntry {
         synchronized (lock) {
             generation++;
             worker = null;
+            lock.notifyAll();
         }
         try {
             native_stop();
@@ -244,9 +245,19 @@ public final class WarpEntry {
         final int mine;
         synchronized (lock) {
             mine = ++generation;
+            lock.notifyAll();
             worker = new Thread(() -> run(mine), "zsg-warp");
             worker.setDaemon(true);
             worker.start();
+        }
+    }
+
+    /** Until the time is over, or this worker is not the current one any more. */
+    private static void pause(int mine, long ms) throws InterruptedException {
+        synchronized (lock) {
+            if (generation == mine) {
+                lock.wait(ms);
+            }
         }
     }
 
@@ -260,9 +271,7 @@ public final class WarpEntry {
         try {
             while (current(mine) && !startTunnel()) {
                 // Registration or start failed (no network yet, Cloudflare unreachable): try again later, connections stay direct.
-                for (int i = 0; i < 300 && current(mine); i++) {
-                    Thread.sleep(1000);
-                }
+                pause(mine, 300000);
             }
             int last = -2;
             long startedAt = System.currentTimeMillis();
@@ -292,9 +301,7 @@ public final class WarpEntry {
                     native_stop();
                     prefs().edit().remove("private_key").remove("peer_public_key").remove("address").remove("masque_key").remove("masque_pem").remove("masque_address").apply();
                     while (current(mine) && !startTunnel()) {
-                        for (int i = 0; i < 30 && current(mine); i++) {
-                            Thread.sleep(1000);
-                        }
+                        pause(mine, 30000);
                     }
                     startedAt = System.currentTimeMillis();
                     waitingSince = startedAt;
@@ -315,7 +322,8 @@ public final class WarpEntry {
                     }
                     last = state;
                 }
-                Thread.sleep(last == STATE_UP ? 2000 : 500);
+                final boolean background = ApplicationLoader.mainInterfacePaused;
+                pause(mine, last == STATE_UP ? (background ? 15000 : 2000) : (background ? 5000 : 500));
             }
         } catch (Throwable t) {
             FileLog.e(t);

@@ -100,6 +100,7 @@ public:
     void updateDcSettings(uint32_t datacenterId, bool workaround, bool ifLoadingTryAgain);
     void setPushConnectionEnabled(bool value);
     void setLivePingInterval(int32_t intervalMs);
+    void keepAwakeInBackground(); // ZaStoGram
     void applyDnsConfig(NativeByteBuffer *buffer, std::string phone, int32_t date);
     int64_t checkProxy(std::string address, uint16_t port, std::string username, std::string password, std::string secret, const MtProxyOptions &options, onRequestTimeFunc requestTimeFunc, jobject ptr1);
     void cancelProxyCheck(int64_t pingId);
@@ -247,6 +248,9 @@ private:
     int32_t currentPingTime = 0;
     int32_t currentPingTimeLive = 0;
     int32_t livePingIntervalOverride = 0;
+    bool awakeInBackground = false; // ZaStoGram: the setting "do not pause the network in the background"
+    int64_t lastAwakeActivity = 0;
+    int32_t awakeSleepMs(int64_t now);
     bool registeringForPush = false;
     int64_t lastPushPingTime = 0;
     int64_t lastProbeReapMs = 0;

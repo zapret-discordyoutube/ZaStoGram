@@ -105,7 +105,7 @@ def main() -> int:
         failures,
     )
     require(
-        "native_resumeNetwork(currentAccount, false);" in background
+        "native_keepAwakeInBackground(currentAccount);" in background
         and "ProxyRuntimeStateStore" not in background
         and "native_setProxyActivationContext" not in background,
         "background network policy must not mutate proxy control state",

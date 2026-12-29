@@ -52,7 +52,7 @@ def main() -> int:
         and "public static void applyBackgroundNetworkPolicyForAllAccounts()" in connections
         and "UserConfig.getInstance(a).isClientActivated()" in connections
         and re.search(
-            r"if\s*\(isBackgroundNetworkAlwaysOn\(\)\)\s*\{[^{}]*lastPauseTime\s*=\s*0;[^{}]*native_resumeNetwork\(currentAccount,\s*false\);[^{}]*return;",
+            r"if\s*\(isBackgroundNetworkAlwaysOn\(\) && UserConfig\.getInstance\(currentAccount\)\.isClientActivated\(\)\)\s*\{[^{}]*lastPauseTime\s*=\s*0;[^{}]*native_keepAwakeInBackground\(currentAccount\);[^{}]*return;",
             connections,
             re.DOTALL,
         )

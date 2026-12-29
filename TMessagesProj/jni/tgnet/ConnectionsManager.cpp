@@ -183,6 +183,8 @@ int ConnectionsManager::callEvents(int64_t now) {
                 sleepTime = timeToPushPing;
             }
         }
+    } else if (awakeInBackground && lastPauseTime == 0) { // ZaStoGram
+        sleepTime = awakeSleepMs(now);
     }
     if (!events.empty()) {
         for (auto iter = events.begin(); iter != events.end();) {
@@ -231,6 +233,7 @@ void ConnectionsManager::select() {
     int eventsCount = epoll_wait(epolFd, epollEvents, 128, callEvents(getCurrentTimeMonotonicMillis()));
     checkPendingTasks();
     int64_t now = getCurrentTimeMonotonicMillis();
+    if (eventsCount > 0) lastAwakeActivity = std::max(lastAwakeActivity, now); // ZaStoGram
     callEvents(now);
     if (transportSettingsReconnectPending && !shouldDebounceTransportSettingsReconnect(now)) {
         applyTransportSettingsReconnect("startup_settle");
@@ -253,7 +256,7 @@ void ConnectionsManager::select() {
     }
     if (now - lastWssPoolTickMs >= 1000) {
         lastWssPoolTickMs = now;
-        wssPool->tick(now, wssEnabled && networkAvailable && !networkPaused && proxyAddress.empty() && !testBackend);
+        wssPool->tick(now, wssEnabled && networkAvailable && !networkPaused && !awakeInBackground && proxyAddress.empty() && !testBackend);
         // Tell Java when a media DC starts going through the tunnel, so file
         // loads already running for it switch to parts small enough to pass.
         uint32_t tunneled = 0;
@@ -388,6 +391,7 @@ void ConnectionsManager::select() {
     } else if (datacenter != nullptr) {
         if (datacenter->hasAuthKey(ConnectionTypeGeneric, 1)) {
             int32_t livePingInterval = livePingIntervalOverride > 0 ? livePingIntervalOverride : (testBackend ? 2000 : 19000);
+            if (awakeInBackground) livePingInterval = AWAKE_PING_MS; // ZaStoGram
             if (llabs(now - lastPingTime) >= livePingInterval) {
                 lastPingTime = now;
                 sendPing(datacenter, false);
@@ -1930,7 +1934,7 @@ void ConnectionsManager::sendPing(Datacenter *datacenter, bool usePushConnection
         request->disconnect_delay = 60 * 7;
         sendingPushPingTime = getCurrentTimeMonotonicMillis();
     } else {
-        request->disconnect_delay = testBackend ? 10 : 35;
+        request->disconnect_delay = testBackend ? 10 : awakeInBackground ? AWAKE_DISCONNECT_DELAY : 35;
         pingTimeMs = getCurrentTimeMonotonicMillis();
         pingTime = (int32_t) (pingTimeMs / 1000);
     }
@@ -4225,6 +4229,7 @@ void ConnectionsManager::resumeNetwork(bool partial) {
             lastMonotonicPauseTime = 0;
             lastSystemPauseTime = 0;
             networkPaused = false;
+            awakeInBackground = false; // ZaStoGram
             if (LOGS_ENABLED) DEBUG_D("wakeup network account%u", instanceNum);
         }
         if (engineMode) {

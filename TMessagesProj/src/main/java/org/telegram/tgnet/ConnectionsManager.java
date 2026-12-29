@@ -976,9 +976,9 @@ public class ConnectionsManager extends BaseController {
         if (appResumeCount != 0) {
             return;
         }
-        if (isBackgroundNetworkAlwaysOn()) {
+        if (isBackgroundNetworkAlwaysOn() && UserConfig.getInstance(currentAccount).isClientActivated()) {
             lastPauseTime = 0;
-            native_resumeNetwork(currentAccount, false);
+            native_keepAwakeInBackground(currentAccount);
             return;
         }
         if (lastPauseTime == 0) {
@@ -1306,6 +1306,7 @@ public class ConnectionsManager extends BaseController {
     public static native void native_setRustEngine(int currentAccount, boolean value);
     public static native void native_setPushConnectionEnabled(int currentAccount, boolean value);
     public static native void native_setLivePingInterval(int currentAccount, int intervalMs);
+    public static native void native_keepAwakeInBackground(int currentAccount);
     public static native void native_applyDnsConfig(int currentAccount, long address, String phone, int date);
     public static native long native_checkProxy(int currentAccount, String address, int port, String username, String password, String secret, MtProxyOptions options, RequestTimeDelegate requestTimeDelegate);
     public static native void native_cancelProxyCheck(int currentAccount, long pingId);
