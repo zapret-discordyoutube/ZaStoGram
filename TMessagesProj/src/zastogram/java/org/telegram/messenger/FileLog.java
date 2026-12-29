@@ -447,7 +447,8 @@ public class FileLog {
             ArrayList<File> all = new ArrayList<>();
             for (File f : arr) {
                 if (f != null && f.isFile() && !"logs.zip".equals(f.getName())
-                        && !ProcessExitDiagnostics.isCrashReportFile(f)) {
+                        && !ProcessExitDiagnostics.isCrashReportFile(f)
+                        && !org.telegram.zastogram.power.UsageLog.isUsageFile(f)) {
                     all.add(f);
                 }
             }
@@ -764,8 +765,13 @@ public class FileLog {
         return true;
     }
 
+    /** Lines that say nothing and come by the thousand: one per every picture shown, one per every update behind a gap. */
+    private static boolean isNoise(String message) {
+        return message.startsWith("get file path ") || message.startsWith("HOLE IN CHANNEL ") && message.endsWith("will wait more time");
+    }
+
     public static void d(final String message) {
-        if (!BuildVars.LOGS_ENABLED || message != null && message.startsWith("get file path ")) { // ZaStoGram: one per every picture shown
+        if (!BuildVars.LOGS_ENABLED || message != null && isNoise(message)) {
             return;
         }
         ensureInitied();

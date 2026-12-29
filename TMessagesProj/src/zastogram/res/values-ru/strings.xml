@@ -165,6 +165,16 @@
     <string name="WarpStatusFailed">Cloudflare не отвечает в этой сети: соединения идут напрямую</string>
     <string name="CallRelayTcpTlsInfo">Дополнительно пробует релеи звонка по TCP и TLS, а не только по UDP. Помогает там, где UDP режут целиком. Эти маршруты используются, только если UDP не заработал, и заметно ухудшают качество связи.</string>
     <!-- ZaStoGram — экран логов -->
+    <string name="ZaBattery">Батарея и трафик</string>
+    <string name="ZaBatterySubtitle">Загрузка медиа заранее, подробный журнал</string>
+    <string name="ZaDownloadAhead">Скачивать медиа заранее</string>
+    <string name="ZaDownloadAheadInfo">Telegram сам скачивает фото, видео и файлы новых сообщений из всех чатов и аккаунтов, даже если вы эти чаты не открываете. Выключено: файл скачивается, когда сообщение появляется на экране, по обычным настройкам автозагрузки. Если выключено, медиа удалённых сообщений из неоткрытых чатов не сохранятся.</string>
+    <string name="ZaUsageLog">Журнал расхода</string>
+    <string name="ZaUsageLogInfo">Одна короткая строка, когда вы сворачиваете приложение, и одна, когда возвращаетесь: время, процессор, трафик по видам файлов, заряд. Без имён и текстов. Сам журнал батарею не тратит. Файл battery.txt лежит в разделе «Логи».</string>
+    <string name="ZaUsageToday">Сегодня на экране: %1$s.\nСегодня в фоне: %2$s.</string>
+    <string name="ZaUsagePeriod">%1$s, процессор %2$s, скачано %3$s</string>
+    <string name="ZaDetailedLog">Подробный журнал</string>
+    <string name="ZaDetailedLogInfo">Записывает работу сети и приложения для разбора ошибок. Выключайте, если журналы никому не отправляете. Журнал сети остановится после перезапуска приложения.</string>
     <string name="ZaLogsTitle">Логи</string>
     <string name="ZaLogsFilesHeader">Файлы логов</string>
     <string name="ZaLogsCurrent">текущая сессия</string>

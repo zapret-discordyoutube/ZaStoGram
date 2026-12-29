@@ -97,6 +97,16 @@
     <string name="NotificationsBackgroundConnectionChannelInfo">Keeps ZaStoGram connected while the app is in the background.</string>
     <string name="NotificationsBackgroundConnectionActive">Background connection is active</string>
     <!-- ZaStoGram — экран логов -->
+    <string name="ZaBattery">Battery and data</string>
+    <string name="ZaBatterySubtitle">Media downloaded ahead, detailed log</string>
+    <string name="ZaDownloadAhead">Download media ahead</string>
+    <string name="ZaDownloadAheadInfo">Telegram downloads the photos, videos and files of new messages in every chat and account, even if you never open them. Off: a file is downloaded when its message comes on the screen, by the usual auto-download settings. While this is off, media of deleted messages is not kept in chats you did not open.</string>
+    <string name="ZaUsageLog">Usage journal</string>
+    <string name="ZaUsageLogInfo">One short line when you leave the app and one when you come back: time, processor, traffic by kind of file, charge. No names and no texts. The journal itself costs no battery. The file battery.txt is in the section Logs.</string>
+    <string name="ZaUsageToday">Today on the screen: %1$s.\nToday in the background: %2$s.</string>
+    <string name="ZaUsagePeriod">%1$s, processor %2$s, downloaded %3$s</string>
+    <string name="ZaDetailedLog">Detailed log</string>
+    <string name="ZaDetailedLogInfo">Records the work of the network and the app for finding errors. Switch it off if you do not send logs to anyone. The network log stops after a restart of the app.</string>
     <string name="ZaLogsTitle">Logs</string>
     <string name="ZaLogsFilesHeader">Log files</string>
     <string name="ZaLogsCurrent">current session</string>

@@ -90,6 +90,18 @@ if "setPreferredMaxRefreshRate(getWindow())" in launch:
 need(JAVA / "messenger/AndroidUtilities.java", "LiteMode.getValue() == 0 ? 0 : screenMaxRefreshRate",
      why="no window asks for the maximum refresh rate with every effect off")
 
+need(JAVA / "messenger/DownloadController.java", "if (!org.telegram.zastogram.power.AheadDownloads.isOn()) return;",
+     "if (!org.telegram.zastogram.power.AheadDownloads.isOn() || ",
+     why="media of chats nobody opens is not downloaded ahead (3 GB a day on a phone with four accounts)")
+need(JAVA / "messenger/MessagesStorage.java", "downloadMask != 0 && org.telegram.zastogram.power.AheadDownloads.isOn()",
+     why="the same: nothing is put into the queue")
+need(JNI / "tgnet/ConnectionsManager.cpp", "sleepTime = awakeSleepMs(now);", "livePingInterval = AWAKE_PING_MS;",
+     "&& !awakeInBackground && proxyAddress.empty()",
+     why='"do not pause the network in the background" must not wake every account once a second (17 wakeups a second)')
+engine = JNI / "zsg_naive/core/src/wg/warp_engine.cc"
+if engine.exists():
+    need(engine, "Poll(fds.data(), fds.size(), waitMs);",
+         why="WARP must wait for its sockets and timers, not look every 10 ms (99 wakeups a second)")
 need(JNI / "tgnet/ConnectionsManager.cpp", "PAUSED_MAX_SLEEP_MS;", 'wssPool->clear("paused")',
      why="a paused account must not wake its network thread every second")
 

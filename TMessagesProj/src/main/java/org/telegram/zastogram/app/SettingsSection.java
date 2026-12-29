@@ -18,6 +18,7 @@ import org.telegram.ui.Plugins.PluginsActivity;
 import org.telegram.ui.SettingsActivity.SettingCell;
 import org.telegram.ui.ZaStoAccountArchiveActivity;
 import org.telegram.ui.ZaStoPrivacySettingsActivity;
+import org.telegram.zastogram.power.BatterySettingsActivity;
 
 import java.util.ArrayList;
 
@@ -32,6 +33,7 @@ public final class SettingsSection {
     private static final int VPN = 1007;
     private static final int ACCOUNT_ARCHIVE = 1010;
     private static final int CHECK_UPDATE = 1011;
+    private static final int BATTERY = 1012;
 
     private SettingsSection() {
     }
@@ -39,6 +41,7 @@ public final class SettingsSection {
     public static void addItems(ArrayList<UItem> items, String version) {
         items.add(UItem.asHeader("ZaStoGram"));
         add(items, PRIVACY, IconBackgroundColors.GREEN, R.drawable.settings_privacy, "Приватность", "Удалённые, самоуничтожение, view-once, скриншоты, реклама");
+        add(items, BATTERY, IconBackgroundColors.GREEN, R.drawable.msg2_battery, getString(R.string.ZaBattery), getString(R.string.ZaBatterySubtitle));
         add(items, PLUGINS, IconBackgroundColors.PURPLE, R.drawable.settings_folders, "Плагины", "Python-плагины (совместимы с exteraGram)");
         add(items, FREE_PROXY, IconBackgroundColors.BLUE, R.drawable.settings_data, getString(R.string.FreeProxyChannels), "Каталог каналов и настройки прокси");
         add(items, LOGS, IconBackgroundColors.CYAN, R.drawable.settings_logs, getString(R.string.ZaLogsTitle), "Просмотр и отправка логов");
@@ -70,6 +73,9 @@ public final class SettingsSection {
                 if (!Edition.explainNoPlugins(settings.getParentActivity())) {
                     open.run(new PluginsActivity());
                 }
+                return true;
+            case BATTERY:
+                open.run(new BatterySettingsActivity());
                 return true;
             case FREE_PROXY:
                 open.run(new FreeProxySettingsActivity());

@@ -22,6 +22,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.ZaStoPrivacy;
 import org.telegram.plugins.PluginsController;
 import org.telegram.zastogram.power.Motion;
+import org.telegram.zastogram.power.UsageLog;
 
 import java.util.regex.Pattern;
 
@@ -72,6 +73,7 @@ public final class AppStart {
     /** After Telegram's accounts and databases. */
     public static void afterInit() {
         Motion.init((Application) ApplicationLoader.applicationContext);
+        UsageLog.init((Application) ApplicationLoader.applicationContext);
         try {
             PluginsController.getInstance().startEnabledPlugins();
         } catch (Throwable t) {

@@ -509,7 +509,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     protected int getAutodownloadMaskAll() {
-        if (!mobilePreset.enabled && !roamingPreset.enabled && !wifiPreset.enabled) {
+        if (!org.telegram.zastogram.power.AheadDownloads.isOn() || !mobilePreset.enabled && !roamingPreset.enabled && !wifiPreset.enabled) {
             return 0;
         }
         int mask = 0;
@@ -1187,6 +1187,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     protected void newDownloadObjectsAvailable(int downloadMask) {
+        if (!org.telegram.zastogram.power.AheadDownloads.isOn()) return; // ZaStoGram
         int mask = getCurrentDownloadMask();
         if ((mask & AUTODOWNLOAD_TYPE_PHOTO) != 0 && (downloadMask & AUTODOWNLOAD_TYPE_PHOTO) != 0 && photoDownloadQueue.isEmpty()) {
             getMessagesStorage().getDownloadQueue(AUTODOWNLOAD_TYPE_PHOTO);
