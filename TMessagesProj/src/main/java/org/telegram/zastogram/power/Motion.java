@@ -20,7 +20,8 @@ import java.lang.reflect.Method;
  * <p>
  * Telegram looks at it only when a screen opens or closes: menus, sheets, tabs, counters and rows of a list keep moving,
  * each of them redraws the window 10-20 times. Here the animators of this process get the duration scale 0, as with
- * "Remove animations" in the settings of Android: they finish in their first frame, the endless ones too.
+ * "Remove animations" in the settings of Android: they finish in their first frame, the endless ones too. The battery saver
+ * of Android does the same by itself, so while it is on the scale stays 0.
  */
 public final class Motion {
 
@@ -32,7 +33,7 @@ public final class Motion {
 
     /** No animations: a changed value is shown at once. */
     public static boolean isOff() {
-        return !SharedConfig.animationsEnabled();
+        return !SharedConfig.animationsEnabled() || SystemPowerSave.isOn();
     }
 
     public static void init(Application application) {

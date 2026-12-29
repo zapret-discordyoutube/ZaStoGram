@@ -6769,7 +6769,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private Utilities.Callback<Boolean> onPowerSaverCallback;
 
     private void onPowerSaver(boolean applied) {
-        if (actionBarLayout == null || !applied || LiteMode.getPowerSaverLevel() >= 100) {
+        if (actionBarLayout == null || !applied || LiteMode.getPowerSaverLevel() >= 100 || org.telegram.zastogram.power.SystemPowerSave.isOn()) {
             return;
         }
         BaseFragment lastFragment = actionBarLayout.getLastFragment();

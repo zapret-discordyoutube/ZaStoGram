@@ -24,6 +24,7 @@ public class BatterySettingsActivity extends UniversalFragment {
     private static final int DOWNLOAD_AHEAD = 1;
     private static final int LOGS = 2;
     private static final int USAGE = 3;
+    private static final int POWER_SAVE = 4;
 
     private long[] today;
 
@@ -50,6 +51,8 @@ public class BatterySettingsActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.add(UItem.asCheck(POWER_SAVE, getString(R.string.ZaFollowPowerSave)).setChecked(SystemPowerSave.isFollowed()));
+        items.add(UItem.asShadow(getString(R.string.ZaFollowPowerSaveInfo)));
         items.add(UItem.asCheck(DOWNLOAD_AHEAD, getString(R.string.ZaDownloadAhead)).setChecked(AheadDownloads.isOn()));
         items.add(UItem.asShadow(getString(R.string.ZaDownloadAheadInfo)));
         items.add(UItem.asCheck(USAGE, getString(R.string.ZaUsageLog)).setChecked(UsageLog.isOn()));
@@ -75,6 +78,8 @@ public class BatterySettingsActivity extends UniversalFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == DOWNLOAD_AHEAD) {
             AheadDownloads.setOn(!AheadDownloads.isOn());
+        } else if (item.id == POWER_SAVE) {
+            SystemPowerSave.setFollowed(!SystemPowerSave.isFollowed());
         } else if (item.id == USAGE) {
             UsageLog.setOn(!UsageLog.isOn());
         } else if (item.id == LOGS) {

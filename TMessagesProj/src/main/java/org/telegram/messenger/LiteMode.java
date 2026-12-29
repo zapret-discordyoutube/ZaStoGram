@@ -109,7 +109,7 @@ public class LiteMode {
             loadPreference();
         }
         if (!ignorePowerSaving) {
-            if (powerSaverLevel > 0 && isBatteryLow(getBatteryLevel())) {
+            if (powerSaverLevel > 0 && isBatteryLow(getBatteryLevel()) || org.telegram.zastogram.power.SystemPowerSave.isOn()) {
                 if (!lastPowerSaverApplied) {
                     onPowerSaverApplied(lastPowerSaverApplied = true);
                 }

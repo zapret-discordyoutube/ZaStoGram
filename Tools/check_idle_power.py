@@ -98,6 +98,10 @@ need(JAVA / "messenger/MessagesStorage.java", "downloadMask != 0 && org.telegram
 need(JNI / "tgnet/ConnectionsManager.cpp", "sleepTime = awakeSleepMs(now);", "livePingInterval = AWAKE_PING_MS;",
      "&& !awakeInBackground && proxyAddress.empty()",
      why='"do not pause the network in the background" must not wake every account once a second (17 wakeups a second)')
+need(JAVA / "messenger/LiteMode.java", "|| org.telegram.zastogram.power.SystemPowerSave.isOn()) {",
+     why="while the phone saves the battery the effects are off")
+need(JAVA / "zastogram/power/Motion.java", "|| SystemPowerSave.isOn();",
+     why="the battery saver of Android stops the animators: we must not start them again")
 engine = JNI / "zsg_naive/core/src/wg/warp_engine.cc"
 if engine.exists():
     need(engine, "Poll(fds.data(), fds.size(), waitMs);",

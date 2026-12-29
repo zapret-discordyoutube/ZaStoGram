@@ -243,6 +243,7 @@ android {
         minSdk 24 // ZaStoGram: raised for Chaquopy (plugin engine); must match library
         targetSdk 36
         versionName APP_VERSION_NAME
+        manifestPlaceholders.zastoProfileable = zastoUpdateChannel == "dev" ? "true" : "false"
         ndkVersion "27.2.12479018"
 
         // Stable and dev are independent installed applications. Keep their

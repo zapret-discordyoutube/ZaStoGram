@@ -23,6 +23,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
 import org.telegram.messenger.UserConfig;
@@ -153,6 +154,8 @@ public final class UsageLog implements Application.ActivityLifecycleCallbacks {
             line.put("battery", from.level + ">" + to.level);
             if (to.charging) line.put("charging", true);
             if (to.saving) line.put("powerSave", true);
+            line.put("effects", LiteMode.getValue());
+            if (Motion.isOff()) line.put("noAnimations", true);
             line.put("costMs", to.costMs);
             append(line);
         } catch (Throwable e) {

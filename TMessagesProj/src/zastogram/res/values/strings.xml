@@ -99,6 +99,8 @@
     <!-- ZaStoGram — экран логов -->
     <string name="ZaBattery">Battery and data</string>
     <string name="ZaBatterySubtitle">Media downloaded ahead, detailed log</string>
+    <string name="ZaFollowPowerSave">No effects in battery saver</string>
+    <string name="ZaFollowPowerSaveInfo">While the battery saver of the phone is on, the effects and animations of the app are off. They come back after it.</string>
     <string name="ZaDownloadAhead">Download media ahead</string>
     <string name="ZaDownloadAheadInfo">Telegram downloads the photos, videos and files of new messages in every chat and account, even if you never open them. Off: a file is downloaded when its message comes on the screen, by the usual auto-download settings. While this is off, media of deleted messages is not kept in chats you did not open.</string>
     <string name="ZaUsageLog">Usage journal</string>
