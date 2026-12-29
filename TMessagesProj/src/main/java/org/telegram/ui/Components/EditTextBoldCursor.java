@@ -944,6 +944,7 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        stillCursor.onDraw(); // ZaStoGram
         drawHint(canvas);
 
         if (ellipsizeByGradient) {
@@ -1270,6 +1271,7 @@ public class EditTextBoldCursor extends EditTextEffects {
     }
 
     private static final String BLINK_CLASS = "android.widget.Editor$Blink";
+    private final org.telegram.zastogram.power.StillCursor stillCursor = new org.telegram.zastogram.power.StillCursor(); // ZaStoGram
 
     @Override
     public boolean postDelayed(Runnable action, long delayMillis) {
@@ -1277,7 +1279,7 @@ public class EditTextBoldCursor extends EditTextEffects {
                 && action != null && delayMillis == 500
                 && BLINK_CLASS.equals(action.getClass().getName())
                 && Looper.myLooper() == Looper.getMainLooper()) {
-            Choreographer60FpsContent.getInstance().addFrameCallbackOnce(action, 2);
+            stillCursor.schedule(action); // ZaStoGram: Choreographer60FpsContent.getInstance().addFrameCallbackOnce(action, 2)
             return true;
         }
         return super.postDelayed(action, delayMillis);
@@ -1287,6 +1289,7 @@ public class EditTextBoldCursor extends EditTextEffects {
     public boolean removeCallbacks(Runnable action) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             Choreographer60FpsContent.getInstance().removeFrameCallbackOnce(action);
+            if (stillCursor != null && action != null && BLINK_CLASS.equals(action.getClass().getName())) stillCursor.remove(); // ZaStoGram, null in the constructor of TextView
         }
         return super.removeCallbacks(action);
     }

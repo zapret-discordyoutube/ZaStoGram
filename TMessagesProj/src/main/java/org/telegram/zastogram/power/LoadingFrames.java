@@ -6,14 +6,18 @@ import android.os.SystemClock;
 import android.view.View;
 
 import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.Choreographer60FpsContent;
+import org.telegram.tgnet.ConnectionsManager;
 
 import me.vkryl.core.reference.ReferenceList;
 
 /**
  * The next frame of an endless animation (a spinner, a placeholder, the clock of a message being sent), asked for from
  * onDraw() instead of invalidate(). That one goes at the full rate of the display, 120 Hz and more; here it is 60 fps,
- * and with all the effects off the animation goes in steps, twice a second.
+ * and with all the effects off the animation goes in steps, twice a second, and stands still while there is no connection:
+ * nothing is being loaded then, and that can last for hours.
  */
 public final class LoadingFrames {
 
@@ -26,24 +30,25 @@ public final class LoadingFrames {
     private static final ReferenceList<Drawable> steppedDrawables = new ReferenceList<>();
     // fields: the choreographer keeps weak references
     private static final Runnable flush = () -> invalidate(views);
-    private static final Runnable flushStepped = () -> invalidate(steppedViews);
-    private static final Runnable flushDrawables = () -> {
-        for (Drawable drawable : steppedDrawables) {
-            drawable.invalidateSelf();
-        }
-        steppedDrawables.clear();
-    };
+    private static final Runnable flushStepped = () -> flushStepped(false);
+
+    /** No connection: the next step comes with it. The two lists keep who has asked. */
+    private static boolean held;
+    private static final NotificationCenter.NotificationCenterDelegate onConnectionState = (id, account, args) -> flushStepped(true);
 
     private LoadingFrames() {
     }
 
     public static void next(View view) {
-        final boolean stepped = LiteMode.getValue() == 0;
-        final ReferenceList<View> list = stepped ? steppedViews : views;
-        final boolean first = !list.hasReferences();
-        list.add(view);
+        if (LiteMode.getValue() == 0) {
+            steppedViews.add(view);
+            step();
+            return;
+        }
+        final boolean first = !views.hasReferences();
+        views.add(view);
         if (first) {
-            Choreographer60FpsContent.getInstance().addFrameCallbackOnce(stepped ? flushStepped : flush, stepped ? STEP_FPS : FPS);
+            Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flush, FPS);
         }
     }
 
@@ -53,12 +58,50 @@ public final class LoadingFrames {
         } else if (LiteMode.getValue() != 0) {
             Choreographer60FpsContent.getInstance().postInvalidateDrawable(drawable);
         } else {
-            final boolean first = !steppedDrawables.hasReferences();
             steppedDrawables.add(drawable);
-            if (first) {
-                Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flushDrawables, STEP_FPS);
+            step();
+        }
+    }
+
+    private static void step() {
+        if (!held || !isWaitingForConnection()) { // the account may have been changed meanwhile
+            Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flushStepped, STEP_FPS);
+        }
+    }
+
+    private static void flushStepped(boolean connectionChanged) {
+        if (connectionChanged && !held) {
+            return;
+        }
+        final boolean hold = isWaitingForConnection();
+        if (hold != held) {
+            held = hold;
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                final NotificationCenter center = NotificationCenter.getInstance(account);
+                if (hold) {
+                    center.addObserver(onConnectionState, NotificationCenter.didUpdateConnectionState);
+                } else {
+                    center.removeObserver(onConnectionState, NotificationCenter.didUpdateConnectionState);
+                }
             }
         }
+        if (hold) {
+            return;
+        }
+        invalidate(steppedViews);
+        for (Drawable drawable : steppedDrawables) {
+            drawable.invalidateSelf();
+        }
+        steppedDrawables.clear();
+    }
+
+    private static boolean isWaitingForConnection() {
+        final int account = UserConfig.selectedAccount;
+        if (!UserConfig.getInstance(account).isClientActivated()) {
+            return false; // the login screen: its spinner says that the button was pressed
+        }
+        final int state = ConnectionsManager.getInstance(account).getConnectionState();
+        return state != ConnectionsManager.ConnectionStateConnected && state != ConnectionsManager.ConnectionStateUpdating;
     }
 
     /** For an animation that means nothing standing still: with all the effects off it does not move. */
