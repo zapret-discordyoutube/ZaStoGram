@@ -1,19 +1,16 @@
 package org.telegram.messenger;
 
-import android.content.Context;
-import android.content.SharedPreferences;
+import org.telegram.zastogram.chat.HistoryDb;
 
 import java.util.Collection;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 
 /**
  * Persists "deleted by sender" marks for the anti-delete feature.
  *
  * When the remote side deletes a message we keep it in the DB and only record a mark here so the
- * UI can show it as deleted and the mark survives an app restart. Stored in a per-account
- * SharedPreferences file to avoid touching the messages_v2 schema / DB migrations.
+ * UI can show it as deleted and the mark survives an app restart. Stored in our own database, {@link HistoryDb}, to avoid
+ * touching the messages_v2 schema / DB migrations.
  *
  * Key convention mirrors {@code MessagesController.processUpdateArray} accumulation:
  *   - regular chats (users + basic groups) use the global message-id space -> stored under key 0;
@@ -21,43 +18,11 @@ import java.util.Set;
  */
 public final class ZaStoDeletedStore {
 
-    private static SharedPreferences prefs(int account) {
-        return ApplicationLoader.applicationContext.getSharedPreferences("zasto_deleted_" + account, Context.MODE_PRIVATE);
-    }
-
-    private static String key(long dialogId) {
-        return "d" + dialogId;
-    }
-
-    public static synchronized void mark(int account, long dialogId, Collection<Integer> mids) {
+    public static void mark(int account, long dialogId, Collection<Integer> mids) {
         if (mids == null || mids.isEmpty()) {
             return;
         }
-        SharedPreferences p = prefs(account);
-        Set<String> set = new HashSet<>(p.getStringSet(key(dialogId), Collections.emptySet()));
-        boolean changed = false;
-        for (Integer m : mids) {
-            if (m != null && set.add(String.valueOf((int) m))) {
-                changed = true;
-            }
-        }
-        if (changed) {
-            p.edit().putStringSet(key(dialogId), set).apply();
-        }
-    }
-
-    public static synchronized Set<Integer> get(int account, long dialogId) {
-        Set<String> raw = prefs(account).getStringSet(key(dialogId), null);
-        Set<Integer> out = new HashSet<>();
-        if (raw != null) {
-            for (String s : raw) {
-                try {
-                    out.add(Integer.parseInt(s));
-                } catch (Exception ignore) {
-                }
-            }
-        }
-        return out;
+        HistoryDb.addDeleted(account, dialogId, mids);
     }
 
     private ZaStoDeletedStore() {
@@ -72,7 +37,15 @@ public final class ZaStoDeletedStore {
             return;
         }
         boolean ownNumbers = ChatObject.isChannel(controller.getChat(-dialogId)) || DialogObject.isEncryptedDialog(dialogId);
-        Set<Integer> deleted = get(controller.currentAccount, ownNumbers ? dialogId : 0);
+        int first = Integer.MAX_VALUE;
+        int last = Integer.MIN_VALUE;
+        for (int i = 0; i < messages.size(); i++) {
+            if (messages.get(i) != null) {
+                first = Math.min(first, messages.get(i).getId());
+                last = Math.max(last, messages.get(i).getId());
+            }
+        }
+        Set<Integer> deleted = HistoryDb.getDeleted(controller.currentAccount, ownNumbers ? dialogId : 0, first, last);
         if (deleted.isEmpty()) {
             return;
         }

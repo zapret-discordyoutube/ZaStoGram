@@ -1,13 +1,12 @@
 package org.telegram.messenger;
 
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.zastogram.chat.HistoryDb;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +14,7 @@ import java.util.List;
 /**
  * Persists previous versions of remotely-edited messages (ZaSto edit history).
  *
- * Per-account SharedPreferences, keyed by the real (dialogId + mid). Each version is a JSON object
+ * A row of {@link HistoryDb}, keyed by the real (dialogId + mid). Each version is a JSON object
  * {@code {"d": <unix seconds>, "t": <previous text/caption>, "m": <base64 of the previous TLRPC.Message>}}.
  * The {@code "m"} blob is present only when the media actually changed (photo/document replaced); it is
  * tiny (ids + file_reference + thumb descriptors — the real pixels stay on disk, kept by the
@@ -25,14 +24,6 @@ import java.util.List;
 public final class ZaStoEditHistoryStore {
 
     private static final int MAX_VERSIONS = 50;
-
-    private static SharedPreferences prefs(int account) {
-        return ApplicationLoader.applicationContext.getSharedPreferences("zasto_edits_" + account, Context.MODE_PRIVATE);
-    }
-
-    private static String key(long dialogId, int mid) {
-        return "h" + dialogId + "_" + mid;
-    }
 
     private static boolean hasDisplayableMedia(TLRPC.Message m) {
         return m != null && m.media != null && (
@@ -67,9 +58,7 @@ public final class ZaStoEditHistoryStore {
             }
         }
         try {
-            SharedPreferences p = prefs(account);
-            String k = key(dialogId, newMessage.id);
-            String existing = p.getString(k, null);
+            String existing = HistoryDb.getEdits(account, dialogId, newMessage.id);
             JSONArray array = existing != null ? new JSONArray(existing) : new JSONArray();
             if (mediaB64 == null && array.length() > 0) {
                 JSONObject last = array.optJSONObject(array.length() - 1);
@@ -86,7 +75,7 @@ public final class ZaStoEditHistoryStore {
             while (array.length() > MAX_VERSIONS) {
                 array.remove(0);
             }
-            p.edit().putString(k, array.toString()).apply();
+            HistoryDb.putEdits(account, dialogId, newMessage.id, array.toString());
         } catch (Exception ignore) {
         }
     }
@@ -109,14 +98,14 @@ public final class ZaStoEditHistoryStore {
     }
 
     public static boolean has(int account, long dialogId, int mid) {
-        return prefs(account).contains(key(dialogId, mid));
+        return HistoryDb.hasEdits(account, dialogId, mid);
     }
 
     /** Prior versions, oldest first (empty if none). {@code Version.message} holds the old media when kept. */
     public static List<Version> get(int account, long dialogId, int mid) {
         List<Version> out = new ArrayList<>();
         try {
-            String s = prefs(account).getString(key(dialogId, mid), null);
+            String s = HistoryDb.getEdits(account, dialogId, mid);
             if (s != null) {
                 JSONArray array = new JSONArray(s);
                 for (int i = 0; i < array.length(); i++) {

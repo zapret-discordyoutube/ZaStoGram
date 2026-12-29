@@ -106,6 +106,9 @@ engine = JNI / "zsg_naive/core/src/wg/warp_engine.cc"
 if engine.exists():
     need(engine, "Poll(fds.data(), fds.size(), waitMs);",
          why="WARP must wait for its sockets and timers, not look every 10 ms (99 wakeups a second)")
+for store in ("ZaStoDeletedStore", "ZaStoEditHistoryStore"):
+    refuse(JAVA / f"messenger/{store}.java", r"SharedPreferences",
+           "what grows for ever must not be a preferences file: every change writes the whole of it")
 need(JNI / "tgnet/ConnectionsManager.cpp", "PAUSED_MAX_SLEEP_MS;", 'wssPool->clear("paused")',
      why="a paused account must not wake its network thread every second")
 

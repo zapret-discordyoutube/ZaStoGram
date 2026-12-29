@@ -21,6 +21,7 @@ import org.telegram.messenger.ProcessExitDiagnostics;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.ZaStoPrivacy;
 import org.telegram.plugins.PluginsController;
+import org.telegram.zastogram.chat.HistoryDb;
 import org.telegram.zastogram.power.Motion;
 import org.telegram.zastogram.power.UsageLog;
 
@@ -74,6 +75,7 @@ public final class AppStart {
     public static void afterInit() {
         Motion.init((Application) ApplicationLoader.applicationContext);
         UsageLog.init((Application) ApplicationLoader.applicationContext);
+        HistoryDb.moveOldFiles();
         try {
             PluginsController.getInstance().startEnabledPlugins();
         } catch (Throwable t) {
