@@ -106,6 +106,9 @@ need(JAVA / "ui/Components/RLottieDrawable.java", "nextFrameIsLast = org.telegra
      why="with the effects off no animation repeats for ever")
 need(JAVA / "zastogram/power/Motion.java", "|| SystemPowerSave.isOn();",
      why="the battery saver of Android stops the animators: we must not start them again")
+need(JAVA / "ui/CameraScanActivity.java", "CameraOffScreen.watch(viewGroup, this::closeCamera, this::openCamera);",
+     "if (handler == null) {",
+     why="the QR scanner must not go on behind a locked screen: 812 s of the processor in 47 minutes")
 engine = JNI / "zsg_naive/core/src/wg/warp_engine.cc"
 if engine.exists():
     need(engine, "Poll(fds.data(), fds.size(), waitMs);",

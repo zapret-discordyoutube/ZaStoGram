@@ -787,6 +787,7 @@ public class CameraScanActivity extends BaseFragment {
             portraitRequest = orientation.requestPortrait();
         }
         fragmentView.setKeepScreenOn(true);
+        org.telegram.zastogram.power.CameraOffScreen.watch(viewGroup, this::closeCamera, this::openCamera);
 
         return fragmentView;
     }
@@ -1041,8 +1042,9 @@ public class CameraScanActivity extends BaseFragment {
                     } catch (Exception ignore) {
 
                     }
-                    if (cameraView != null) {
-                        processShot(cameraView.getTextureView().getBitmap());
+                    final CameraView view = cameraView; // ZaStoGram: closeCamera() may come between
+                    if (view != null) {
+                        processShot(view.getTextureView().getBitmap());
                     }
                 });
             }
@@ -1050,9 +1052,39 @@ public class CameraScanActivity extends BaseFragment {
     };
 
     private void startRecognizing() {
-        backgroundHandlerThread.start();
-        handler = new Handler(backgroundHandlerThread.getLooper());
+        if (handler == null) { // ZaStoGram: the camera is opened again, see CameraOffScreen
+            backgroundHandlerThread.start();
+            handler = new Handler(backgroundHandlerThread.getLooper());
+        }
+        AndroidUtilities.cancelRunOnUIThread(requestShot);
         AndroidUtilities.runOnUIThread(requestShot, 0);
+    }
+
+    /** ZaStoGram: the app is not on the screen, see CameraOffScreen. */
+    private void closeCamera() {
+        if (cameraView != null) {
+            final CameraView view = cameraView;
+            cameraView = null; // ends the scanning
+            if (handler != null) {
+                handler.removeCallbacksAndMessages(null);
+            }
+            view.destroy(true, null);
+            ((ViewGroup) fragmentView).removeView(view);
+        }
+    }
+
+    private void openCamera() {
+        closeCamera();
+        if (recognized && !qrLoading && isQr()) {
+            recognized = false;
+            recognizeIndex = 0;
+            recognizedText = null;
+            updateRecognized();
+        }
+        if (flashButton != null) {
+            flashButton.setTag(null); // a new camera starts without the torch
+        }
+        initCameraView();
     }
 
     private void onNoQrFound() {
@@ -1162,8 +1194,9 @@ public class CameraScanActivity extends BaseFragment {
                 } else if (recognized) {
                     long delay = Math.max(16, 1000 / sps - (long) averageProcessTime);
                     handler.postDelayed(() -> {
-                        if (cameraView != null) {
-                            processShot(cameraView.getTextureView().getBitmap());
+                        final CameraView view = cameraView;
+                        if (view != null) {
+                            processShot(view.getTextureView().getBitmap());
                         }
                     }, delay);
                 }
@@ -1177,6 +1210,7 @@ public class CameraScanActivity extends BaseFragment {
         processTimesCount = Math.max(processTimesCount, 30);
 
         if (!recognized) {
+            AndroidUtilities.cancelRunOnUIThread(requestShot); // ZaStoGram: one chain, also after the camera was opened again
             AndroidUtilities.runOnUIThread(requestShot, 500);
         }
     }
