@@ -16,14 +16,15 @@ import me.vkryl.core.reference.ReferenceList;
 /**
  * The next frame of an endless animation (a spinner, a placeholder, the clock of a message being sent), asked for from
  * onDraw() instead of invalidate(). That one goes at the full rate of the display, 120 Hz and more; here it is 60 fps,
- * and with all the effects off the animation goes in steps, twice a second, and stands still while there is no connection:
- * nothing is being loaded then, and that can last for hours.
+ * and with all the effects off the animation goes in steps, twice a second. Without a connection it stands still: nothing
+ * is being loaded then, and that can last for hours. With the effects on it does so after 10 s, not at every start.
  */
 public final class LoadingFrames {
 
     private static final int FPS = 60, STEP_FPS = 2;
     /** How far a step moves an animation that counts the time of its frames, ms. */
     private static final int STEP_TIME = 250;
+    private static final long GONE_AFTER = 10_000;
 
     private static final ReferenceList<View> views = new ReferenceList<>();
     private static final ReferenceList<View> steppedViews = new ReferenceList<>();
@@ -34,13 +35,14 @@ public final class LoadingFrames {
 
     /** No connection: the next step comes with it. The two lists keep who has asked. */
     private static boolean held;
+    private static long waitingSince;
     private static final NotificationCenter.NotificationCenterDelegate onConnectionState = (id, account, args) -> flushStepped(true);
 
     private LoadingFrames() {
     }
 
     public static void next(View view) {
-        if (LiteMode.getValue() == 0) {
+        if (LiteMode.getValue() == 0 || isConnectionGone()) {
             steppedViews.add(view);
             step();
             return;
@@ -55,7 +57,7 @@ public final class LoadingFrames {
     public static void next(Drawable drawable) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             drawable.invalidateSelf();
-        } else if (LiteMode.getValue() != 0) {
+        } else if (LiteMode.getValue() != 0 && !isConnectionGone()) {
             Choreographer60FpsContent.getInstance().postInvalidateDrawable(drawable);
         } else {
             steppedDrawables.add(drawable);
@@ -93,6 +95,19 @@ public final class LoadingFrames {
             drawable.invalidateSelf();
         }
         steppedDrawables.clear();
+    }
+
+    /** For 10 s and more. Asked again and again by what waits for it; main thread. */
+    static boolean isConnectionGone() {
+        if (!isWaitingForConnection()) {
+            waitingSince = 0;
+            return false;
+        }
+        final long now = SystemClock.uptimeMillis();
+        if (waitingSince == 0) {
+            waitingSince = now;
+        }
+        return now - waitingSince >= GONE_AFTER;
     }
 
     private static boolean isWaitingForConnection() {

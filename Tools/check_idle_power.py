@@ -51,7 +51,7 @@ need(JAVA / "ui/Cells/ChatMessageCell.java", "LoadingFrames.next(this)",
      why="the clock of a message being sent does not draw the chat at the full rate")
 need(JAVA / "ui/Components/MediaActionDrawable.java", "LoadingFrames.next(this)", "LoadingFrames.limitFrameTime(dt)",
      why="a picture that waits for the network must not draw the open chat at the full rate (312 wakeups a second)")
-need(JAVA / "zastogram/power/LoadingFrames.java", "if (!held || !isWaitingForConnection())", "NotificationCenter.didUpdateConnectionState",
+need(JAVA / "zastogram/power/LoadingFrames.java", "LiteMode.getValue() == 0 || isConnectionGone()", "if (!held || !isWaitingForConnection())", "NotificationCenter.didUpdateConnectionState",
      why="without a connection nothing is loaded: the spinners stand still until it is back")
 need(JAVA / "ui/Components/EditTextBoldCursor.java", "stillCursor.schedule(action)", "stillCursor.remove()", "stillCursor.onDraw()",
      why="with the effects off the cursor of an idle field does not blink: an open chat draws nothing")

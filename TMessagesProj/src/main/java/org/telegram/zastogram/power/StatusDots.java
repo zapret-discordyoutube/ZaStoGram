@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * The clock of the three dots of "Connecting...", "Updating..." and alike ({@link EllipsizeSpanAnimator}).
  * <p>
- * They fade at 15 fps, and stand still with all the effects off. Telegram animates them with a ValueAnimator, at the full
+ * They fade at 15 fps, and stand still with all the effects off or after 10 s without a connection. Telegram animates them with a ValueAnimator, at the full
  * rate of the display: with the network blocked the title says "Connecting..." for hours, and the whole window was drawn
  * 60-120 times a second for these dots (measured 2026-12-27: 435 wakeups a second and 20 % of a core, now 8 and 0.2 %).
  */
@@ -72,7 +72,7 @@ public final class StatusDots {
     }
 
     private void onTick() {
-        final boolean still = LiteMode.getValue() == 0;
+        final boolean still = LiteMode.getValue() == 0 || LoadingFrames.isConnectionGone();
         final int t = (int) ((SystemClock.uptimeMillis() - startTime) % CYCLE_DURATION);
         boolean changed = false;
         for (int i = 0; i < dots.length; i++) {
