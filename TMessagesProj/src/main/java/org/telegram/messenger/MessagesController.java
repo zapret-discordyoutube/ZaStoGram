@@ -9028,6 +9028,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     private void checkPromoInfoInternal(boolean reset) {
         if (ZaStoPrivacy.DISABLE_ADS) {
+            if (promoDialogId == 0 && !checkingPromoInfo && checkingPromoInfoRequestId == 0 && nextPromoInfoCheckTime > getConnectionsManager().getCurrentTime()) {
+                return; // nothing to drop; this is asked every second in every account, and what follows writes to the disk
+            }
             if (checkingPromoInfoRequestId != 0) {
                 getConnectionsManager().cancelRequest(checkingPromoInfoRequestId, true);
                 checkingPromoInfoRequestId = 0;

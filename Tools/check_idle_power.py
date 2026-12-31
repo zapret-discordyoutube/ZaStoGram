@@ -104,6 +104,8 @@ need(JAVA / "messenger/LiteMode.java", "(oldValue ^ newValue) & FLAGS_ANIMATED_E
      why="emoji already on the screen must stop when the effects go off: one in the name of a folder redrew the whole list, 38 % of a core")
 need(JAVA / "ui/Components/RLottieDrawable.java", "UntouchedScreen.rests(this);", why="emoji of an untouched screen rest (27 % of a core)")
 need(JAVA / "ui/LaunchActivity.java", "UntouchedScreen.touched();", why="a touch starts them again")
+need(JAVA / "messenger/MessagesController.java", "if (promoDialogId == 0 && !checkingPromoInfo && checkingPromoInfoRequestId == 0 && nextPromoInfoCheckTime >",
+     why="the promo check with the ads off wrote mainconfig.xml every second in every account")
 need(JAVA / "ui/Components/AnimatedFileDrawable.java", "isWebmSticker && org.telegram.zastogram.power.UntouchedScreen.rests(this)",
      why="video emoji rest too")
 need(JAVA / "ui/Components/spoilers/SpoilerEffect.java", "SpoilerDots.next(this);",
