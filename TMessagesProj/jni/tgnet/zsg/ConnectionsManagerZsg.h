@@ -19,6 +19,11 @@ static constexpr int64_t TRANSPORT_SETTINGS_STARTUP_SETTLE_MS = 800;
 // proxies close a silent connection; the server is told to wait for the next one longer (seconds).
 static constexpr int32_t AWAKE_PING_MS = 55 * 1000;
 static constexpr int32_t AWAKE_DISCONNECT_DELAY = 90;
+// A request without an answer keeps the network of a hidden app awake for this long after the last byte of any server;
+// then it is tried again now and then, less and less often.
+static constexpr int64_t UNHEARD_HOLD_MS = 60 * 1000;
+static constexpr int64_t UNHEARD_TRY_MIN_MS = 60 * 1000;
+static constexpr int64_t UNHEARD_TRY_MAX_MS = 15 * 60 * 1000;
 
 // A constructor of the server that this version does not know: into the log, not more often than twice a minute.
 void logTlDebugUnmappedConstructor(uint32_t constructor, const char *context);

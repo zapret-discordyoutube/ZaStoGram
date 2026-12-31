@@ -78,6 +78,7 @@ void Connection::suspendConnection(bool idle) {
 void Connection::onReceivedData(NativeByteBuffer *buffer) {
     AES_ctr128_encrypt(buffer->bytes(), buffer->bytes(), buffer->limit(), &decryptKey, decryptIv, decryptCount, &decryptNum);
 
+    onHeard(); // ZaStoGram
     failedConnectionCount = 0;
     mtProxyReconnectBackoffMs = 0;
     mtProxyReconnectHoldUntil = 0;
@@ -839,7 +840,7 @@ void Connection::onDisconnectedInternal(int32_t reason, int32_t error) {
             waitForReconnectTimer = false;
             if (connectionType == ConnectionTypeGenericMedia && currentDatacenter->isHandshaking(true) || connectionType == ConnectionTypeGeneric && (currentDatacenter->isHandshaking(false) || datacenterId == ConnectionsManager::getInstance(currentDatacenter->instanceNum).currentDatacenterId || datacenterId == ConnectionsManager::getInstance(currentDatacenter->instanceNum).movingToDatacenterId)) {
                 if (LOGS_ENABLED) DEBUG_D("connection(%p, account%u, dc%u, type %d) reconnect %s:%hu", this, currentDatacenter->instanceNum, currentDatacenter->getDatacenterId(), connectionType, hostAddress.c_str(), hostPort);
-                reconnectTimer->setTimeout(mtProxyReconnectDelay != 0 ? mtProxyReconnectDelay : (wssFrontFastFailure ? 150 : 1000), false);
+                reconnectTimer->setTimeout(std::max(pausedReconnectDelay(), (uint32_t) (mtProxyReconnectDelay != 0 ? mtProxyReconnectDelay : (wssFrontFastFailure ? 150 : 1000))), false);
                 reconnectTimer->start();
             }
         }

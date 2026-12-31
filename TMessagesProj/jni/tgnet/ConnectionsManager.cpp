@@ -338,6 +338,7 @@ void ConnectionsManager::select() {
                 }
             }
         }
+        if (dontSleep && !isWorthStayingAwake(now)) dontSleep = false; // ZaStoGram
         if (!dontSleep) {
             if (!networkPaused) {
                 if (LOGS_ENABLED) DEBUG_D("pausing network and timers by sleep time = %d", nextSleepTimeout);

@@ -513,6 +513,43 @@ int32_t ConnectionsManager::awakeSleepMs(int64_t now) {
     return untilPing < 1 ? 1 : (int32_t) std::min<int64_t>(untilPing, PAUSED_MAX_SLEEP_MS);
 }
 
+void ConnectionsManager::onHeard() {
+    lastHeardTime = getCurrentTimeMonotonicMillis();
+}
+
+bool ConnectionsManager::isNetworkPaused() {
+    return networkPaused;
+}
+
+// Telegram does not put the network of a hidden app to sleep while it waits for salts, a download or an upload. Where
+// nothing answers (Doze, a VPN without a server) that is for ever: one request for salts opened 11 000 connections in a
+// night. So the wait counts only while a server is heard; the request itself stays and goes out with the next try, the
+// next push or the return to the app. The engine has its own rule and its data does not come through Connection.
+bool ConnectionsManager::isWorthStayingAwake(int64_t now) {
+    bool heard = engineMode || now - std::max(lastHeardTime, lastMonotonicPauseTime) < UNHEARD_HOLD_MS;
+    for (auto socket : activeConnections) {
+        auto connection = static_cast<Connection *>(socket);  // the only class of sockets here
+        // The server is silent while a part goes up a slow line. A dead connection is closed by its own timeout.
+        const int32_t type = (int32_t) connection->getConnectionType() & (ConnectionTypeUpload | ConnectionTypeDownload);
+        heard = heard || (type != 0 && connection->getConnectionToken() != 0);
+    }
+    if (heard) {
+        unheardTryDelay = 0;
+        return true;
+    }
+    if (unheardTryDelay == 0) {
+        unheardTryDelay = UNHEARD_TRY_MIN_MS;
+    } else if (now >= nextUnheardTryTime) {
+        unheardTryDelay = std::min(unheardTryDelay * 2, UNHEARD_TRY_MAX_MS);
+        nextUnheardTryTime = now + unheardTryDelay;
+        return true;  // awake for one sleep timeout
+    } else {
+        return false;
+    }
+    nextUnheardTryTime = now + unheardTryDelay;
+    return false;
+}
+
 void ConnectionsManager::warpEntryChanged() {
     scheduleTask([&] {
         requestTransportSettingsReconnect("warp_entry_changed");

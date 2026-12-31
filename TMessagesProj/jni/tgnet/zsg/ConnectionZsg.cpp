@@ -165,3 +165,20 @@ void Connection::notifyConnectionClosedOnce(int32_t reason, const char *source) 
 bool Connection::hasPartialIncomingPacket() {
     return restOfTheData != nullptr || lastPacketLength != 0;
 }
+
+void Connection::onHeard() {
+    pausedReconnects = 0;
+    ConnectionsManager::getInstance(currentDatacenter->instanceNum).onHeard();
+}
+
+// A request sent while the network sleeps opens a connection that nothing suspends again: without an answer Telegram
+// repeats it every second for as long as the process lives. A new request, a push and the return to the app do not wait
+// for this timer, they connect at once.
+uint32_t Connection::pausedReconnectDelay() {
+    if (!ConnectionsManager::getInstance(currentDatacenter->instanceNum).isNetworkPaused()) {
+        pausedReconnects = 0;
+        return 0;
+    }
+    pausedReconnects = std::min<uint32_t>(pausedReconnects + 1, 9);
+    return std::min<uint32_t>(1000u << pausedReconnects, 5 * 60 * 1000);
+}

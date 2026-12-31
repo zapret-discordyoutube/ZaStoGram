@@ -109,6 +109,10 @@ need(JAVA / "zastogram/power/Motion.java", "|| SystemPowerSave.isOn();",
 need(JAVA / "ui/CameraScanActivity.java", "CameraOffScreen.watch(viewGroup, this::closeCamera, this::openCamera);",
      "if (handler == null) {",
      why="the QR scanner must not go on behind a locked screen: 812 s of the processor in 47 minutes")
+need(JNI / "tgnet/ConnectionsManager.cpp", "if (dontSleep && !isWorthStayingAwake(now)) dontSleep = false;",
+     why="a request nobody answers must not keep the network of a hidden app awake (11 000 connections in a night)")
+need(JNI / "tgnet/Connection.cpp", "std::max(pausedReconnectDelay(), ", "onHeard(); // ZaStoGram",
+     why="a connection opened while the network sleeps must not be tried again every second for ever")
 engine = JNI / "zsg_naive/core/src/wg/warp_engine.cc"
 if engine.exists():
     need(engine, "Poll(fds.data(), fds.size(), waitMs);",
