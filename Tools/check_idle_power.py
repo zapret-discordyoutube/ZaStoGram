@@ -102,7 +102,9 @@ need(JAVA / "messenger/LiteMode.java", "|| org.telegram.zastogram.power.SystemPo
      why="while the phone saves the battery the effects are off")
 need(JAVA / "messenger/LiteMode.java", "(oldValue ^ newValue) & FLAGS_ANIMATED_EMOJI",
      why="emoji already on the screen must stop when the effects go off: one in the name of a folder redrew the whole list, 38 % of a core")
-need(JAVA / "ui/Components/RLottieDrawable.java", "nextFrameIsLast = org.telegram.messenger.LiteMode.getValue() == 0;",
+need(JAVA / "ui/Components/RLottieDrawable.java", "UntouchedScreen.rests(this);", why="emoji of an untouched screen rest (27 % of a core)")
+need(JAVA / "ui/LaunchActivity.java", "UntouchedScreen.touched();", why="a touch starts them again")
+need(JAVA / "ui/Components/RLottieDrawable.java", "nextFrameIsLast = org.telegram.messenger.LiteMode.getValue() == 0",
      why="with the effects off no animation repeats for ever")
 need(JAVA / "zastogram/power/Motion.java", "|| SystemPowerSave.isOn();",
      why="the battery saver of Android stops the animators: we must not start them again")

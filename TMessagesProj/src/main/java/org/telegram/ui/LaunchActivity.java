@@ -6925,6 +6925,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     public void onUserInteraction() {
         super.onUserInteraction();
+        org.telegram.zastogram.power.UntouchedScreen.touched(); // ZaStoGram
         voipLaunchedInBackground = false;
     }
 

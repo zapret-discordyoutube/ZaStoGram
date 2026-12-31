@@ -25,6 +25,7 @@ public class BatterySettingsActivity extends UniversalFragment {
     private static final int LOGS = 2;
     private static final int USAGE = 3;
     private static final int POWER_SAVE = 4;
+    private static final int REST = 5;
 
     private long[] today;
 
@@ -53,6 +54,8 @@ public class BatterySettingsActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asCheck(POWER_SAVE, getString(R.string.ZaFollowPowerSave)).setChecked(SystemPowerSave.isFollowed()));
         items.add(UItem.asShadow(getString(R.string.ZaFollowPowerSaveInfo)));
+        items.add(UItem.asCheck(REST, getString(R.string.ZaRestUntouched)).setChecked(UntouchedScreen.isOn()));
+        items.add(UItem.asShadow(getString(R.string.ZaRestUntouchedInfo)));
         items.add(UItem.asCheck(DOWNLOAD_AHEAD, getString(R.string.ZaDownloadAhead)).setChecked(AheadDownloads.isOn()));
         items.add(UItem.asShadow(getString(R.string.ZaDownloadAheadInfo)));
         items.add(UItem.asCheck(USAGE, getString(R.string.ZaUsageLog)).setChecked(UsageLog.isOn()));
@@ -80,6 +83,8 @@ public class BatterySettingsActivity extends UniversalFragment {
             AheadDownloads.setOn(!AheadDownloads.isOn());
         } else if (item.id == POWER_SAVE) {
             SystemPowerSave.setFollowed(!SystemPowerSave.isFollowed());
+        } else if (item.id == REST) {
+            UntouchedScreen.setOn(!UntouchedScreen.isOn());
         } else if (item.id == USAGE) {
             UsageLog.setOn(!UsageLog.isOn());
         } else if (item.id == LOGS) {
