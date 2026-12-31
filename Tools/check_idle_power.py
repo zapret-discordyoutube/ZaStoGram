@@ -104,6 +104,13 @@ need(JAVA / "messenger/LiteMode.java", "(oldValue ^ newValue) & FLAGS_ANIMATED_E
      why="emoji already on the screen must stop when the effects go off: one in the name of a folder redrew the whole list, 38 % of a core")
 need(JAVA / "ui/Components/RLottieDrawable.java", "UntouchedScreen.rests(this);", why="emoji of an untouched screen rest (27 % of a core)")
 need(JAVA / "ui/LaunchActivity.java", "UntouchedScreen.touched();", why="a touch starts them again")
+need(JAVA / "ui/Components/AnimatedFileDrawable.java", "isWebmSticker && org.telegram.zastogram.power.UntouchedScreen.rests(this)",
+     why="video emoji rest too")
+need(JAVA / "ui/Components/spoilers/SpoilerEffect.java", "SpoilerDots.next(this);",
+     why="the dots over a hidden text go at the 30 fps of their pictures, not 60, and rest with the emoji")
+refuse(JAVA / "ui/Components/spoilers/SpoilerEffect.java", r"postInvalidateDrawable\(this\)", "the same")
+need(JAVA / "ui/Components/spoilers/SpoilerEffectBitmapFactory.java", "new org.telegram.zastogram.power.SpoilerDots(backgroundBitmap)", "SpoilerDots) backgroundCanvas).moveTo(",
+     why="thousands of dots by Canvas.drawPoints() take a third of a core")
 need(JAVA / "ui/Components/RLottieDrawable.java", "nextFrameIsLast = org.telegram.messenger.LiteMode.getValue() == 0",
      why="with the effects off no animation repeats for ever")
 need(JAVA / "zastogram/power/Motion.java", "|| SystemPowerSave.isOn();",

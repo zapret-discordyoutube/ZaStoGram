@@ -90,7 +90,7 @@ public class SpoilerEffectBitmapFactory {
 
     public void checkUpdate() {
         long time = System.currentTimeMillis();
-        if (time - lastUpdateTime > 32 && !isRunning) {
+        if (time - lastUpdateTime > 24 && /* ZaStoGram: it was 32, a frame of 30 fps may come a little earlier */ !isRunning) {
             lastUpdateTime = time;
             isRunning = true;
             final int nextBitmapBuffer = (currentBitmapBuffer + 1) % 2;
@@ -100,12 +100,12 @@ public class SpoilerEffectBitmapFactory {
                 }
                 if (backgroundBitmap == null) {
                     backgroundBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
-                    backgroundCanvas = new Canvas(backgroundBitmap);
+                    backgroundCanvas = new org.telegram.zastogram.power.SpoilerDots(backgroundBitmap); // ZaStoGram: 6 times cheaper
                 } else {
                     backgroundBitmap.eraseColor(Color.TRANSPARENT);
                 }
                 doDraw(backgroundCanvas);
-                Utilities.copyBitmaps(backgroundBitmap, bitmapBuffers[nextBitmapBuffer].bitmap);
+                ((org.telegram.zastogram.power.SpoilerDots) backgroundCanvas).moveTo(bitmapBuffers[nextBitmapBuffer].bitmap); // ZaStoGram
                 AndroidUtilities.runOnUIThread(() -> {
                     currentBitmapBuffer = nextBitmapBuffer;
                     shaderPaint.setShader(bitmapBuffers[currentBitmapBuffer].shader);

@@ -307,7 +307,7 @@ public final class AnimatedFileDrawable extends BitmapDrawable implements Animat
                 count++;
             }
         }
-        if (oCount == count) {
+        if (oCount == count || isWebmSticker && org.telegram.zastogram.power.UntouchedScreen.rests(this)) { // ZaStoGram: a video emoji too
             stop();
         } else {
             start();

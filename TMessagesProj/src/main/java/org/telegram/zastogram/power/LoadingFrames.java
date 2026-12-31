@@ -126,10 +126,12 @@ public final class LoadingFrames {
         }
     }
 
-    /** The same for a thread that draws by itself. */
+    /** The same for a thread that draws by itself; with the effects on it rests while nobody touches the screen. */
     public static void pauseThread() {
         if (LiteMode.getValue() == 0) {
             SystemClock.sleep(1000 / STEP_FPS);
+        } else {
+            UntouchedScreen.pauseThread();
         }
     }
 
