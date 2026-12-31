@@ -1,10 +1,12 @@
 package org.telegram.zastogram.power;
 
+import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
+import android.view.Window;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.UiThread;
@@ -39,6 +41,7 @@ public final class UntouchedScreen {
     private static final ArrayList<WeakReference<Animatable>> resting = new ArrayList<>();  // main thread
     private static final ReferenceList<Drawable> still = new ReferenceList<>();
     private static final Object touch = new Object();
+    private static volatile WeakReference<Dialog> lastDialog;
 
     private UntouchedScreen() {
     }
@@ -97,7 +100,16 @@ public final class UntouchedScreen {
         }
     }
 
-    /** From onUserInteraction() of the activity: a touch or a key. */
+    /**
+     * From show() of a dialog that calls {@link #touched()} from its touches: under it the emoji rest too. The offer of an
+     * update comes by itself and may lie on the chat list for hours.
+     */
+    @UiThread
+    public static void shown(Dialog dialog) {
+        lastDialog = new WeakReference<>(dialog);
+    }
+
+    /** From onUserInteraction() of the activity: a touch or a key; and from the touches of the dialogs. */
     @UiThread
     public static void touched() {
         synchronized (touch) {
@@ -148,10 +160,16 @@ public final class UntouchedScreen {
         return SystemClock.uptimeMillis() - lastTouch < REST_AFTER;
     }
 
-    /** Touches of a dialog or a menu do not come to the activity, so under them nothing rests. */
+    /** Touches of other windows, a menu or a full-screen photo, come neither to the activity nor here: under them nothing rests. */
     private static boolean isWindowInFront() {
         final LaunchActivity activity = LaunchActivity.instance;
-        return activity != null && activity.hasWindowFocus();
+        if (activity != null && activity.hasWindowFocus()) {
+            return true;
+        }
+        final WeakReference<Dialog> reference = lastDialog;
+        final Dialog dialog = reference == null ? null : reference.get();
+        final Window window = dialog == null || !dialog.isShowing() ? null : dialog.getWindow();
+        return window != null && window.getDecorView().hasWindowFocus();
     }
 
     private static SharedPreferences preferences() {

@@ -390,6 +390,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         if (!AndroidUtilities.isSafeToShow(getContext())) return;
         dismissed = false;
         super.show();
+        org.telegram.zastogram.power.UntouchedScreen.shown(this); // ZaStoGram
         startEnterAnimation();
         if (progressViewContainer != null && progressViewStyle == ALERT_TYPE_SPINNER) {
             progressViewContainer.setScaleX(0);
@@ -1981,6 +1982,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent ev) {
+        org.telegram.zastogram.power.UntouchedScreen.touched(); // ZaStoGram
         // closing: no second tap on a button
         return exiting || super.dispatchTouchEvent(ev);
     }

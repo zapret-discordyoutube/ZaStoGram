@@ -1774,6 +1774,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             onCreateInternal();
         } else {
             super.show();
+            org.telegram.zastogram.power.UntouchedScreen.shown(this); // ZaStoGram
         }
         setShowing(true);
         if (focusable) {
@@ -2153,6 +2154,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent ev) {
+        org.telegram.zastogram.power.UntouchedScreen.touched(); // ZaStoGram
         if (dismissed) {
             return false;
         }
