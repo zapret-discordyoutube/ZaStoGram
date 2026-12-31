@@ -33,7 +33,12 @@ public final class Motion {
 
     /** No animations: a changed value is shown at once. */
     public static boolean isOff() {
-        return !SharedConfig.animationsEnabled() || SystemPowerSave.isOn();
+        return UntouchedScreen.isMotionStopped() || !SharedConfig.animationsEnabled() || SystemPowerSave.isOn();
+    }
+
+    /** For an animation that counts its frames: how far a frame moves it. */
+    public static float step(float step) {
+        return isOff() ? 1f : step;
     }
 
     public static void init(Application application) {
@@ -48,7 +53,10 @@ public final class Motion {
             @Override
             public void onActivityResumed(@NonNull Activity activity) {
                 // The first window of the process takes the scale of the system, so ours goes in after it is attached.
-                activity.getWindow().getDecorView().post(Motion::apply);
+                activity.getWindow().getDecorView().post(() -> {
+                    apply();
+                    UntouchedScreen.touched();
+                });
             }
 
             @Override

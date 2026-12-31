@@ -8,7 +8,8 @@ import org.telegram.messenger.utils.Choreographer60FpsContent;
 
 /**
  * The cursor of a text field that nobody types in. It blinks for ever and the window is drawn twice a second for it: that is
- * all an open chat does. With all the effects off it stays visible after a few seconds, and blinks again with the next key.
+ * all an open chat does. With all the effects off, and while nobody touches the screen, it stays visible after a few seconds,
+ * and blinks again with the next key or touch.
  */
 public final class StillCursor {
 
@@ -31,13 +32,16 @@ public final class StillCursor {
     public void schedule(Runnable blink) {
         this.blink = blink;
         final long time = SystemClock.uptimeMillis() - started;
-        if (LiteMode.getValue() != 0 || time < IDLE_MS) {
+        if (LiteMode.getValue() != 0 && !UntouchedScreen.isResting() || time < IDLE_MS) {
+            stopped = false;
             Choreographer60FpsContent.getInstance().addFrameCallbackOnce(tick, FPS);
             return;
         }
         stopped = time % PERIOD_MS < VISIBLE_MS - FRAME_MARGIN_MS;
         if (!stopped) { // the last frame comes when the cursor is visible again
             AndroidUtilities.runOnUIThread(tick, PERIOD_MS - time % PERIOD_MS + FRAME_MARGIN_MS);
+        } else if (LiteMode.getValue() != 0) {
+            UntouchedScreen.waitsForTouch(tick);
         }
     }
 

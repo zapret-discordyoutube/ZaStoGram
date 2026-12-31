@@ -4438,7 +4438,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             canvas.translate(statusDrawableLeft, top + (dp(18) - statusDrawable.getIntrinsicHeight()) / 2f);
                         }
                         statusDrawable.draw(canvas);
-                        invalidate();
+                        org.telegram.zastogram.power.LoadingFrames.nextPicture(this); // ZaStoGram: it was the full rate of the display
                         canvas.restore();
                     }
                 }
@@ -4825,7 +4825,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         thumbSpoiler.setColor(ColorUtils.setAlphaComponent(sColor, (int) (Color.alpha(sColor) * 0.325f)));
                         thumbSpoiler.setBounds((int) thumbImage[i].getImageX(), (int) thumbImage[i].getImageY(), (int) thumbImage[i].getImageX2(), (int) thumbImage[i].getImageY2());
                         thumbSpoiler.draw(canvas);
-                        invalidate();
+                        org.telegram.zastogram.power.LoadingFrames.nextPicture(this); // ZaStoGram: it was the full rate of the display
 
                         canvas.restore();
                     }
@@ -6465,15 +6465,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         public void updateAnimationValues() {
             if (!waitngNewMessageFroTypingAnimation) {
                 if (lastDrawnPrintingType != null && typingLayout != null && typingProgres != 1f) {
-                    typingProgres += 16f / 200f;
+                    typingProgres += org.telegram.zastogram.power.Motion.step(16f / 200f); // ZaStoGram
                     invalidate();
                 } else if (lastDrawnPrintingType == null && typingProgres != 0) {
-                    typingProgres -= 16f / 200f;
+                    typingProgres -= org.telegram.zastogram.power.Motion.step(16f / 200f); // ZaStoGram
                     invalidate();
                 }
                 typingProgres = Utilities.clamp(typingProgres, 1f, 0f);
             } else {
-                if (System.currentTimeMillis() - startWaitingTime > 100) {
+                if (System.currentTimeMillis() - startWaitingTime > 100 || org.telegram.zastogram.power.Motion.isOff()) { // ZaStoGram
                     waitngNewMessageFroTypingAnimation = false;
                 }
                 invalidate();

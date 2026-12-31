@@ -3578,11 +3578,11 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
 
                     starParticlesDrawable.onDraw(canvas);
                     if (!starParticlesDrawable.paused) {
-                        invalidate();
+                        org.telegram.zastogram.power.LoadingFrames.nextPicture(this); // ZaStoGram: it was the full rate of the display
                     }
                     canvas.restore();
                 } else {
-                    invalidate();
+                    org.telegram.zastogram.power.LoadingFrames.nextPicture(this); // ZaStoGram: the same
                 }
             }
 

@@ -3247,7 +3247,7 @@ public class EmojiView extends FrameLayout implements
                     drawable.draw(canvas, time, w, h, 1f);
                 }
                 canvas.restore();
-                invalidate();
+                if (animatedExpandIn) invalidate(); else org.telegram.zastogram.power.LoadingFrames.nextPicture(this); // ZaStoGram: it was the full rate of the display while the panel is open
             }
 
             for (int i = 0; i < lineDrawablesTmp.size(); i++) {

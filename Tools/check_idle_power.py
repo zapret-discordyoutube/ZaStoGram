@@ -104,6 +104,15 @@ need(JAVA / "messenger/LiteMode.java", "(oldValue ^ newValue) & FLAGS_ANIMATED_E
      why="emoji already on the screen must stop when the effects go off: one in the name of a folder redrew the whole list, 38 % of a core")
 need(JAVA / "ui/Components/RLottieDrawable.java", "UntouchedScreen.rests(this);", why="emoji of an untouched screen rest (27 % of a core)")
 need(JAVA / "ui/LaunchActivity.java", "UntouchedScreen.touched();", why="a touch starts them again")
+need(JAVA / "ui/Cells/DialogCell.java", "LoadingFrames.nextPicture(this); // ZaStoGram: it was the full rate", "Motion.step(16f / 200f)",
+     why='somebody "typing" or a photo under a spoiler in the chat list must not redraw it at the full rate of the display')
+refuse(JAVA / "ui/Cells/DialogCell.java", r"(statusDrawable|thumbSpoiler)\.draw\(canvas\);\s*invalidate\(\);", "the same")
+for path in ("ui/Components/EmojiView.java", "ui/Cells/ChatActionCell.java", "ui/Components/ChatGreetingsView.java"):
+    need(JAVA / path, "LoadingFrames.nextPicture(this); // ZaStoGram", why="the open emoji panel and a gift in a chat drew at the full rate of the display")
+need(JAVA / "ui/Components/StatusDrawable.java", "UntouchedScreen.standsStill(this)", why='"typing" in the header of a chat rests too')
+need(JAVA / "ui/DialogsActivity.java", "UntouchedScreen.waitsForTouch(listViewTick)", why="the report of the rows seen woke the app twice a second for ever")
+need(JAVA / "ui/Components/chat/ChatActivityMessageMetricsView.java", "UntouchedScreen.waitsForTouch(tick)",
+     why="the report of the posts read woke the app 10 times a second in an open channel and 2.5 in the background")
 for dialog in ("AlertDialog", "BottomSheet"):
     need(JAVA / f"ui/ActionBar/{dialog}.java", "UntouchedScreen.shown(this);", "UntouchedScreen.touched();",
          why="under a dialog nobody touches (the offer of an update) the emoji rest too: 33 frames a second for 20 minutes")

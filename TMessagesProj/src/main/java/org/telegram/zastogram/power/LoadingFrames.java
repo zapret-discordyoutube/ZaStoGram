@@ -21,16 +21,18 @@ import me.vkryl.core.reference.ReferenceList;
  */
 public final class LoadingFrames {
 
-    private static final int FPS = 60, STEP_FPS = 2;
+    private static final int FPS = 60, PICTURE_FPS = 30, STEP_FPS = 2;
     /** How far a step moves an animation that counts the time of its frames, ms. */
     private static final int STEP_TIME = 250;
     private static final long GONE_AFTER = 10_000;
 
     private static final ReferenceList<View> views = new ReferenceList<>();
+    private static final ReferenceList<View> pictureViews = new ReferenceList<>();
     private static final ReferenceList<View> steppedViews = new ReferenceList<>();
     private static final ReferenceList<Drawable> steppedDrawables = new ReferenceList<>();
     // fields: the choreographer keeps weak references
     private static final Runnable flush = () -> invalidate(views);
+    private static final Runnable flushPictures = () -> invalidate(pictureViews);
     private static final Runnable flushStepped = () -> flushStepped(false);
 
     /** No connection: the next step comes with it. The two lists keep who has asked. */
@@ -51,6 +53,21 @@ public final class LoadingFrames {
         views.add(view);
         if (first) {
             Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flush, FPS);
+        }
+    }
+
+    /**
+     * For a view that draws a picture moving by itself at 30 fps, "typing" or the dots over a hidden photo, and must be drawn
+     * with it. It rests while nobody touches the screen and stands with the effects off.
+     */
+    public static void nextPicture(View view) {
+        if (LiteMode.getValue() == 0 || UntouchedScreen.standsStill(view)) {
+            return;
+        }
+        final boolean first = !pictureViews.hasReferences();
+        pictureViews.add(view);
+        if (first) {
+            Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flushPictures, PICTURE_FPS);
         }
     }
 

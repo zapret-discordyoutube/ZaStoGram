@@ -191,6 +191,10 @@ public class ChatActivityMessageMetricsView extends View implements ViewTreeObse
             reads.tracker.setActive(active);
             reads.tracker.tick();
         }
+        if (observer == null || org.telegram.zastogram.power.UntouchedScreen.waitsForTouch(tick)) { // ZaStoGram: 10 times a second in an open channel, 2.5 behind the locked screen, for ever
+            if (reads != null) reads.tracker.setActive(false);
+            return;
+        }
         // Outside a channel only while a forwarded channel post shows, a read is open or an action is timed.
         if (channel || rows.size() > 0 || timed.event != null || reads != null && !reads.tracker.idle()) startTick(active ? 100 : 400);
     }

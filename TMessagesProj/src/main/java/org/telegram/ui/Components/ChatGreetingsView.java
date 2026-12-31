@@ -202,7 +202,7 @@ public class ChatGreetingsView extends LinearLayout implements Theme.Colorable {
                             canvas.clipPath(clipPath);
                             starParticlesDrawable.onDraw(canvas);
                             canvas.restore();
-                            invalidate();
+                            org.telegram.zastogram.power.LoadingFrames.nextPicture(this); // ZaStoGram: it was the full rate of the display
                         }
                         super.onDraw(canvas);
                     }

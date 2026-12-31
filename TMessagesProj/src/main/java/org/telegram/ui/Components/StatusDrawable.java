@@ -21,6 +21,7 @@ public abstract class StatusDrawable extends Drawable {
 
     public void invalidateLimited() {
         if (org.telegram.messenger.LiteMode.getValue() == 0) return; // ZaStoGram: with the effects off "typing" stands still
+        if (org.telegram.zastogram.power.UntouchedScreen.standsStill(this)) return; // ZaStoGram: and while nobody touches the screen
         Choreographer60FpsContent.getInstance().postInvalidateDrawable30fps(this);
     }
 }

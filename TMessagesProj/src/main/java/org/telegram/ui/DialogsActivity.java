@@ -6994,6 +6994,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private void listViewTick() {
         if (initialDialogsType != DIALOGS_TYPE_DEFAULT) return; // a picker is not the chat list
         AndroidUtilities.cancelRunOnUIThread(listViewTick);
+        if (isPaused || org.telegram.zastogram.power.UntouchedScreen.waitsForTouch(listViewTick)) return; // ZaStoGram: twice a second for ever
         AndroidUtilities.runOnUIThread(listViewTick, 500);
         RecyclerListView list = viewPages != null && viewPages[0] != null ? viewPages[0].listView : null;
         // On a tablet a chat opened beside the list ends the standstill (reads.md §9).
