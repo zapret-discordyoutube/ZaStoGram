@@ -6,12 +6,12 @@ import sys
 import zasto_sources  # reads the files together with what was moved out of them
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
-HDR = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"
-INFO = ROOT / "TMessagesProj/jni/tgnet/ProxyCheckInfo.h"
+CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
+HDR = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.h"
+INFO = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ProxyCheckInfo.h"
 COLLECT = ROOT / "Tools/collect_mtproxy_logs.ps1"
 ANALYZE = ROOT / "Tools/analyze_mtproxy_markers.py"
-WRAPPER = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
+WRAPPER = ROOT / "TMessagesProj/jni/zsg_net/TgNetWrapper.cpp"
 JAVA_MANAGER = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 README = ROOT / "README.md"
 

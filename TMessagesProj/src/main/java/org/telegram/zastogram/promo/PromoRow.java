@@ -13,6 +13,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Adapters.DialogsAdapter;
 import org.telegram.ui.Cells.DialogCell;
 import org.telegram.ui.DialogsActivity;
@@ -70,14 +71,14 @@ public final class PromoRow {
     }
 
     /** The chats without sponsored ones and without the channel itself, which has its own row. Starts a new list. */
-    public ArrayList<TLRPC.Dialog> withoutPromo(ArrayList<TLRPC.Dialog> dialogs, MessagesController messagesController) {
+    public ArrayList<TLGen_Dialog> withoutPromo(ArrayList<TLGen_Dialog> dialogs, MessagesController messagesController) {
         position = -1;
         boolean noSponsors = ZaStoPrivacy.DISABLE_ADS || messagesController.promoDialogType == MessagesController.PROMO_TYPE_PROXY;
         boolean shown = isShown();
         long id = shown ? getDialogId(messagesController) : 0;
-        ArrayList<TLRPC.Dialog> result = null;
+        ArrayList<TLGen_Dialog> result = null;
         for (int i = 0; i < dialogs.size(); i++) {
-            TLRPC.Dialog dialog = dialogs.get(i);
+            TLGen_Dialog dialog = dialogs.get(i);
             boolean skip = false;
             if (dialog != null) {
                 skip = noSponsors && messagesController.isAnyPromoDialog(dialog.id, true);
@@ -103,15 +104,15 @@ public final class PromoRow {
      * @param chatAt the chat of a row, null for other rows
      * @return -1 when there is no row
      */
-    public int place(int rows, Utilities.CallbackReturn<Integer, TLRPC.Dialog> chatAt) {
+    public int place(int rows, Utilities.CallbackReturn<Integer, TLGen_Dialog> chatAt) {
         if (!isShown() || getDialogId(MessagesController.getInstance(currentAccount)) == 0) {
             return -1;
         }
         position = 0;
         for (int i = 0; i < rows; i++) {
-            TLRPC.Dialog dialog = chatAt.run(i);
+            TLGen_Dialog dialog = chatAt.run(i);
             if (dialog != null) {
-                boolean archive = dialog instanceof TLRPC.TL_dialogFolder || DialogObject.isFolderDialogId(dialog.id);
+                boolean archive = dialog instanceof TLGen_Dialog_dialogFolder || DialogObject.isFolderDialogId(dialog.id);
                 position = archive ? i + 1 : i;
                 break;
             }
@@ -122,7 +123,7 @@ public final class PromoRow {
     public void bind(DialogCell cell) {
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
         long id = getDialogId(messagesController);
-        TLRPC.Dialog dialog = id != 0 ? messagesController.dialogs_dict.get(id) : null;
+        TLGen_Dialog dialog = id != 0 ? messagesController.dialogs_dict.get(id) : null;
 
         cell.useSeparator = false;
         cell.fullSeparator = false;
@@ -148,10 +149,10 @@ public final class PromoRow {
 
     private long getDialogId(MessagesController messagesController) {
         TLObject object = messagesController.getUserOrChat(USERNAME);
-        if (object instanceof TLRPC.User) {
-            dialogId = ((TLRPC.User) object).id;
-        } else if (object instanceof TLRPC.Chat) {
-            dialogId = -((TLRPC.Chat) object).id;
+        if (object instanceof TLGen_User) {
+            dialogId = ((TLGen_User) object).id;
+        } else if (object instanceof TLGen_Chat) {
+            dialogId = -((TLGen_Chat) object).id;
         }
         if (dialogId == 0) {
             resolve(messagesController);
@@ -165,22 +166,22 @@ public final class PromoRow {
     }
 
     private static boolean isPromoObject(TLObject object) {
-        if (object instanceof TLRPC.User) {
-            TLRPC.User user = (TLRPC.User) object;
+        if (object instanceof TLGen_User) {
+            TLGen_User user = (TLGen_User) object;
             return isPromoUsername(user.username) || hasPromoUsername(user.usernames);
-        } else if (object instanceof TLRPC.Chat) {
-            TLRPC.Chat chat = (TLRPC.Chat) object;
+        } else if (object instanceof TLGen_Chat) {
+            TLGen_Chat chat = (TLGen_Chat) object;
             return isPromoUsername(chat.username) || hasPromoUsername(chat.usernames);
         }
         return false;
     }
 
-    private static boolean hasPromoUsername(ArrayList<TLRPC.TL_username> usernames) {
+    private static boolean hasPromoUsername(ArrayList<TLGen_Username> usernames) {
         if (usernames == null) {
             return false;
         }
         for (int i = 0; i < usernames.size(); i++) {
-            TLRPC.TL_username username = usernames.get(i);
+            TLGen_Username username = usernames.get(i);
             if (username != null && username.active && isPromoUsername(username.username)) {
                 return true;
             }
@@ -227,36 +228,36 @@ public final class PromoRow {
                 return;
             }
         }
-        TLRPC.InputPeer inputPeer = messagesController.getInputPeer(dialogId);
+        TLGen_InputPeer inputPeer = messagesController.getInputPeer(dialogId);
         if (inputPeer == null) {
             return;
         }
         postRequested = true;
         postRequestTime = now;
 
-        TLRPC.TL_messages_getHistory request = new TLRPC.TL_messages_getHistory();
+        TLMethod_messages_getHistory request = new TLMethod_messages_getHistory();
         request.peer = inputPeer;
         request.limit = 1;
         ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             postRequested = false;
             schedulePostRefresh(POST_REFRESH_INTERVAL);
-            if (!(response instanceof TLRPC.messages_Messages)) {
+            if (!(response instanceof TLGen_messages_Messages)) {
                 return;
             }
-            TLRPC.messages_Messages messages = (TLRPC.messages_Messages) response;
+            TLGen_messages_Messages messages = (TLGen_messages_Messages) response;
             messagesController.putUsers(messages.users, false);
             messagesController.putChats(messages.chats, false);
             if (messages.messages.isEmpty()) {
                 return;
             }
-            LongSparseArray<TLRPC.User> users = new LongSparseArray<>();
-            LongSparseArray<TLRPC.Chat> chats = new LongSparseArray<>();
+            LongSparseArray<TLGen_User> users = new LongSparseArray<>();
+            LongSparseArray<TLGen_Chat> chats = new LongSparseArray<>();
             for (int i = 0; i < messages.users.size(); i++) {
-                TLRPC.User user = messages.users.get(i);
+                TLGen_User user = messages.users.get(i);
                 users.put(user.id, user);
             }
             for (int i = 0; i < messages.chats.size(); i++) {
-                TLRPC.Chat chat = messages.chats.get(i);
+                TLGen_Chat chat = messages.chats.get(i);
                 chats.put(chat.id, chat);
             }
             TLRPC.Message message = messages.messages.get(0);

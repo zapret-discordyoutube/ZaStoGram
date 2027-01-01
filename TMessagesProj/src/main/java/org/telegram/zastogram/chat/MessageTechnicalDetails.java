@@ -21,6 +21,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
@@ -158,7 +159,7 @@ public final class MessageTechnicalDetails {
             appendTechnicalDetail(result, "file_reference", technicalFileReference(photo.file_reference));
         }
         if (message.media instanceof TLRPC.TL_messageMediaWebPage) {
-            TLRPC.WebPage page = message.media.webpage;
+            TLGen_WebPage page = message.media.webpage;
             if (page != null) {
                 appendTechnicalDetail(result, "webpage_id", page.id);
                 appendTechnicalDetail(result, "webpage_type", page.type);
@@ -220,7 +221,7 @@ public final class MessageTechnicalDetails {
         builder.append(key).append(": ").append(value != null ? value : "null");
     }
 
-    private static String technicalPeer(TLRPC.Peer peer) {
+    private static String technicalPeer(TLGen_Peer peer) {
         if (peer == null) return "none";
         if (peer.user_id != 0) return "user:" + peer.user_id;
         if (peer.chat_id != 0) return "chat:" + peer.chat_id;

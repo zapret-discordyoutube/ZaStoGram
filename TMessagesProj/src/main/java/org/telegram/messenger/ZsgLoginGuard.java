@@ -4,6 +4,7 @@ import android.content.Context;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheetTabs;
 import org.telegram.ui.LaunchActivity;
@@ -220,12 +221,12 @@ public final class ZsgLoginGuard {
         message.flags = TLRPC.MESSAGE_FLAG_HAS_FROM_ID;
         message.local_id = message.id = UserConfig.getInstance(account).getNewMessageId();
         message.date = ConnectionsManager.getInstance(account).getCurrentTime();
-        message.from_id = new TLRPC.TL_peerUser();
+        message.from_id = new TLGen_Peer_peerUser();
         message.from_id.user_id = botId;
-        message.peer_id = new TLRPC.TL_peerUser();
+        message.peer_id = new TLGen_Peer_peerUser();
         message.peer_id.user_id = botId;
         message.dialog_id = botId;
-        final TLRPC.TL_messageActionCustomAction action = new TLRPC.TL_messageActionCustomAction();
+        final TLGen_MessageAction_messageActionCustomAction action = new TLGen_MessageAction_messageActionCustomAction();
         action.message = pick(
                 "⚠️ ZaStoGram: после запуска этого мини-приложения пришёл код входа в ваш аккаунт, мини-приложение закрыто. Бот, который просит код входа, — мошенник: никому не передавайте такой код.",
                 "⚠️ ZaStoGram: a login code for your account arrived while this mini app was open, so it was closed. A bot that asks for a login code is a scammer: never give this code to anyone.");
@@ -250,7 +251,7 @@ public final class ZsgLoginGuard {
         }
         final StringBuilder names = new StringBuilder();
         for (long botId : bots) {
-            final TLRPC.User user = MessagesController.getInstance(account).getUser(botId);
+            final TLGen_User user = MessagesController.getInstance(account).getUser(botId);
             if (names.length() > 0) {
                 names.append(", ");
             }
@@ -272,7 +273,7 @@ public final class ZsgLoginGuard {
 
     private static void blockAndReport(int account, long botId) {
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User user = controller.getUser(botId);
+        final TLGen_User user = controller.getUser(botId);
         if (user == null) {
             return;
         }

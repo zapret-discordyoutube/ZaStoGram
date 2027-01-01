@@ -1,7 +1,7 @@
 package org.telegram.zastogram.pathtest;
 
 /**
- * JNI bridge of the native probe (jni/tgnet/pathtest). Registered from TgNetWrapper.cpp, so the library is already
+ * JNI bridge of the native probe (jni/zsg_net/tgnet/pathtest). Registered from TgNetWrapper.cpp, so the library is already
  * loaded by the time any of these is called.
  */
 public final class PathTestNative {

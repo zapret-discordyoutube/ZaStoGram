@@ -3,7 +3,7 @@ package org.telegram.messenger;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -83,7 +83,7 @@ public class ZsgFolders extends BaseController {
             return "u" + dialogId;
         }
         final long chatId = -dialogId;
-        final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        final TLGen_Chat chat = getMessagesController().getChat(chatId);
         return (chat != null && ChatObject.isChannel(chat) ? "ch" : "c") + chatId;
     }
 

@@ -28,10 +28,10 @@ FILES = {
     "rotation": ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java",
     "values": ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml",
     "values_ru": ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml",
-    "defines": ROOT / "TMessagesProj/jni/tgnet/Defines.h",
-    "wrapper": ROOT / "TMessagesProj/jni/TgNetWrapper.cpp",
+    "defines": ROOT / "TMessagesProj/jni/zsg_net/tgnet/Defines.h",
+    "wrapper": ROOT / "TMessagesProj/jni/zsg_net/TgNetWrapper.cpp",
     "socket": CONNECTION_SOCKET_CPP,
-    "socket_h": ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h",
+    "socket_h": ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h",
     "collector": ROOT / "Tools/collect_mtproxy_logs.ps1",
     "scheduler": ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckScheduler.java",
 }

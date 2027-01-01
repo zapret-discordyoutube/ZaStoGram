@@ -8,9 +8,9 @@ from zasto_sources import connection_socket
 ROOT = Path(__file__).resolve().parents[1]
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
 PROXY_LIST = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java"
-WSS_CPP = ROOT / "TMessagesProj/jni/tgnet/wss/WssSocket.cpp"
-CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
+WSS_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/wss/WssSocket.cpp"
+CONNECTION_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Connection.cpp"
+SOCKET_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 FILE_LOADER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/FileLoadOperation.java"
 
@@ -104,7 +104,7 @@ def main() -> None:
     require("supportsCdnFileRedirects()" in connections_java
             and "return !isWssTransportActive()" in connections_java,
             "network layer must disable CDN redirects when WSS cannot route CDN DC ids")
-    require("req.cdn_supported = org.telegram.zastogram.net.WssRoute.supportsCdnFileRedirects()" in file_loader,
+    require("req.cdn_supported = !isPreloadVideoOperation && org.telegram.zastogram.net.WssRoute.supportsCdnFileRedirects()" in file_loader,
             "file downloads must advertise the active transport's CDN capability")
 
     print("WSS official route guard passed.")

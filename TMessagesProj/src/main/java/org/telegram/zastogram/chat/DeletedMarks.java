@@ -4,7 +4,7 @@ import android.util.SparseArray;
 
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.MessageObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 
@@ -21,7 +21,7 @@ public final class DeletedMarks {
      * @return true: something in the chat has changed
      */
     @SuppressWarnings("unchecked")
-    public static boolean set(Object[] args, TLRPC.Chat chat, long mergeDialogId, long dialogId, SparseArray<MessageObject>[] messages) {
+    public static boolean set(Object[] args, TLGen_Chat chat, long mergeDialogId, long dialogId, SparseArray<MessageObject>[] messages) {
         final ArrayList<Integer> ids = (ArrayList<Integer>) args[0];
         final long channelId = (Long) args[1];
         int index = 0;

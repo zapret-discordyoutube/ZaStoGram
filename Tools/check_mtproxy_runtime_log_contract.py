@@ -11,13 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
 COLLECTOR = ROOT / "Tools/collect_mtproxy_logs.ps1"
 README = ROOT / "README.md"
-SOCKET = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
-SOCKET_HEADER = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
+SOCKET = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
+SOCKET_HEADER = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
 PUBLISHER_HEADER = ROOT / "TMessagesProj/jni/mtproxy/MtProxySocketPublisher.h"
 PUBLISHER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxySocketPublisher.cpp"
 RECORDER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointRecorder.cpp"
 CLASSIFICATION_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyPhaseClassification.h"
-CMAKE = ROOT / "TMessagesProj/jni/CMakeLists.txt"
+CMAKE = ROOT / "TMessagesProj/jni/zsg_net/zsg_net.cmake"
 
 
 def require(condition: bool, message: str) -> None:

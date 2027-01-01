@@ -60,13 +60,13 @@ FILE_UPLOAD = JAVA / "messenger/FileUploadOperation.java"
 PROXY_LIST = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java"
 LINK_HELPER = JAVA / "messenger/ProxyLinkHelper.java"
 SHARED_CONFIG = JAVA / "messenger/SharedConfig.java"
-CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
-CONNECTION_SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
+CONNECTION_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Connection.cpp"
+CONNECTION_SOCKET_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
 MT_PROXY_OPTIONS_JAVA = JAVA / "tgnet/MtProxyOptions.java"
 MT_PROXY_OPTIONS_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyOptions.h"
-TGNET_WRAPPER_CPP = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
-DEFINES_H = ROOT / "TMessagesProj/jni/tgnet/Defines.h"
-CONNECTIONS_MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
+TGNET_WRAPPER_CPP = ROOT / "TMessagesProj/jni/zsg_net/TgNetWrapper.cpp"
+DEFINES_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Defines.h"
+CONNECTIONS_MANAGER_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
 WEB_TRANSPORT_JAVA = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/utils/proxy/WebProxyTransport.java"
 WEB_FLOW_JAVA = JAVA / "utils/proxy/WebProxyFlow.java"
 WEB_ENGINE_JAVA = JAVA / "utils/proxy/WebProxyEngine.java"
@@ -345,7 +345,7 @@ def check_media_routing(require) -> None:
     rule = media.find("isMediaConnection = currentDatacenter->hasMediaAddress();")
     require(rule >= 0 and "!ConnectionsManager::getInstance(currentDatacenter->instanceNum).proxySecret.empty()" in media[:rule],
             "a proxied media connection must take its media-ness from hasMediaAddress(), the rule of its key")
-    datacenter = (ROOT / "TMessagesProj/jni/tgnet/Datacenter.cpp").read_text(encoding="utf-8")
+    datacenter = (ROOT / "TMessagesProj/jni/zsg_net/tgnet/Datacenter.cpp").read_text(encoding="utf-8")
     require("bool media = Connection::isMediaConnectionType(connectionType) && hasMediaAddress();" in datacenter,
             "the key rule this guard relies on must not change unnoticed")
 

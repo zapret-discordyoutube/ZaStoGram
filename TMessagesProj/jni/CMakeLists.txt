@@ -107,203 +107,27 @@ set_target_properties(tde2e PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}
 add_library(tdutils STATIC IMPORTED)
 set_target_properties(tdutils PROPERTIES IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtdutils.a)
 
-add_subdirectory(
-        prisma
-        ${CMAKE_CURRENT_BINARY_DIR}/prisma
-        EXCLUDE_FROM_ALL)
-
-#tgnet
-#add_library(mozjpeg STATIC
-#        mozjpeg/cjpeg.c mozjpeg/cdjpeg.c mozjpeg/rdgif.c mozjpeg/rdppm.c mozjpeg/rdjpeg.c mozjpeg/rdswitch.c mozjpeg/rdbmp.c
-#        mozjpeg/rdtarga.c mozjpeg/wrbmp.c mozjpeg/wrtarga.c mozjpeg/djpeg.c mozjpeg/cdjpeg.c mozjpeg/rdcolmap.c mozjpeg/rdswitch.c
-#        mozjpeg/wrgif.c mozjpeg/wrppm.c mozjpeg/jpegtran.c mozjpeg/cdjpeg.c mozjpeg/rdswitch.c mozjpeg/transupp.c mozjpeg/turbojpeg.c
-#        mozjpeg/jdatadst-tj.c mozjpeg/jdatasrc-tj.c mozjpeg/jcapimin.c mozjpeg/jcapistd.c mozjpeg/jccoefct.c mozjpeg/jccolor.c
-#        mozjpeg/jcdctmgr.c mozjpeg/jchuff.c mozjpeg/jcext.c mozjpeg/jcicc.c mozjpeg/jcinit.c mozjpeg/jcmainct.c mozjpeg/jcmarker.c
-#        mozjpeg/jcmaster.c mozjpeg/jcomapi.c mozjpeg/jcparam.c mozjpeg/jcphuff.c mozjpeg/jcprepct.c mozjpeg/jcsample.c
-#        mozjpeg/jctrans.c mozjpeg/jdapimin.c mozjpeg/jdapistd.c mozjpeg/jdatadst.c mozjpeg/jdatasrc.c
-#        mozjpeg/jdcoefct.c mozjpeg/jdcolor.c mozjpeg/jddctmgr.c mozjpeg/jdhuff.c mozjpeg/jdicc.c mozjpeg/jdinput.c
-#        mozjpeg/jdmainct.c mozjpeg/jdmarker.c mozjpeg/jdmaster.c mozjpeg/jdmerge.c mozjpeg/jdphuff.c mozjpeg/jdpostct.c mozjpeg/jdsample.c
-#        mozjpeg/jdtrans.c mozjpeg/jerror.c mozjpeg/jfdctflt.c mozjpeg/jfdctfst.c mozjpeg/jfdctint.c mozjpeg/jidctflt.c mozjpeg/jidctfst.c
-#        mozjpeg/jidctint.c mozjpeg/jidctred.c mozjpeg/jquant1.c mozjpeg/jquant2.c mozjpeg/jutils.c mozjpeg/jmemmgr.c mozjpeg/jmemnobs.c)
-#target_compile_options(mozjpeg PUBLIC
-#        -Os)
-#set_target_properties(mozjpeg PROPERTIES
-#        ANDROID_ARM_MODE arm)
-#target_compile_definitions(mozjpeg PUBLIC
-#        BMP_SUPPORTED GIF_SUPPORTED PPM_SUPPORTED TARGA_SUPPORTED)
-#target_include_directories(mozjpeg PUBLIC
-#        mozjpeg
-#        mozjpeg/simd/nasm)
-#
-#if (${ANDROID_ABI} STREQUAL "armeabi-v7a")
-#    target_sources(mozjpeg PRIVATE
-#            mozjpeg/simd/arm/jsimd_neon.S
-#            mozjpeg/simd/arm/jsimd.c)
-#    target_compile_definitions(mozjpeg PUBLIC
-#            SIZEOF_SIZE_T=4)
-#elseif(${ANDROID_ABI} STREQUAL "arm64-v8a")
-#    target_sources(mozjpeg PRIVATE
-#            mozjpeg/simd/arm64/jsimd_neon.S
-#            mozjpeg/simd/arm64/jsimd.c)
-#    target_compile_definitions(mozjpeg PUBLIC
-#            SIZEOF_SIZE_T=8)
-#elseif(${ANDROID_ABI} STREQUAL "x86")
-#    set(CMAKE_ASM_NASM_COMPILER_ARG1 "${CMAKE_ASM_NASM_COMPILER_ARG1} -DPIC")
-#    target_sources(mozjpeg PRIVATE
-#            mozjpeg/simd/i386/jsimd.c
-#            mozjpeg/simd/i386/jsimdcpu.asm
-#            mozjpeg/simd/i386/jfdctflt-3dn.asm
-#            mozjpeg/simd/i386/jidctflt-3dn.asm
-#            mozjpeg/simd/i386/jquant-3dn.asm
-#            mozjpeg/simd/i386/jccolor-mmx.asm
-#            mozjpeg/simd/i386/jcgray-mmx.asm
-#            mozjpeg/simd/i386/jcsample-mmx.asm
-#            mozjpeg/simd/i386/jdcolor-mmx.asm
-#            mozjpeg/simd/i386/jdmerge-mmx.asm
-#            mozjpeg/simd/i386/jdsample-mmx.asm
-#            mozjpeg/simd/i386/jfdctfst-mmx.asm
-#            mozjpeg/simd/i386/jfdctint-mmx.asm
-#            mozjpeg/simd/i386/jidctfst-mmx.asm
-#            mozjpeg/simd/i386/jidctint-mmx.asm
-#            mozjpeg/simd/i386/jidctred-mmx.asm
-#            mozjpeg/simd/i386/jquant-mmx.asm
-#            mozjpeg/simd/i386/jfdctflt-sse.asm
-#            mozjpeg/simd/i386/jidctflt-sse.asm
-#            mozjpeg/simd/i386/jquant-sse.asm
-#            mozjpeg/simd/i386/jccolor-sse2.asm
-#            mozjpeg/simd/i386/jcgray-sse2.asm
-#            mozjpeg/simd/i386/jchuff-sse2.asm
-#            mozjpeg/simd/i386/jcphuff-sse2.asm
-#            mozjpeg/simd/i386/jcsample-sse2.asm
-#            mozjpeg/simd/i386/jdcolor-sse2.asm
-#            mozjpeg/simd/i386/jdmerge-sse2.asm
-#            mozjpeg/simd/i386/jdsample-sse2.asm
-#            mozjpeg/simd/i386/jfdctfst-sse2.asm
-#            mozjpeg/simd/i386/jfdctint-sse2.asm
-#            mozjpeg/simd/i386/jidctflt-sse2.asm
-#            mozjpeg/simd/i386/jidctfst-sse2.asm
-#            mozjpeg/simd/i386/jidctint-sse2.asm
-#            mozjpeg/simd/i386/jidctred-sse2.asm
-#            mozjpeg/simd/i386/jquantf-sse2.asm
-#            mozjpeg/simd/i386/jquanti-sse2.asm
-#            mozjpeg/simd/i386/jccolor-avx2.asm
-#            mozjpeg/simd/i386/jcgray-avx2.asm
-#            mozjpeg/simd/i386/jcsample-avx2.asm
-#            mozjpeg/simd/i386/jdcolor-avx2.asm
-#            mozjpeg/simd/i386/jdmerge-avx2.asm
-#            mozjpeg/simd/i386/jdsample-avx2.asm
-#            mozjpeg/simd/i386/jfdctint-avx2.asm
-#            mozjpeg/simd/i386/jidctint-avx2.asm
-#            mozjpeg/simd/i386/jquanti-avx2.asm)
-#    target_compile_definitions(mozjpeg PUBLIC
-#            SIZEOF_SIZE_T=4)
-#elseif(${ANDROID_ABI} STREQUAL "x86_64")
-#    set(CMAKE_ASM_NASM_COMPILER_ARG1 "${CMAKE_ASM_NASM_COMPILER_ARG1} -DPIC")
-#    set(CMAKE_ASM_NASM_FLAGS "${CMAKE_ASM_NASM_FLAGS} -DELF")
-#    set(CMAKE_ASM_NASM_DEBUG_FORMAT "dwarf2")
-#    set(CMAKE_ASM_NASM_FLAGS "${CMAKE_ASM_NASM_FLAGS} -D__x86_64__")
-#    target_sources(mozjpeg PRIVATE
-#            mozjpeg/simd/x86_64/jsimd.c
-#            mozjpeg/simd/x86_64/jsimdcpu.asm
-#            mozjpeg/simd/x86_64/jfdctflt-sse.asm
-#            mozjpeg/simd/x86_64/jccolor-sse2.asm
-#            mozjpeg/simd/x86_64/jcgray-sse2.asm
-#            mozjpeg/simd/x86_64/jchuff-sse2.asm
-#            mozjpeg/simd/x86_64/jcphuff-sse2.asm
-#            mozjpeg/simd/x86_64/jcsample-sse2.asm
-#            mozjpeg/simd/x86_64/jdcolor-sse2.asm
-#            mozjpeg/simd/x86_64/jdmerge-sse2.asm
-#            mozjpeg/simd/x86_64/jdsample-sse2.asm
-#            mozjpeg/simd/x86_64/jfdctfst-sse2.asm
-#            mozjpeg/simd/x86_64/jfdctint-sse2.asm
-#            mozjpeg/simd/x86_64/jidctflt-sse2.asm
-#            mozjpeg/simd/x86_64/jidctfst-sse2.asm
-#            mozjpeg/simd/x86_64/jidctint-sse2.asm
-#            mozjpeg/simd/x86_64/jidctred-sse2.asm
-#            mozjpeg/simd/x86_64/jquantf-sse2.asm
-#            mozjpeg/simd/x86_64/jquanti-sse2.asm
-#            mozjpeg/simd/x86_64/jccolor-avx2.asm
-#            mozjpeg/simd/x86_64/jcgray-avx2.asm
-#            mozjpeg/simd/x86_64/jcsample-avx2.asm
-#            mozjpeg/simd/x86_64/jdcolor-avx2.asm
-#            mozjpeg/simd/x86_64/jdmerge-avx2.asm
-#            mozjpeg/simd/x86_64/jdsample-avx2.asm
-#            mozjpeg/simd/x86_64/jfdctint-avx2.asm
-#            mozjpeg/simd/x86_64/jidctint-avx2.asm
-#            mozjpeg/simd/x86_64/jquanti-avx2.asm)
-#    target_compile_definitions(mozjpeg PUBLIC
-#            SIZEOF_SIZE_T=8)
-#endif()
-
-# mtproxy_core: self-contained MTProxy/FakeTLS policy engine (see mtproxy/README.md).
-# Depends only on BoringSSL; PUBLIC-exports jni/ so consumers include it as
-# "mtproxy/MtProxyX.h". Java/socket layers link against this, never vice versa.
-add_library(mtproxy_core STATIC
-        mtproxy/MtProxyAdaptivePolicy.cpp
-        mtproxy/MtProxyClientHelloPolicy.cpp
-        mtproxy/MtProxyDataPathShaper.cpp
-        mtproxy/MtProxyEndpointRecorder.cpp
-        mtproxy/MtProxyEndpointPolicy.cpp
-        mtproxy/MtProxyFailureEvidence.cpp
-        mtproxy/MtProxyHandshakePlan.cpp
-        mtproxy/MtProxyHandshakeScheduler.cpp
-        mtproxy/MtProxyProbeCoordinator.cpp
-        mtproxy/MtProxyProbeLease.cpp
-        mtproxy/MtProxyRecoveryPolicy.cpp
-        mtproxy/MtProxyRetryAuthority.cpp
-        mtproxy/MtProxySecretDomain.cpp
-        mtproxy/MtProxySocketPublisher.cpp
-        mtproxy/MtProxyServerFlightParser.cpp
-        mtproxy/MtProxyStartupTimeline.cpp
-        mtproxy/MtProxyTerminalDiagnostic.cpp)
-target_compile_options(mtproxy_core PUBLIC
-        -Wall -frtti -finline-functions -ffast-math -Oz)
-set_target_properties(mtproxy_core PROPERTIES
-        ANDROID_ARM_MODE arm)
-target_compile_definitions(mtproxy_core PUBLIC
-        HAVE_PTHREAD)
-target_include_directories(mtproxy_core PUBLIC
-        third_party/boringssl/include
-        ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(mtproxy_core
-        ssl
-        crypto)
-
 #tgnet
 add_library(tgnet STATIC
         openssl/aes_ige.c
         tgnet/ApiScheme.cpp
         tgnet/BuffersStorage.cpp
         tgnet/ByteArray.cpp
-        tgnet/ByteStream.cpp
-        tgnet/Connection.cpp
-        tgnet/ConnectionSession.cpp
         tgnet/ConnectionsManager.cpp
-        tgnet/TLSHello.cpp
-        tgnet/zsg/ConnectionSocket.cpp
-        tgnet/zsg/ConnectionSocketZsg.cpp
-        tgnet/zsg/ConnectionsManagerZsg.cpp
-        tgnet/zsg/ConnectionZsg.cpp
-        tgnet/ConnectionSocketStateMachine.cpp
-        tgnet/wss/WssSocket.cpp
-        tgnet/wss/WssPool.cpp
-        tgnet/pathtest/PathTestProbe.cpp
-        tgnet/pathtest/PathTestJni.cpp
         tgnet/Datacenter.cpp
         tgnet/EventObject.cpp
-        tgnet/zsg/FileLog.cpp
+        tgnet/FileLog.cpp
         tgnet/MTProtoScheme.cpp
         tgnet/NativeByteBuffer.cpp
         tgnet/Request.cpp
-        tgnet/Timer.cpp
         tgnet/TLObject.cpp
         tgnet/ProxyCheckInfo.cpp
-        tgnet/Handshake.cpp
+        tgnet/DhPrime.cpp
         tgnet/Config.cpp
         tgnet/EngineHost.cpp
         tgnet/ConnectionsManagerEngine.cpp)
-target_compile_options(tgnet PUBLIC
-        -Wall -frtti -finline-functions -ffast-math -Oz)
+target_compile_options(tgnet PRIVATE
+        -Wall -frtti -finline-functions -ffast-math)
 set_target_properties(tgnet PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgnet PUBLIC
@@ -312,23 +136,13 @@ target_include_directories(tgnet PUBLIC
         third_party/boringssl/include
         openssl/include
         prebuild/include)
-target_include_directories(tgnet PRIVATE
-        tgnet
-        voip/webrtc)
-# ZaStoGram Naive transport (fork-only module, see zsg_naive/README.md)
-include(zsg_naive/zsg_naive.cmake)
-
-# Every Rust library as one prebuilt static archive (prebuild/build_rust_bundle.sh): tlottie, tinyasr, tinylid,
+# Every Rust library as one prebuilt static archive (prebuild/build_rust_bundle.sh): tlottie, tinyasr (with tinylid),
 # Wallet Engine (gram-wallet), the MTProto engine and the widgets' client share (twidget_client) over a single copy of
-# the Rust standard library. The engine runs
-# tgnet's sessions in engine mode (tgnet/EngineHost.h), chosen by the debug switch SharedConfig.mtprotoRustEngine.
+# the Rust standard library. The engine runs tgnet's sessions (tgnet/EngineHost.h).
 add_library(tgrust STATIC IMPORTED)
 set_target_properties(tgrust PROPERTIES
         IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtgrust.a)
 target_link_libraries(tgnet
-        mtproxy_core
-        zsg_naive_socket
-        ssl
         crypto
         tgrust)
 
@@ -341,8 +155,6 @@ add_library(wallet_engine_cpp STATIC
 # Keep C++20 local: the legacy JNI sources build as C++17.
 # Any new source that includes wallet_engine.hpp must also opt into C++20.
 target_compile_features(wallet_engine_cpp PRIVATE cxx_std_20)
-# Keep unused bindings discardable even when voip resets CMAKE_CXX_FLAGS below.
-target_compile_options(wallet_engine_cpp PRIVATE -ffunction-sections -fdata-sections)
 target_include_directories(wallet_engine_cpp PUBLIC ${WALLET_ENGINE_INCLUDE_DIR})
 target_link_libraries(wallet_engine_cpp PUBLIC tgrust dl m)
 
@@ -358,9 +170,9 @@ add_library(sqlite STATIC IMPORTED)
 set_target_properties(sqlite PROPERTIES
         IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libsqlite.a)
 # The in-tree sqlite target published these as PUBLIC, so every target linking it
-# (tmessages) is compiled with them. Kept as they were so that code builds unchanged.
+# (tmessages) is compiled with them. Kept so that code builds unchanged; no -O here, a target sets its own.
 set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_OPTIONS
-        -fno-strict-aliasing -Oz)
+        -fno-strict-aliasing)
 set_property(TARGET sqlite PROPERTY INTERFACE_COMPILE_DEFINITIONS
         NULL=0 SOCKLEN_T=socklen_t LOCALE_NOT_USED ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE HAVE_STRCHRNUL=0 ANDROID_ARMV6_IDCT)
 
@@ -379,6 +191,7 @@ add_library(${NATIVE_LIB} SHARED
         SqliteWrapper.cpp
         utilities.cpp
         gifvideo.cpp
+        videoframe/frame_writer.cpp
         lottie.cpp
         TgNetWrapper.cpp
         ffmpeg_jni.cc
@@ -386,7 +199,6 @@ add_library(${NATIVE_LIB} SHARED
         genann.c
         secureid_ocr.cpp
         tde2e/bridge.cpp
-        tests.cpp
 )
 
 # HTML widgets are libtwidget.so, apart from the client library: the isolated engine process loads only it
@@ -405,20 +217,20 @@ target_sources(${NATIVE_LIB} PRIVATE tinylid_jni.c)
 # [DICTATION] tinyasr: speech recognition for en / ru / uk (Rust, C API) — JNI bridge; the library is in the prebuilt tgrust
 target_sources(${NATIVE_LIB} PRIVATE tinyasr_jni.c)
 
+# libprisma: code highlighting (Rust, C API) — JNI bridge; the library is in the prebuilt tgrust.
 # Compile JNI directly into the shared library so archive extraction cannot drop its exports.
 set(PRISMA_BRIDGE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaEngine.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaJni.cpp")
 target_sources(${NATIVE_LIB} PRIVATE ${PRISMA_BRIDGE_SOURCES})
 target_include_directories(${NATIVE_LIB} PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge")
+        "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libprisma/rust/include")
 set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
         COMPILE_OPTIONS -fexceptions -frtti)
-set_property(SOURCE ${PRISMA_BRIDGE_SOURCES} APPEND PROPERTY
-        COMPILE_DEFINITIONS BOOST_REGEX_STANDALONE)
 
-target_compile_options(${NATIVE_LIB} PUBLIC
-        -ffast-math -Oz -funroll-loops -ffast-math -fno-strict-aliasing -fno-math-errno)
+target_compile_options(${NATIVE_LIB} PRIVATE
+        -ffast-math -funroll-loops -fno-strict-aliasing -fno-math-errno)
 
 target_compile_definitions(${NATIVE_LIB} PUBLIC
         BSD=1 NULL=0 SOCKLEN_T=socklen_t ANDROID_NDK DISABLE_IMPORTGL AVOID_TABLES ANDROID_TILE_BASED_DECODE __STDC_CONSTANT_MACROS ANDROID_ARMV6_IDCT OPUS_BUILD USE_ALLOCA restrict= __EMX__ LOCALE_NOT_USED HAVE_LRINT HAVE_LRINTF)
@@ -452,7 +264,6 @@ target_include_directories(${NATIVE_LIB} PUBLIC
         exoplayer/include
         intro
         tlottie/include
-        tinylid/include
         prebuild/include/tinyasr
         tgcalls/
         webrtc/
@@ -469,7 +280,6 @@ target_link_libraries(${NATIVE_LIB}
         tgcalls
         tgcalls_tp
         tgnet
-        prisma
         tgrust
         wallet_engine_jni
         wallet_engine_cpp
@@ -501,6 +311,8 @@ target_link_libraries(${NATIVE_LIB}
 #            -Wl,--whole-archive vpxasm -Wl,--no-whole-archive
 #            c)
 #endif()
+
+include(zsg_net/zsg_net.cmake) # ZaStoGram: our network code instead of tgnet/
 
 include(AndroidNdkModules)
 android_ndk_import_module_cpufeatures()

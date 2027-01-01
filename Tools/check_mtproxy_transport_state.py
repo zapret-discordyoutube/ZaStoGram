@@ -6,13 +6,13 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOCKET = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
-HEADER = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
-MACHINE = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.cpp"
-MACHINE_HEADER = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
+SOCKET = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
+HEADER = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
+MACHINE = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.cpp"
+MACHINE_HEADER = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.h"
 TIMELINE = ROOT / "TMessagesProj/jni/mtproxy/MtProxyStartupTimeline.cpp"
 TIMELINE_HEADER = ROOT / "TMessagesProj/jni/mtproxy/MtProxyStartupTimeline.h"
-CMAKE = ROOT / "TMessagesProj/jni/CMakeLists.txt"
+CMAKE = ROOT / "TMessagesProj/jni/zsg_net/zsg_net.cmake"
 ANALYZER = ROOT / "Tools/analyze_mtproxy_markers.py"
 
 

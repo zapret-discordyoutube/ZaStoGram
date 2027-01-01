@@ -10,12 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 JAVA_OPTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/MtProxyOptions.java"
 JAVA_CM = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-WRAPPER = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
+WRAPPER = ROOT / "TMessagesProj/jni/zsg_net/TgNetWrapper.cpp"
 NATIVE_OPTIONS = ROOT / "TMessagesProj/jni/mtproxy/MtProxyOptions.h"
-MANAGER_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"
-MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
-PROXY_CHECK = ROOT / "TMessagesProj/jni/tgnet/ProxyCheckInfo.h"
-SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
+MANAGER_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.h"
+MANAGER_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
+PROXY_CHECK = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ProxyCheckInfo.h"
+SOCKET_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
 
 
 def read(path: Path) -> str:

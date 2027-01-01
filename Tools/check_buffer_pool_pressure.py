@@ -5,8 +5,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BUFFERS_CPP = ROOT / "TMessagesProj/jni/tgnet/BuffersStorage.cpp"
-BUFFERS_H = ROOT / "TMessagesProj/jni/tgnet/BuffersStorage.h"
+BUFFERS_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/BuffersStorage.cpp"
+BUFFERS_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/BuffersStorage.h"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
 
 

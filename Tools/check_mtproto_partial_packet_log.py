@@ -6,7 +6,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECTION = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
+CONNECTION = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Connection.cpp"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
 
 

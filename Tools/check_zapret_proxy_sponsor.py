@@ -106,7 +106,7 @@ def main() -> int:
         "ZaStoGram row must bind the real peer and render the app-name promo badge",
     )
     require(
-        "TLRPC.TL_messages_getHistory" in promo_row
+        "TLMethod_messages_getHistory" in promo_row
         and "request.limit = 1" in promo_row
         and "post = new MessageObject" in promo_row
         and "postRequestTime != 0" in promo_row,
@@ -131,7 +131,7 @@ def main() -> int:
         dialog_cell.count("customDialog = null;") >= 4,
         "DialogCell real chat/topic setters must clear recycled custom-dialog state",
     )
-    real_dialog_start = dialog_cell.find("public void setDialog(TLRPC.Dialog dialog, int type, int folder)")
+    real_dialog_start = dialog_cell.find("public void setDialog(TLGen_Dialog dialog, int type, int folder)")
     real_dialog_end = dialog_cell.find("protected boolean drawLock2()", real_dialog_start)
     real_dialog_body = dialog_cell[real_dialog_start:real_dialog_end]
     require(

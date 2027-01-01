@@ -8,6 +8,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.AlertsCreator;
 
 import java.util.ArrayList;
@@ -91,7 +92,7 @@ public final class EditableForwardSend {
 
             SendMessagesHelper.SendMessageParams sendMessageParams;
             if (media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage) {
-                TLRPC.WebPage webPage = media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
+                TLGen_WebPage webPage = media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
                 sendMessageParams = SendMessagesHelper.SendMessageParams.of(item.caption, peer, null, replyToTopMsg, webPage, true, item.entities, null, params, notify, scheduleDate, scheduleRepeatPeriod, null, false);
             } else if (media.photo instanceof TLRPC.TL_photo) {
                 sendMessageParams = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) media.photo, owner.attachPath, peer, null, replyToTopMsg, item.caption, item.entities, null, params, notify, scheduleDate, scheduleRepeatPeriod, media.ttl_seconds, source, false, source.hasMediaSpoilers());

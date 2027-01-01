@@ -6,9 +6,9 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
-SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
+MANAGER_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
+SOCKET_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
+SOCKET_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
 
 
 def read(path: Path) -> str:

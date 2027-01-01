@@ -3,7 +3,7 @@ package org.telegram.plugins;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.lang.reflect.Method;
 
@@ -13,7 +13,7 @@ import de.robv.android.xposed.XposedBridge;
 /**
  * Dispatches BasePlugin.on_update(s)_hook for incoming updates.
  *
- * Hooks MessagesController.processUpdates(TLRPC.Updates, boolean). In beforeHookedMethod plugins
+ * Hooks MessagesController.processUpdates(TLGen_Updates, boolean). In beforeHookedMethod plugins
  * observe/modify the container (and per-update dispatch happens Python-side); returning CANCEL
  * skips processing the whole container. Gated by {@link #active}.
  */
@@ -38,7 +38,7 @@ public final class PluginUpdatesInterceptor {
         }
         try {
             Method m = MessagesController.class.getDeclaredMethod(
-                    "processUpdates", TLRPC.Updates.class, boolean.class);
+                    "processUpdates", TLGen_Updates.class, boolean.class);
             XposedBridge.hookMethod(m, new UpdatesHook());
             installed = true;
             FileLog.d("zasto plugins: updates interceptor installed");

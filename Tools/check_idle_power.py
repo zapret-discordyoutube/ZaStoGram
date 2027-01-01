@@ -106,7 +106,7 @@ need(JAVA / "messenger/DownloadController.java", "if (!org.telegram.zastogram.po
      why="media of chats nobody opens is not downloaded ahead (3 GB a day on a phone with four accounts)")
 need(JAVA / "messenger/MessagesStorage.java", "downloadMask != 0 && org.telegram.zastogram.power.AheadDownloads.isOn()",
      why="the same: nothing is put into the queue")
-need(JNI / "tgnet/ConnectionsManager.cpp", "sleepTime = awakeSleepMs(now);", "livePingInterval = AWAKE_PING_MS;",
+need(JNI / "zsg_net/tgnet/ConnectionsManager.cpp", "sleepTime = awakeSleepMs(now);", "livePingInterval = AWAKE_PING_MS;",
      "&& !awakeInBackground && proxyAddress.empty()",
      why='"do not pause the network in the background" must not wake every account once a second (17 wakeups a second)')
 need(JAVA / "messenger/LiteMode.java", "|| org.telegram.zastogram.power.SystemPowerSave.isOn()) {",
@@ -118,8 +118,10 @@ need(JAVA / "ui/LaunchActivity.java", "UntouchedScreen.touched();", why="a touch
 need(JAVA / "ui/Cells/DialogCell.java", "LoadingFrames.nextPicture(this); // ZaStoGram: it was the full rate", "Motion.step(16f / 200f)",
      why='somebody "typing" or a photo under a spoiler in the chat list must not redraw it at the full rate of the display')
 refuse(JAVA / "ui/Cells/DialogCell.java", r"(statusDrawable|thumbSpoiler)\.draw\(canvas\);\s*invalidate\(\);", "the same")
-for path in ("ui/Components/EmojiView.java", "ui/Cells/ChatActionCell.java", "ui/Components/ChatGreetingsView.java"):
+for path in ("ui/Components/ChatGreetingsView.java",):
     need(JAVA / path, "LoadingFrames.nextPicture(this); // ZaStoGram", why="the open emoji panel and a gift in a chat drew at the full rate of the display")
+need(JAVA / "ui/Cells/Messages/ButtonCardActionLayout.java", "LoadingFrames.nextPicture(cell); // ZaStoGram",
+     why="the card with a button (a gift) in a chat drew it at the full rate of the display")
 need(JAVA / "ui/Components/StatusDrawable.java", "UntouchedScreen.standsStill(this)", why='"typing" in the header of a chat rests too')
 need(JAVA / "ui/DialogsActivity.java", "UntouchedScreen.waitsForTouch(listViewTick)", why="the report of the rows seen woke the app twice a second for ever")
 need(JAVA / "ui/Components/chat/ChatActivityMessageMetricsView.java", "UntouchedScreen.waitsForTouch(tick)",
@@ -143,9 +145,9 @@ need(JAVA / "zastogram/power/Motion.java", "|| SystemPowerSave.isOn();",
 need(JAVA / "ui/CameraScanActivity.java", "CameraOffScreen.watch(viewGroup, this::closeCamera, this::openCamera);",
      "if (handler == null) {",
      why="the QR scanner must not go on behind a locked screen: 812 s of the processor in 47 minutes")
-need(JNI / "tgnet/ConnectionsManager.cpp", "if (dontSleep && !isWorthStayingAwake(now)) dontSleep = false;",
+need(JNI / "zsg_net/tgnet/ConnectionsManager.cpp", "if (dontSleep && !isWorthStayingAwake(now)) dontSleep = false;",
      why="a request nobody answers must not keep the network of a hidden app awake (11 000 connections in a night)")
-need(JNI / "tgnet/Connection.cpp", "std::max(pausedReconnectDelay(), ", "onHeard(); // ZaStoGram",
+need(JNI / "zsg_net/tgnet/Connection.cpp", "std::max(pausedReconnectDelay(), ", "onHeard(); // ZaStoGram",
      why="a connection opened while the network sleeps must not be tried again every second for ever")
 engine = JNI / "zsg_naive/core/src/wg/warp_engine.cc"
 if engine.exists():
@@ -154,7 +156,7 @@ if engine.exists():
 for store in ("ZaStoDeletedStore", "ZaStoEditHistoryStore"):
     refuse(JAVA / f"messenger/{store}.java", r"SharedPreferences",
            "what grows for ever must not be a preferences file: every change writes the whole of it")
-need(JNI / "tgnet/ConnectionsManager.cpp", "PAUSED_MAX_SLEEP_MS;", 'wssPool->clear("paused")',
+need(JNI / "zsg_net/tgnet/ConnectionsManager.cpp", "PAUSED_MAX_SLEEP_MS;", 'wssPool->clear("paused")',
      why="a paused account must not wake its network thread every second")
 
 if errors:

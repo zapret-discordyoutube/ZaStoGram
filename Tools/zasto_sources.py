@@ -3,17 +3,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
-TGNET = ROOT / "TMessagesProj/jni/tgnet"
+TGNET = ROOT / "TMessagesProj/jni/zsg_net/tgnet"
 
 # What was moved out of a file of Telegram. A guard that imports this module reads the file together with it: the rules
 # are about the code, wherever it lies.
 MOVED_OUT = {
-    "jni/TgNetWrapper.cpp": ["jni/tgnet/zsg/TgNetWrapperZsg.h"],
-    "jni/tgnet/Connection.cpp": ["jni/tgnet/zsg/ConnectionZsg.cpp"],
-    "jni/tgnet/ConnectionsManager.cpp": ["jni/tgnet/zsg/ConnectionsManagerZsg.h", "jni/tgnet/zsg/ConnectionsManagerZsg.cpp"],
+    "jni/zsg_net/TgNetWrapper.cpp": ["jni/zsg_net/tgnet/zsg/TgNetWrapperZsg.h"],
+    "jni/zsg_net/tgnet/Connection.cpp": ["jni/zsg_net/tgnet/zsg/ConnectionZsg.cpp"],
+    "jni/zsg_net/tgnet/ConnectionsManager.cpp": ["jni/zsg_net/tgnet/zsg/ConnectionsManagerZsg.h", "jni/zsg_net/tgnet/zsg/ConnectionsManagerZsg.cpp"],
     "org/telegram/tgnet/ConnectionsManager.java": [
         "src/main/java/org/telegram/zastogram/net/WssRoute.java", "src/main/java/org/telegram/zastogram/net/MtProxyModes.java"],
-    "jni/tgnet/ConnectionSocket.h": ["jni/tgnet/zsg/ConnectionSocketMembers.h"],
+    "jni/zsg_net/tgnet/ConnectionSocket.h": ["jni/zsg_net/tgnet/zsg/ConnectionSocketMembers.h"],
     "org/telegram/messenger/NotificationsService.java": ["src/main/java/org/telegram/zastogram/app/ConnectionNotification.java"],
     "org/telegram/messenger/PushListenerController.java": ["src/main/java/org/telegram/zastogram/app/UnifiedPushProvider.java"],
     "org/telegram/messenger/SharedConfig.java": ["src/main/java/org/telegram/zastogram/net/ProxyPrefs.java"],

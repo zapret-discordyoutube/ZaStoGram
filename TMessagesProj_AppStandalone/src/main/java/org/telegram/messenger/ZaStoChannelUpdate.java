@@ -4,6 +4,7 @@ import android.text.TextUtils;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -126,18 +127,18 @@ final class ZaStoChannelUpdate implements NotificationCenter.NotificationCenterD
 
     private void resolveChannel() {
         FileLog.d("zasto_update channel_route resolve tag=" + tag);
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = CHANNEL;
         requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (finished) {
                 return;
             }
-            if (!(response instanceof TLRPC.TL_contacts_resolvedPeer)) {
+            if (!(response instanceof TLGen_contacts_ResolvedPeer)) {
                 FileLog.e("zasto_update channel_route resolve failed");
                 finish(null);
                 return;
             }
-            TLRPC.TL_contacts_resolvedPeer resolved = (TLRPC.TL_contacts_resolvedPeer) response;
+            TLGen_contacts_ResolvedPeer resolved = (TLGen_contacts_ResolvedPeer) response;
             MessagesController controller = MessagesController.getInstance(account);
             controller.putUsers(resolved.users, false);
             controller.putChats(resolved.chats, false);
@@ -149,23 +150,23 @@ final class ZaStoChannelUpdate implements NotificationCenter.NotificationCenterD
         }));
     }
 
-    private void loadHistory(TLRPC.InputPeer peer) {
-        TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
+    private void loadHistory(TLGen_InputPeer peer) {
+        TLMethod_messages_getHistory req = new TLMethod_messages_getHistory();
         req.peer = peer;
         req.limit = HISTORY_LIMIT;
         requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (finished) {
                 return;
             }
-            if (!(response instanceof TLRPC.messages_Messages)) {
+            if (!(response instanceof TLGen_messages_Messages)) {
                 FileLog.e("zasto_update channel_route history failed");
                 finish(null);
                 return;
             }
             if (checkCallback != null) {
-                findLatest(((TLRPC.messages_Messages) response).messages);
+                findLatest(((TLGen_messages_Messages) response).messages);
             } else {
-                findAndLoad(((TLRPC.messages_Messages) response).messages);
+                findAndLoad(((TLGen_messages_Messages) response).messages);
             }
         }));
     }

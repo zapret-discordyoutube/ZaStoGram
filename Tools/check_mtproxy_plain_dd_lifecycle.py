@@ -4,9 +4,9 @@ from pathlib import Path
 from zasto_sources import connection_socket
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
+CONNECTION_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Connection.cpp"
 CLASSIFICATION_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyPhaseClassification.h"
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
+SOCKET_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
 DIAGNOSTICS = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/ProxyCheckDiagnostics.java"
 STRINGS = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 STRINGS_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"

@@ -7,11 +7,11 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
-SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
-MACHINE_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.cpp"
-MACHINE_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
-CMAKE = ROOT / "TMessagesProj/jni/CMakeLists.txt"
+SOCKET_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
+SOCKET_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
+MACHINE_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.cpp"
+MACHINE_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.h"
+CMAKE = ROOT / "TMessagesProj/jni/zsg_net/zsg_net.cmake"
 ENDPOINT_RECORDER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointRecorder.cpp"
 
 

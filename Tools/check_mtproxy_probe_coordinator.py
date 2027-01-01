@@ -12,7 +12,7 @@ TOOLS = ROOT / "Tools"
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 TGNET_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 JNI = ROOT / "TMessagesProj/jni"
-TGNET = JNI / "tgnet"
+TGNET = JNI / "zsg_net/tgnet"
 
 RUNTIME_LOG_VERIFIER = TOOLS / "verify_mtproxy_runtime_logs.py"
 
@@ -140,19 +140,19 @@ def verify_runtime_contract(failures: list[str]) -> None:
 
 def main() -> int:
     failures: list[str] = []
-    cmake = read(JNI / "CMakeLists.txt")
-    coordinator_h = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.h")
-    coordinator_cpp = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.cpp")
-    lease_h = read(TGNET.parent / "mtproxy/MtProxyProbeLease.h")
-    recorder_h = read(TGNET.parent / "mtproxy/MtProxyEndpointRecorder.h")
-    recorder_cpp = read(TGNET.parent / "mtproxy/MtProxyEndpointRecorder.cpp")
-    publisher_h = read(TGNET.parent / "mtproxy/MtProxySocketPublisher.h")
-    publisher_cpp = read(TGNET.parent / "mtproxy/MtProxySocketPublisher.cpp")
+    cmake = read(JNI / "zsg_net/zsg_net.cmake")
+    coordinator_h = read(TGNET.parents[1] / "mtproxy/MtProxyProbeCoordinator.h")
+    coordinator_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyProbeCoordinator.cpp")
+    lease_h = read(TGNET.parents[1] / "mtproxy/MtProxyProbeLease.h")
+    recorder_h = read(TGNET.parents[1] / "mtproxy/MtProxyEndpointRecorder.h")
+    recorder_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyEndpointRecorder.cpp")
+    publisher_h = read(TGNET.parents[1] / "mtproxy/MtProxySocketPublisher.h")
+    publisher_cpp = read(TGNET.parents[1] / "mtproxy/MtProxySocketPublisher.cpp")
     socket_h = read(TGNET / "ConnectionSocket.h")
     socket_cpp = connection_socket()
-    endpoint_policy = read(TGNET.parent / "mtproxy/MtProxyEndpointPolicy.cpp")
-    timeline_h = read(TGNET.parent / "mtproxy/MtProxyStartupTimeline.h")
-    timeline_cpp = read(TGNET.parent / "mtproxy/MtProxyStartupTimeline.cpp")
+    endpoint_policy = read(TGNET.parents[1] / "mtproxy/MtProxyEndpointPolicy.cpp")
+    timeline_h = read(TGNET.parents[1] / "mtproxy/MtProxyStartupTimeline.h")
+    timeline_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyStartupTimeline.cpp")
     diagnostics = read(MESSENGER / "ProxyCheckDiagnostics.java")
     phase_policy = read(MESSENGER / "ProxyPhasePolicy.java")
     runtime = read(MESSENGER / "ProxyRuntimeStateStore.java")
@@ -160,7 +160,7 @@ def main() -> int:
     java_connections = read(TGNET_JAVA)
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")
-    wrapper = read(JNI / "TgNetWrapper.cpp")
+    wrapper = read(JNI / "zsg_net/TgNetWrapper.cpp")
     phase_contract = read(TOOLS / "mtproxy_phase_contract.py")
     analyzer = read(TOOLS / "analyze_mtproxy_markers.py")
     verifier = read(RUNTIME_LOG_VERIFIER)
@@ -444,7 +444,7 @@ def main() -> int:
         failures,
     )
     # --- Commit 3: admission_queue JNI out of lock + probeKey-only Java cancel ---
-    scheduler_cpp = read(TGNET.parent / "mtproxy/MtProxyHandshakeScheduler.cpp")
+    scheduler_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyHandshakeScheduler.cpp")
     admq_idx = socket_cpp.find('publishProxyConnectionStage("admission_queue")')
     admit_idx = socket_cpp.find("mtProxyHandshakeSchedulerAdmit(request)")
     require(

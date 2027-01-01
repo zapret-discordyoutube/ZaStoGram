@@ -9,7 +9,7 @@ from zasto_sources import connection_socket
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
-TGNET = ROOT / "TMessagesProj/jni/tgnet"
+TGNET = ROOT / "TMessagesProj/jni/zsg_net/tgnet"
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 VALUES = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 VALUES_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
@@ -213,15 +213,15 @@ def verify_runtime_replays(failures: list[str]) -> None:
 
 def main() -> int:
     failures: list[str] = []
-    coordinator_h = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.h")
-    coordinator_cpp = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.cpp")
+    coordinator_h = read(TGNET.parents[1] / "mtproxy/MtProxyProbeCoordinator.h")
+    coordinator_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyProbeCoordinator.cpp")
     socket_cpp = connection_socket()
     socket_h = read(TGNET / "ConnectionSocket.h")
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")
-    endpoint_recorder_cpp = read(TGNET.parent / "mtproxy/MtProxyEndpointRecorder.cpp")
+    endpoint_recorder_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyEndpointRecorder.cpp")
     connection_cpp = read(TGNET / "Connection.cpp")
-    phase_contract_h = read(TGNET.parent / "mtproxy/MtProxyPhaseContract.h")
+    phase_contract_h = read(TGNET.parents[1] / "mtproxy/MtProxyPhaseContract.h")
     phase_contract_py = read(TOOLS / "mtproxy_phase_contract.py")
     diagnostics = read(MESSENGER / "ProxyCheckDiagnostics.java")
     phase_policy = read(MESSENGER / "ProxyPhasePolicy.java")
@@ -286,7 +286,7 @@ def main() -> int:
     require("ProxyStatusFaketlsHandshakeFailedShort" in values_ru and "Сервер доступен по TCP, но MTProxy/FakeTLS рукопожатие не прошло." in values_ru, "Russian strings must define the short FakeTLS terminal user-facing text", failures)
     require("isFakeTlsTerminalHandshakeFailure" in diagnostics and "ProxyStatusFaketlsHandshakeFailedShort" in diagnostics, "terminal FakeTLS failures must use a short shared title/list text while keeping detailed diagnosticText resources", failures)
 
-    classification_h = read(TGNET.parent / "mtproxy/MtProxyPhaseClassification.h")
+    classification_h = read(TGNET.parents[1] / "mtproxy/MtProxyPhaseClassification.h")
     helper_start = classification_h.find("inline bool isPreIoTerminalVerdict")
     helper_body = (
         classification_h[helper_start:classification_h.find("\n}", helper_start)]
@@ -326,7 +326,7 @@ def main() -> int:
         "both pre-TCP backoff branches must capture the coordinator hold for the Connection layer through MtProxyEndpointRecorder",
         failures,
     )
-    retry_authority_cpp = read(TGNET.parent / "mtproxy/MtProxyRetryAuthority.cpp")
+    retry_authority_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyRetryAuthority.cpp")
     require(
         "consumeSuggestedReconnectHoldMs()" in connection_cpp
         and "holdInput.coordinatorHoldMs = mtProxySuggestedHoldMs" in connection_cpp
@@ -340,7 +340,7 @@ def main() -> int:
         if derive_start >= 0
         else ""
     )
-    terminal_module_cpp = read(TGNET.parent / "mtproxy/MtProxyTerminalDiagnostic.cpp")
+    terminal_module_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyTerminalDiagnostic.cpp")
     require(
         "MtProxyPhase::deriveTerminalDiagnostic(terminalInput)" in derive_body
         and "isPreIoTerminalVerdict(current.c_str())" in terminal_module_cpp,

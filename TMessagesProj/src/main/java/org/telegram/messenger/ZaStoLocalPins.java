@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 /**
  * ZaStoGram: pinned chats over Telegram's limit, kept on this device only.
@@ -79,7 +80,7 @@ public final class ZaStoLocalPins {
                 final String[] value = String.valueOf(entry.getValue()).split(":");
                 final int folderId = Integer.parseInt(value[0]);
                 final int pinnedNum = Integer.parseInt(value[1]);
-                final TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+                final TLGen_Dialog dialog = controller.dialogs_dict.get(dialogId);
                 if (dialog != null && dialog.folder_id == folderId && !dialog.pinned) {
                     dialog.pinned = true;
                     dialog.pinnedNum = pinnedNum;

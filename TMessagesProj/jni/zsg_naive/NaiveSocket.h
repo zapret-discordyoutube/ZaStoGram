@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-#include "../tgnet/transport/TransportSocket.h"
-#include "../tgnet/wss/WssSocket.h"
+#include "../zsg_net/tgnet/transport/TransportSocket.h"
+#include "../zsg_net/tgnet/wss/WssSocket.h"
 
 struct zsg_naive;  // opaque handle of libzsgnaive (global scope, as declared by zsg_naive.h)
 

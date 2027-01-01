@@ -34,6 +34,9 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLEncoder;
 import java.net.UnknownHostException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -54,6 +57,18 @@ public final class Dns {
     }
 
     /** Telegram's own code stays in ConnectionsManager untouched and unused. */
+    private static final ThreadPoolExecutor RESOLVER = new ThreadPoolExecutor(4, 4, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(128), new ThreadFactory() {
+        private final AtomicInteger count = new AtomicInteger(1);
+
+        @Override
+        public Thread newThread(Runnable r) {
+            return new Thread(r, "DnsAsyncTask #" + count.getAndIncrement());
+        }
+    });
+    static {
+        RESOLVER.allowCoreThreadTimeOut(true);
+    }
+
     public static final boolean ENABLED = true;
 
     private static final String DOH_USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36";
@@ -297,7 +312,7 @@ public final class Dns {
                     task.addAddress(address);
                     resolvingHostnameTasks.put(hostName, task);
                     try {
-                        task.executeOnExecutor(ConnectionsManager.DNS_THREAD_POOL_EXECUTOR, null, null, null);
+                        task.executeOnExecutor(RESOLVER, null, null, null);
                     } catch (Throwable e) {
                         resolvingHostnameTasks.remove(hostName);
                         FileLog.e(e);

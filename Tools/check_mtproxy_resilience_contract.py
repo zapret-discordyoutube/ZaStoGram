@@ -10,9 +10,9 @@ from zasto_sources import connections_manager, connection_socket
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SOCKET = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
-SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
-MACHINE_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
+SOCKET = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
+SOCKET_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
+MACHINE_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.h"
 ENDPOINT_POLICY = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointPolicy.cpp"
 ADAPTIVE_POLICY = ROOT / "TMessagesProj/jni/mtproxy/MtProxyAdaptivePolicy.cpp"
 HANDSHAKE_PLAN = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakePlan.cpp"

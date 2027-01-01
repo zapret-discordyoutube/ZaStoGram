@@ -14,6 +14,7 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -468,7 +469,7 @@ public class ZaStoSearchSelection {
             final int account = host.getCurrentAccount();
             final MessagesController messagesController = MessagesController.getInstance(account);
             for (int j = 0; j < dids.size(); j++) {
-                final TLRPC.Chat chat = messagesController.getChat(-dids.get(j).dialogId);
+                final TLGen_Chat chat = messagesController.getChat(-dids.get(j).dialogId);
                 if (chat != null) {
                     for (int i = 0; i < fmessages.size(); i++) {
                         final int sendError = SendMessagesHelper.canSendMessageToChat(chat, fmessages.get(i));

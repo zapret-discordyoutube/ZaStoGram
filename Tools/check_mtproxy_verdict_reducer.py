@@ -9,7 +9,7 @@ from zasto_sources import connections_manager, connection_socket
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 TGNET_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-TGNET = ROOT / "TMessagesProj/jni/tgnet"
+TGNET = ROOT / "TMessagesProj/jni/zsg_net/tgnet"
 JNI = ROOT / "TMessagesProj/jni"
 VALUES = ROOT / "TMessagesProj/src/zastogram/res/values/strings.xml"
 VALUES_RU = ROOT / "TMessagesProj/src/zastogram/res/values-ru/strings.xml"
@@ -73,11 +73,11 @@ def main() -> int:
     android_utilities = read(MESSENGER / "AndroidUtilities.java")
     connection_socket_h = read(TGNET / "ConnectionSocket.h")
     connection_socket_cpp = connection_socket()
-    startup_timeline = read(TGNET.parent / "mtproxy/MtProxyStartupTimeline.cpp")
+    startup_timeline = read(TGNET.parents[1] / "mtproxy/MtProxyStartupTimeline.cpp")
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")
     defines_h = read(TGNET / "Defines.h")
-    wrapper = read(JNI / "TgNetWrapper.cpp")
+    wrapper = read(JNI / "zsg_net/TgNetWrapper.cpp")
     values = read(VALUES)
     values_ru = read(VALUES_RU)
     reducer_body = method_body(reducer, "static ProxyRuntimeStateStore.Decision reduce")
@@ -430,7 +430,7 @@ def main() -> int:
         "startup timeline must expose real TCP connect timeout as tcp_connect_timeout",
         failures,
     )
-    terminal_module_cpp = read(TGNET.parent / "mtproxy/MtProxyTerminalDiagnostic.cpp")
+    terminal_module_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyTerminalDiagnostic.cpp")
     require(
         "input.socketError == ECONNREFUSED" in terminal_module_cpp
         and "TcpConnectionRefused" in terminal_module_cpp
@@ -495,9 +495,9 @@ def main() -> int:
 
     require(
         "POST_SUCCESS_DATA_PATH_SHADOWS = 1" in health
-        and "POST_SUCCESS_DATA_PATH_SHADOWS = 1" in connection_socket_cpp + manager_cpp + read(TGNET.parent / "mtproxy/MtProxyEndpointPolicy.cpp")
+        and "POST_SUCCESS_DATA_PATH_SHADOWS = 1" in connection_socket_cpp + manager_cpp + read(TGNET.parents[1] / "mtproxy/MtProxyEndpointPolicy.cpp")
         and "postSuccessDataPathShadowCount >= POST_SUCCESS_DATA_PATH_SHADOWS" in health
-        and "postSuccessDataPathShadowCount >= MT_PROXY_ENDPOINT_POST_SUCCESS_DATA_PATH_SHADOWS" in read(TGNET.parent / "mtproxy/MtProxyEndpointPolicy.cpp"),
+        and "postSuccessDataPathShadowCount >= MT_PROXY_ENDPOINT_POST_SUCCESS_DATA_PATH_SHADOWS" in read(TGNET.parents[1] / "mtproxy/MtProxyEndpointPolicy.cpp"),
         "post-success data-path shadow budget must stay bounded to one in Java and native",
         failures,
     )

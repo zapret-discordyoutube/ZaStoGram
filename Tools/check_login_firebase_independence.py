@@ -75,9 +75,9 @@ def main() -> int:
         'public static String getSmsHash() {\n        return "";' in build_vars,
         "the fork must not advertise an SMS Retriever hash from another package/signature",
     )
-    phone_send_start = login.find("TLRPC.TL_codeSettings settings = new TLRPC.TL_codeSettings();")
-    phone_send_end = login.find("TLObject req;", phone_send_start)
-    phone_send = login[phone_send_start:phone_send_end]
+    phone_send_start = login.find("TLGen_CodeSettings settings = new TLGen_CodeSettings();")
+    phone_send_end = login.find("settings.allow_firebase = false;", phone_send_start)
+    phone_send = login[phone_send_start:phone_send_end + 4000]
     require(
         phone_send_start >= 0
         and phone_send_end > phone_send_start
@@ -120,7 +120,7 @@ def main() -> int:
         and "numberFilled = true;" in fill_number_prefix,
         "login must skip SIM-number autofill and its permission prompt",
     )
-    launch_auth_start = launch.find("TL_account.sendConfirmPhoneCode req")
+    launch_auth_start = launch.find("TLMethod_account_sendConfirmPhoneCode req")
     launch_auth_end = launch.find("Bundle params = new Bundle();", launch_auth_start)
     launch_auth = launch[launch_auth_start:launch_auth_end]
     require(
@@ -132,7 +132,7 @@ def main() -> int:
         not in launch_auth,
         "account-deletion phone confirmation must not advertise Firebase or app-hash support",
     )
-    passport_auth_start = passport.find("final TL_account.sendVerifyPhoneCode req")
+    passport_auth_start = passport.find("final TLMethod_account_sendVerifyPhoneCode req")
     passport_auth_end = passport.find(
         "if (req.settings.allow_flashcall)", passport_auth_start
     )
@@ -148,7 +148,7 @@ def main() -> int:
     )
 
     firebase_response = login.find(
-        "if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms"
+        "if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms"
     )
     disabled_fallback = login.find(
         'FileLog.d("{FIREBASE_SMS_AUTH_DISABLED}', firebase_response

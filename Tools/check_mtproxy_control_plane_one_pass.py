@@ -13,7 +13,7 @@ MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 TGNET_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 ROTATION = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java"
 JNI = ROOT / "TMessagesProj/jni"
-TGNET = JNI / "tgnet"
+TGNET = JNI / "zsg_net/tgnet"
 
 RUNTIME_LOG_VERIFIER = TOOLS / "verify_mtproxy_runtime_logs.py"
 
@@ -213,7 +213,7 @@ def main() -> int:
     scheduler = read(MESSENGER / "ProxyCheckScheduler.java")
     rotation = read(ROTATION)
     java_connections = connections_manager()
-    wrapper = read(JNI / "TgNetWrapper.cpp")
+    wrapper = read(JNI / "zsg_net/TgNetWrapper.cpp")
     defines = read(TGNET / "Defines.h")
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")
@@ -221,8 +221,8 @@ def main() -> int:
     socket_cpp = connection_socket()
     connection_h = read(TGNET / "Connection.h")
     connection_cpp = read(TGNET / "Connection.cpp")
-    endpoint_policy_h = read(TGNET.parent / "mtproxy/MtProxyEndpointPolicy.h")
-    endpoint_policy_cpp = read(TGNET.parent / "mtproxy/MtProxyEndpointPolicy.cpp")
+    endpoint_policy_h = read(TGNET.parents[1] / "mtproxy/MtProxyEndpointPolicy.h")
+    endpoint_policy_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyEndpointPolicy.cpp")
     file_operation = read(MESSENGER / "FileLoadOperation.java")
     check_all = read(TOOLS / "check_mtproxy_all.py")
     analyzer = read(TOOLS / "analyze_mtproxy_markers.py")

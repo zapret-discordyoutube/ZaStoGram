@@ -9,9 +9,6 @@
 #include <unistd.h>
 #include <sys/eventfd.h>
 #include "EventObject.h"
-#include "Connection.h"
-#include "Timer.h"
-#include "wss/WssPool.h"
 
 EventObject::EventObject(void *object, EventObjectType type) {
     eventObject = object;
@@ -20,29 +17,12 @@ EventObject::EventObject(void *object, EventObjectType type) {
 
 void EventObject::onEvent(uint32_t events) {
     switch (eventType) {
-        case EventObjectTypeConnection: {
-            Connection *connection = (Connection *) eventObject;
-            connection->onEvent(events);
-            break;
-        }
-        case EventObjectTypeTimer: {
-            Timer *timer = (Timer *) eventObject;
-            timer->onEvent();
-            break;
-        }
         case EventObjectTypePipe: {
             int *pipe = (int *) eventObject;
             char ch;
             ssize_t size = 1;
             while (size > 0) {
                 size = read(pipe[0], &ch, 1);
-            }
-            break;
-        }
-        case EventObjectTypeWssPool: {
-            // Retired pool sockets leave an inert object behind for stale events.
-            if (eventObject != nullptr) {
-                tgnet::wss::DispatchPoolEvent(eventObject, events);
             }
             break;
         }

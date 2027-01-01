@@ -13,16 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 JAVA = "TMessagesProj/src/main/java/org/telegram/"
 MANAGER = JAVA + "tgnet/ConnectionsManager.java"
 DNS = JAVA + "zastogram/net/Dns.java"
-FAKE_TLS = "TMessagesProj/jni/tgnet/zsg/ConnectionSocketZsg.h (class TlsHello)"
 
 # file, first line of the block, first line after it (None: the whole file), replacement, hash
 REPLACED = [
-    (MANAGER, "    private static class ResolvedDomain {", "    private static int lastClassGuid", DNS, "5294e8703c224c80"),
     (MANAGER, "    public static void onRequestNewServerIpAndPort(", "    public static void onProxyError(", DNS, "49dcbe17acfc7139"),
-    (MANAGER, "    public static void getHostByName(", "    public static void onBytesReceived(", DNS, "f92bbf3ed70d79a8"),
-    (MANAGER, "    private static class ResolveHostByNameTask", "    public static long lastPremiumFloodWaitShown", DNS, "811e112bd0aaf270"),
-    ("TMessagesProj/jni/tgnet/TLSHello.h", None, None, FAKE_TLS, "0c6e0d7ac3e4f283"),
-    ("TMessagesProj/jni/tgnet/TLSHello.cpp", None, None, FAKE_TLS, "32995d6114f4b6cb"),
 ]
 
 

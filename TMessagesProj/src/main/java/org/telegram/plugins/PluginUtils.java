@@ -13,6 +13,7 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.LaunchActivity;
@@ -221,7 +222,7 @@ public final class PluginUtils {
             message.id = messageId;
             message.dialog_id = dialogId;
             message.peer_id = controller.getPeer(dialogId);
-            message.from_id = new TLRPC.TL_peerUser();
+            message.from_id = new TLGen_Peer_peerUser();
             message.message = "";
             return new MessageObject(acc, message, false, false);
         } catch (Throwable t) {

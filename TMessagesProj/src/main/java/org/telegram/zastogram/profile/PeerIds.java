@@ -8,7 +8,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
 
@@ -37,7 +37,7 @@ public final class PeerIds {
     public static int getDc(int account, long userId, long chatId) {
         final MessagesController controller = MessagesController.getInstance(account);
         if (userId != 0) {
-            final TLRPC.User user = controller.getUser(userId);
+            final TLGen_User user = controller.getUser(userId);
             if (user != null && user.photo != null && user.photo.dc_id > 0) {
                 return user.photo.dc_id;
             }
@@ -45,7 +45,7 @@ public final class PeerIds {
                 return ConnectionsManager.getInstance(account).getCurrentDatacenterId();
             }
         } else if (chatId != 0) {
-            final TLRPC.Chat chat = controller.getChat(chatId);
+            final TLGen_Chat chat = controller.getChat(chatId);
             if (chat != null && chat.photo != null && chat.photo.dc_id > 0) {
                 return chat.photo.dc_id;
             }

@@ -9,7 +9,7 @@ from zasto_sources import connection_socket
 
 ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
-NATIVE = ROOT / "TMessagesProj/jni/tgnet"
+NATIVE = ROOT / "TMessagesProj/jni/zsg_net/tgnet"
 ANALYZER = ROOT / "Tools/analyze_mtproxy_markers.py"
 RUNTIME_LOG_VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
 
@@ -294,8 +294,8 @@ def main() -> int:
     health = read(MESSENGER / "ProxyHealthStore.java")
     rotation = read(ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/ProxyRotationController.java")
     engine = read(MESSENGER / "ProxyRotationEngine.java")
-    policy_h = read(NATIVE.parent / "mtproxy/MtProxyEndpointPolicy.h")
-    policy_cpp = read(NATIVE.parent / "mtproxy/MtProxyEndpointPolicy.cpp")
+    policy_h = read(NATIVE.parents[1] / "mtproxy/MtProxyEndpointPolicy.h")
+    policy_cpp = read(NATIVE.parents[1] / "mtproxy/MtProxyEndpointPolicy.cpp")
     socket = connection_socket()
     analyzer = read(ANALYZER)
     runtime_verifier = read(RUNTIME_LOG_VERIFIER)

@@ -5,6 +5,7 @@ import android.util.SparseBooleanArray;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 
@@ -172,7 +173,7 @@ public class EditableForwardDraft {
         message.date = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
         message.dialog_id = dialogId;
         message.peer_id = original.peer_id;
-        message.from_id = new TLRPC.TL_peerUser();
+        message.from_id = new TLGen_Peer_peerUser();
         message.from_id.user_id = UserConfig.getInstance(currentAccount).getClientUserId();
         message.message = item.caption == null ? "" : item.caption;
         ArrayList<TLRPC.MessageEntity> previewEntities = copyEntities(item.entities);

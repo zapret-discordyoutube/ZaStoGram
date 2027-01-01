@@ -6,7 +6,7 @@ import zasto_sources  # reads the files together with what was moved out of them
 
 ROOT = Path(__file__).resolve().parents[1]
 JNI = ROOT / "TMessagesProj/jni"
-TGNET = JNI / "tgnet"
+TGNET = JNI / "zsg_net/tgnet"
 JAVA_TGNET = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet"
 JAVA_MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 
@@ -52,7 +52,7 @@ def require(condition: bool, message: str, failures: list[str]) -> None:
 def main() -> int:
     failures: list[str] = []
 
-    wrapper = read(JNI / "TgNetWrapper.cpp")
+    wrapper = read(JNI / "zsg_net/TgNetWrapper.cpp")
     defines = read(TGNET / "Defines.h")
     manager_h = read(TGNET / "ConnectionsManager.h")
     manager_cpp = read(TGNET / "ConnectionsManager.cpp")

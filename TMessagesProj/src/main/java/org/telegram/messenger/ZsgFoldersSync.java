@@ -6,6 +6,7 @@ import android.widget.Toast;
 
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
@@ -229,17 +230,17 @@ public class ZsgFoldersSync extends BaseController {
             return;
         }
         syncing = true;
-        final TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
-        req.peer = new TLRPC.TL_inputPeerSelf();
+        final TLMethod_messages_search req = new TLMethod_messages_search();
+        req.peer = new TLGen_InputPeer_inputPeerSelf();
         req.q = MARKER;
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         req.limit = SEARCH_LIMIT;
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+            if (error != null || !(response instanceof TLGen_messages_Messages)) {
                 fail(error);
                 return;
             }
-            final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+            final TLGen_messages_Messages res = (TLGen_messages_Messages) response;
             getMessagesController().putUsers(res.users, false);
             getMessagesController().putChats(res.chats, false);
             final ArrayList<Chunk> chunks = new ArrayList<>();
@@ -362,8 +363,8 @@ public class ZsgFoldersSync extends BaseController {
                 + packed.substring(i * CHUNK_CHARS, Math.min(packed.length(), (i + 1) * CHUNK_CHARS));
             if (i < best.size()) {
                 if (!best.get(i).text.equals(text)) {
-                    final TLRPC.TL_messages_editMessage req = new TLRPC.TL_messages_editMessage();
-                    req.peer = new TLRPC.TL_inputPeerSelf();
+                    final TLMethod_messages_editMessage req = new TLMethod_messages_editMessage();
+                    req.peer = new TLGen_InputPeer_inputPeerSelf();
                     req.id = best.get(i).id;
                     req.message = text;
                     req.flags |= 2048;
@@ -388,12 +389,12 @@ public class ZsgFoldersSync extends BaseController {
         if (ids.isEmpty()) {
             return;
         }
-        final TLRPC.TL_messages_deleteMessages req = new TLRPC.TL_messages_deleteMessages();
+        final TLMethod_messages_deleteMessages req = new TLMethod_messages_deleteMessages();
         req.id.addAll(ids);
         track(req, requests);
     }
 
-    private void track(TLObject request, int[] requests) {
+    private void track(org.telegram.tgnet.TLMethod<?> request, int[] requests) {
         requests[0]++;
         getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (error != null) {

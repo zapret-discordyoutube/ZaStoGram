@@ -8,11 +8,11 @@ from zasto_sources import CONNECTION_SOCKET_CPP
 
 ROOT = Path(__file__).resolve().parents[1]
 SOCKET_CPP = CONNECTION_SOCKET_CPP
-SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
-MACHINE_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
-MANAGER_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
-MANAGER_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"
-WRAPPER_CPP = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
+SOCKET_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
+MACHINE_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.h"
+MANAGER_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
+MANAGER_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.h"
+WRAPPER_CPP = ROOT / "TMessagesProj/jni/zsg_net/TgNetWrapper.cpp"
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java"
 PROXY_LIST = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/ui/ProxyListActivity.java"

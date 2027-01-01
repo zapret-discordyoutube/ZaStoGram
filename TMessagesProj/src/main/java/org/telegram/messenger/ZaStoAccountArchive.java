@@ -10,6 +10,7 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -185,7 +186,7 @@ public final class ZaStoAccountArchive {
         if (userId == 0) {
             return;
         }
-        TLRPC.User self = config.getCurrentUser();
+        TLGen_User self = config.getCurrentUser();
         final String name = self != null ? userName(self) : "";
         final String phone = self != null && self.phone != null ? self.phone : "";
         final String username = self != null ? publicUsername(self) : "";
@@ -279,10 +280,10 @@ public final class ZaStoAccountArchive {
             File mediaDir = new File(dir, "media");
             db = new SQLiteDatabase(new File(dir, "cache4.db").getPath());
 
-            Map<Long, TLRPC.User> users = new HashMap<>();
-            Map<Long, TLRPC.Chat> chats = new HashMap<>();
+            Map<Long, TLGen_User> users = new HashMap<>();
+            Map<Long, TLGen_Chat> chats = new HashMap<>();
             Map<Long, Long> secretPeers = new HashMap<>();
-            Map<Long, TLRPC.ChatFull> fulls = new HashMap<>();
+            Map<Long, TLGen_ChatFull> fulls = new HashMap<>();
             Map<Long, String> userAbout = new HashMap<>();
             loadPeers(db, users, chats, secretPeers, fulls, userAbout);
 
@@ -343,12 +344,12 @@ public final class ZaStoAccountArchive {
         }
     }
 
-    private static void loadPeers(SQLiteDatabase db, Map<Long, TLRPC.User> users, Map<Long, TLRPC.Chat> chats, Map<Long, Long> secretPeers, Map<Long, TLRPC.ChatFull> fulls, Map<Long, String> userAbout) throws Exception {
+    private static void loadPeers(SQLiteDatabase db, Map<Long, TLGen_User> users, Map<Long, TLGen_Chat> chats, Map<Long, Long> secretPeers, Map<Long, TLGen_ChatFull> fulls, Map<Long, String> userAbout) throws Exception {
         SQLiteCursor cursor = db.queryFinalized("SELECT uid, data FROM users");
         while (cursor.next()) {
             NativeByteBuffer data = cursor.byteBufferValue(1);
             if (data != null) {
-                TLRPC.User user = TLRPC.User.TLdeserialize(data, data.readInt32(false), false);
+                TLGen_User user = TLGen_User.TLdeserialize(data, data.readInt32(false), false);
                 data.reuse();
                 if (user != null) {
                     users.put(cursor.longValue(0), user);
@@ -360,7 +361,7 @@ public final class ZaStoAccountArchive {
         while (cursor.next()) {
             NativeByteBuffer data = cursor.byteBufferValue(1);
             if (data != null) {
-                TLRPC.Chat chat = TLRPC.Chat.TLdeserialize(data, data.readInt32(false), false);
+                TLGen_Chat chat = TLGen_Chat.TLdeserialize(data, data.readInt32(false), false);
                 data.reuse();
                 if (chat != null) {
                     chats.put(cursor.longValue(0), chat);
@@ -382,7 +383,7 @@ public final class ZaStoAccountArchive {
             while (cursor.next()) {
                 NativeByteBuffer data = cursor.byteBufferValue(1);
                 if (data != null) {
-                    TLRPC.ChatFull full = TLRPC.ChatFull.TLdeserialize(data, data.readInt32(false), false);
+                    TLGen_ChatFull full = TLGen_ChatFull.TLdeserialize(data, data.readInt32(false), false);
                     data.reuse();
                     if (full != null) {
                         fulls.put(cursor.longValue(0), full);
@@ -404,17 +405,17 @@ public final class ZaStoAccountArchive {
         }
     }
 
-    private static ChatInfo describeChat(long did, Map<Long, TLRPC.User> users, Map<Long, TLRPC.Chat> chats, Map<Long, Long> secretPeers, Map<Long, TLRPC.ChatFull> fulls, Map<Long, String> userAbout) {
+    private static ChatInfo describeChat(long did, Map<Long, TLGen_User> users, Map<Long, TLGen_Chat> chats, Map<Long, Long> secretPeers, Map<Long, TLGen_ChatFull> fulls, Map<Long, String> userAbout) {
         ChatInfo info = new ChatInfo();
         info.did = did;
         if (DialogObject.isEncryptedDialog(did)) {
             int encId = DialogObject.getEncryptedChatId(did);
             Long peer = secretPeers.get((long) encId);
-            TLRPC.User user = peer != null ? users.get(peer) : null;
+            TLGen_User user = peer != null ? users.get(peer) : null;
             info.kind = "secret";
             info.title = "Секретный чат" + (user != null ? " с " + userName(user) : " " + encId);
         } else if (did > 0) {
-            TLRPC.User user = users.get(did);
+            TLGen_User user = users.get(did);
             info.kind = user != null && user.bot ? "bot" : "user";
             info.title = user != null ? userName(user) : "Пользователь " + did;
             if (user != null) {
@@ -426,7 +427,7 @@ public final class ZaStoAccountArchive {
             }
         } else {
             long chatId = -did;
-            TLRPC.Chat chat = chats.get(chatId);
+            TLGen_Chat chat = chats.get(chatId);
             if (chat != null) {
                 info.kind = ChatObject.isChannel(chat) ? (chat.megagroup ? "supergroup" : "channel") : "group";
                 info.title = chat.title != null ? chat.title : "";
@@ -435,7 +436,7 @@ public final class ZaStoAccountArchive {
                 info.kind = "group";
                 info.title = "Чат " + chatId;
             }
-            TLRPC.ChatFull full = fulls.get(chatId);
+            TLGen_ChatFull full = fulls.get(chatId);
             if (full != null) {
                 if (full.about != null) {
                     info.about = full.about;
@@ -472,7 +473,7 @@ public final class ZaStoAccountArchive {
         return "";
     }
 
-    private static void writeChat(SQLiteDatabase db, long selfId, ChatInfo info, Map<Long, TLRPC.User> users, Map<Long, TLRPC.Chat> chats, File report, File mediaDir, long[] budget, int account) throws Exception {
+    private static void writeChat(SQLiteDatabase db, long selfId, ChatInfo info, Map<Long, TLGen_User> users, Map<Long, TLGen_Chat> chats, File report, File mediaDir, long[] budget, int account) throws Exception {
         File jsonFile = new File(report, info.fileName + ".json");
         File htmlFile = new File(report, info.fileName + ".html");
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
@@ -609,7 +610,7 @@ public final class ZaStoAccountArchive {
             }
             return "Файл";
         } else if (media instanceof TLRPC.TL_messageMediaWebPage) {
-            TLRPC.WebPage page = media.webpage;
+            TLGen_WebPage page = media.webpage;
             return page != null && page.url != null ? "Ссылка: " + page.url : "Ссылка";
         } else if (media instanceof TLRPC.TL_messageMediaGeo || media instanceof TLRPC.TL_messageMediaGeoLive || media instanceof TLRPC.TL_messageMediaVenue) {
             if (media.geo != null) {
@@ -737,19 +738,19 @@ public final class ZaStoAccountArchive {
 
     // ---------------------------------------------------------------- helpers
 
-    private static String peerName(long id, Map<Long, TLRPC.User> users, Map<Long, TLRPC.Chat> chats, long selfId) {
+    private static String peerName(long id, Map<Long, TLGen_User> users, Map<Long, TLGen_Chat> chats, long selfId) {
         if (id == 0) {
             return "";
         }
         if (id > 0) {
-            TLRPC.User user = users.get(id);
+            TLGen_User user = users.get(id);
             return user != null ? userName(user) : "Пользователь " + id;
         }
-        TLRPC.Chat chat = chats.get(-id);
+        TLGen_Chat chat = chats.get(-id);
         return chat != null && chat.title != null ? chat.title : "Чат " + (-id);
     }
 
-    private static String userName(TLRPC.User user) {
+    private static String userName(TLGen_User user) {
         StringBuilder builder = new StringBuilder();
         if (user.first_name != null) {
             builder.append(user.first_name);
@@ -767,12 +768,12 @@ public final class ZaStoAccountArchive {
         return builder.toString();
     }
 
-    private static String publicUsername(TLRPC.User user) {
+    private static String publicUsername(TLGen_User user) {
         String value = UserObject.getPublicUsername(user);
         return value == null ? "" : value;
     }
 
-    private static String publicUsername(TLRPC.Chat chat) {
+    private static String publicUsername(TLGen_Chat chat) {
         String value = ChatObject.getPublicUsername(chat);
         return value == null ? "" : value;
     }

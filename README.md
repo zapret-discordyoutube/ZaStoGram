@@ -60,7 +60,7 @@ flowchart TD
 - MTProxy policy вынесена в `TMessagesProj/jni/mtproxy/` и работает через
   фазовые состояния, evidence и один retry authority;
 - WSS реализован отдельным `transport::Socket` в
-  `TMessagesProj/jni/tgnet/wss/WssSocket.*` и сам владеет TCP-дескриптором,
+  `TMessagesProj/jni/zsg_net/tgnet/wss/WssSocket.*` и сам владеет TCP-дескриптором,
   TLS, WebSocket upgrade и очередями кадров;
 - legacy-прокси и WSS взаимоисключаемы: включение WSS выключает активный
   SOCKS5/MTProxy, а выбор обычного прокси выключает WSS;

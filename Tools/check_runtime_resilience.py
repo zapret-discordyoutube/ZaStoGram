@@ -99,7 +99,9 @@ def main() -> int:
             and "endReached = false;" in media_data
             and "loadedTopicId != getTopicId()" in chat_activity,
             "topic pinned-message loading must stay scoped, retryable, and stale-response safe", errors)
-    require("public void unpinAllMessages(TLRPC.Chat chat, TLRPC.User user, int topicId)" in messages_controller
+    require("addTo(ActionBarPopupWindow.ActionBarPopupWindowLayout menu)" in (ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/send/EditableForwardMenu.java").read_text(encoding="utf-8"),
+            "items added to a popup menu through ViewGroup.addView() lie over its first item", errors)
+    require("public void unpinAllMessages(TLGen_Chat chat, TLGen_User user, int topicId)" in messages_controller
             and "req.top_msg_id = topicId;" in messages_controller
             and "unpinAllMessages(currentChat, currentUser, (int) getTopicId())" in chat_activity,
             "unpin-all must use Telegram's topic-scoped API so unloaded pins are removed too", errors)

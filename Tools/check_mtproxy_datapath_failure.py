@@ -32,12 +32,12 @@ def slice_between(text: str, start: str, end: str) -> str:
 def main() -> int:
     failures: list[str] = []
     socket = connection_socket()
-    socket_h = read("TMessagesProj/jni/tgnet/ConnectionSocket.h")
-    machine_h = read("TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h")
-    connection = read("TMessagesProj/jni/tgnet/Connection.cpp")
-    connection_h = read("TMessagesProj/jni/tgnet/Connection.h")
-    manager = read("TMessagesProj/jni/tgnet/ConnectionsManager.cpp")
-    manager_h = read("TMessagesProj/jni/tgnet/ConnectionsManager.h")
+    socket_h = read("TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h")
+    machine_h = read("TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.h")
+    connection = read("TMessagesProj/jni/zsg_net/tgnet/Connection.cpp")
+    connection_h = read("TMessagesProj/jni/zsg_net/tgnet/Connection.h")
+    manager = read("TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp")
+    manager_h = read("TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.h")
     endpoint_policy = read("TMessagesProj/jni/mtproxy/MtProxyEndpointPolicy.cpp")
     shaper = read("TMessagesProj/jni/mtproxy/MtProxyDataPathShaper.cpp")
     recovery_policy = read("TMessagesProj/jni/mtproxy/MtProxyRecoveryPolicy.cpp")

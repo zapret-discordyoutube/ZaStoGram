@@ -33,6 +33,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.ui.Components.ForegroundDetector;
+import org.telegram.utils.json.SafeJson;
 
 import java.io.ByteArrayInputStream;
 import java.net.IDN;
@@ -152,6 +153,7 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
     // itself wraps the page's postMessage/onmessage, so the page keeps
     // seeing ArrayBuffers.
     private static final String BASE64_PREFIX = "tproxy-base64:";
+    private static final int MAX_CONTROL_LENGTH = 16 * 1024;
     private static final int MAX_BASE64_LENGTH =
             ((WebProxyEngine.FRAME_HEADER + WebProxyEngine.FRAME_MAX_PAYLOAD + 2) / 3) * 4;
     private static final long BASE64_INSTALL_TIMEOUT_MS = 5000;
@@ -964,7 +966,7 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
             return;
         }
         try {
-            JSONObject object = new JSONObject(data);
+            JSONObject object = SafeJson.parseObject(data);
             String type = object.optString("t");
             if ("tproxy-android-init".equals(type)
                     && object.optInt("v") == 1
@@ -998,11 +1000,14 @@ public final class WebProxyTransport implements ForegroundDetector.Listener, Web
     }
 
     private void handleControl(String data, JavaScriptReplyProxy sourceReplyProxy) {
+        if (data == null || data.length() > MAX_CONTROL_LENGTH) {
+            return;
+        }
         if (isRoutineControl(data)) {
             return;
         }
         try {
-            JSONObject object = new JSONObject(data);
+            JSONObject object = SafeJson.parseObject(data);
             String type = object.optString("t");
             if ("tproxy-android-init".equals(type)
                     && object.optInt("v") == 1

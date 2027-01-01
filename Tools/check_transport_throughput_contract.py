@@ -13,10 +13,10 @@ SHARED_CONFIG = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/Share
 CONNECTIONS_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 CHAT_ACTIVITY = ROOT / "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java"
 CONNECTION_SOCKET = CONNECTION_SOCKET_CPP
-CONNECTIONS_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
-TRANSPORT_SOCKET = ROOT / "TMessagesProj/jni/tgnet/transport/TransportSocket.h"
-WSS_SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/wss/WssSocket.h"
-WSS_SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/wss/WssSocket.cpp"
+CONNECTIONS_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
+TRANSPORT_SOCKET = ROOT / "TMessagesProj/jni/zsg_net/tgnet/transport/TransportSocket.h"
+WSS_SOCKET_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/wss/WssSocket.h"
+WSS_SOCKET_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/wss/WssSocket.cpp"
 
 
 def text(path: Path) -> str:

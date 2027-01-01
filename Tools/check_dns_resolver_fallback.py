@@ -207,7 +207,7 @@ def main() -> int:
         failures,
     )
     require(
-        "virtual bool isHostResolveNegativeCached(std::string domain, int32_t instanceNum) = 0;" in read(ROOT / "TMessagesProj/jni/tgnet/Defines.h")
+        "virtual bool isHostResolveNegativeCached(std::string domain, int32_t instanceNum) = 0;" in read(ROOT / "TMessagesProj/jni/zsg_net/tgnet/Defines.h")
         and "isHostResolveNegativeCached(host, instanceNum)" in connection_socket()
         and "dns_negative_cache_hit" in connection_socket(),
         "native host resolve must preflight Java negative DNS cache before publishing host_resolve_start",

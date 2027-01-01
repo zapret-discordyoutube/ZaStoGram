@@ -18,11 +18,11 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
-HDR = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
-MACHINE_HDR = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocketStateMachine.h"
-CONNECTION_CPP = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
-PROXY_CHECK_HDR = ROOT / "TMessagesProj/jni/tgnet/ProxyCheckInfo.h"
+CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
+HDR = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
+MACHINE_HDR = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocketStateMachine.h"
+CONNECTION_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Connection.cpp"
+PROXY_CHECK_HDR = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ProxyCheckInfo.h"
 MTPROXY_OPTIONS = ROOT / "TMessagesProj/jni/mtproxy/MtProxyOptions.h"
 MTPROXY_CLIENT_HELLO_POLICY_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyClientHelloPolicy.h"
 MTPROXY_CLIENT_HELLO_POLICY_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyClientHelloPolicy.cpp"
@@ -34,11 +34,11 @@ MTPROXY_SERVER_FLIGHT_PARSER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyServ
 MTPROXY_HANDSHAKE_SCHEDULER_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakeScheduler.h"
 MTPROXY_HANDSHAKE_SCHEDULER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakeScheduler.cpp"
 MTPROXY_DATA_PATH_SHAPER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyDataPathShaper.cpp"
-CMAKE = ROOT / "TMessagesProj/jni/CMakeLists.txt"
+CMAKE = ROOT / "TMessagesProj/jni/zsg_net/zsg_net.cmake"
 CM_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-CM_CPP = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
-CM_HDR = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.h"
-WRAPPER = ROOT / "TMessagesProj/jni/TgNetWrapper.cpp"
+CM_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
+CM_HDR = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.h"
+WRAPPER = ROOT / "TMessagesProj/jni/zsg_net/TgNetWrapper.cpp"
 
 PROFILE_FUNCTIONS = [
     ("firefox", "getFirefoxDefault", "getDefault"),

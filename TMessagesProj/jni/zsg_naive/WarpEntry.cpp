@@ -8,7 +8,7 @@
 #include <string>
 
 #include "zsg_naive/zsg_naive.h"
-#include "../tgnet/ConnectionsManager.h"
+#include "../zsg_net/tgnet/ConnectionsManager.h"
 
 namespace tgnet {
 namespace naive {

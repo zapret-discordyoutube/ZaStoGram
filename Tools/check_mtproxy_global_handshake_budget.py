@@ -6,13 +6,13 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOCKET = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
+SOCKET = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
 SCHEDULER = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakeScheduler.cpp"
 SCHEDULER_HEADER = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakeScheduler.h"
-CONNECTION = ROOT / "TMessagesProj/jni/tgnet/Connection.cpp"
-DEFINES = ROOT / "TMessagesProj/jni/tgnet/Defines.h"
+CONNECTION = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Connection.cpp"
+DEFINES = ROOT / "TMessagesProj/jni/zsg_net/tgnet/Defines.h"
 OPTIONS = ROOT / "TMessagesProj/jni/mtproxy/MtProxyOptions.h"
-CMAKE = ROOT / "TMessagesProj/jni/CMakeLists.txt"
+CMAKE = ROOT / "TMessagesProj/jni/zsg_net/zsg_net.cmake"
 
 
 def read(path: Path) -> str:

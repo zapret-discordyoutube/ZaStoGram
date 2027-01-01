@@ -10,7 +10,7 @@ from zasto_sources import connections_manager
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
 TL_PARSE_EXCEPTION = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/TLParseException.java"
-TLRPC = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java"
+TLRPC = ROOT / "TMessagesProj/src/main/tlgen/classes.tlgen"
 FILE_LOG = ROOT / "TMessagesProj/src/zastogram/java/org/telegram/messenger/FileLog.java"
 RUNTIME_VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
@@ -62,7 +62,7 @@ def run_runtime_checks(failures: list[str]) -> None:
             ),
             (
                 "good_drop.txt",
-                ["logcat.txt:10: 06-25 20:31:30.050 D/tmessages: tl_parse_drop_answer_ignored raw_constructor=0xcd78e586 expected_response=TLRPC.upload_File{0x96a18d5,0xf18cda44} request=TL_upload_getFile request_token=7 request_msg_id=0x11 conType=2 dc=4 file=TL_inputDocumentFileLocation:id=1 offset=0 limit=131072 action=ignored"],
+                ["logcat.txt:10: 06-25 20:31:30.050 D/tmessages: tl_parse_drop_answer_ignored raw_constructor=0xcd78e586 expected_response=TLGen_upload_File{0x96a18d5,0xf18cda44} request=TL_upload_getFile request_token=7 request_msg_id=0x11 conType=2 dc=4 file=TL_inputDocumentFileLocation:id=1 offset=0 limit=131072 action=ignored"],
                 "",
                 True,
             ),
@@ -123,10 +123,10 @@ def main() -> int:
         failures,
     )
     require(
-        "case 0x96a18d5:" in tlrpc
-        and "case 0xf18cda44:" in tlrpc
-        and "case 0xa99fca4f:" in tlrpc
-        and "case 0xeea8e46e:" in tlrpc,
+        "upload.file#96a18d5" in tlrpc
+        and "upload.fileCdnRedirect#f18cda44" in tlrpc
+        and "upload.cdnFile#a99fca4f" in tlrpc
+        and "upload.cdnFileReuploadNeeded#eea8e46e" in tlrpc,
         "TLRPC must know the valid upload.getFile/upload.getCdnFile response constructors",
         failures,
     )

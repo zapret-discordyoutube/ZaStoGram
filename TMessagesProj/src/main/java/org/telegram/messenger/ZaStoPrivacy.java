@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.ArrayList;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import android.text.TextUtils;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -174,7 +175,7 @@ public final class ZaStoPrivacy {
         if (MessageObject.isFreeEmoji(document)) {
             return true;
         }
-        TLRPC.ChatFull chatFull = MessagesController.getInstance(account).getChatFull(-dialogId);
+        TLGen_ChatFull chatFull = MessagesController.getInstance(account).getChatFull(-dialogId);
         if (chatFull != null && chatFull.emojiset != null) {
             TLRPC.TL_messages_stickerSet set = MediaDataController.getInstance(account).getGroupStickerSetById(chatFull.emojiset);
             if (set != null && set.documents != null) {

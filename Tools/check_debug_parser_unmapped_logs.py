@@ -6,9 +6,9 @@ from zasto_sources import connections_manager
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECTIONS = ROOT / "TMessagesProj/jni/tgnet/ConnectionsManager.cpp"
+CONNECTIONS = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionsManager.cpp"
 JAVA_CONNECTIONS = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java"
-TLRPC = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet/TLRPC.java"
+TLRPC = ROOT / "TMessagesProj/src/main/tlgen/classes.tlgen"
 MTPROXY_ALL = ROOT / "Tools/check_mtproxy_all.py"
 
 
@@ -79,13 +79,7 @@ def main() -> int:
         failures,
     )
     require(
-        "case 0x96a18d5:" in tlrpc
-        and "TL_upload_file" in tlrpc
-        # Upstream 13.0 dispatches Updates by the class constants (case TL_updateShort.constructor:)
-        # instead of the numeric literal; accept both, as long as the class still carries 0x78d4dec1.
-        and ("case 0x78d4dec1:" in tlrpc
-             or ("case TL_updateShort.constructor:" in tlrpc
-                 and "class TL_updateShort extends Updates {\n        public static final int constructor = 0x78d4dec1;" in tlrpc)),
+        "upload.file#96a18d5" in tlrpc and "updateShort#78d4dec1" in tlrpc,
         "Java TL schema must already know the repeated upload.File/updateShort constructors that native debug parser may skip",
         failures,
     )

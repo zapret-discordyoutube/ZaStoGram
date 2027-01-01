@@ -7,6 +7,7 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.HashMap;
 
@@ -77,32 +78,32 @@ public final class TlParseLog {
     }
 
     private static String expectedResponseType(TLObject request) {
-        if (request instanceof TLRPC.TL_upload_getFile) {
-            return "TLRPC.upload_File{0x96a18d5,0xf18cda44}";
+        if (request instanceof TLMethod_upload_getFile) {
+            return "TLGen_upload_File{0x96a18d5,0xf18cda44}";
         }
-        if (request instanceof TLRPC.TL_upload_getCdnFile) {
-            return "TLRPC.upload_CdnFile{0xa99fca4f,0xeea8e46e}";
+        if (request instanceof TLMethod_upload_getCdnFile) {
+            return "TLGen_upload_CdnFile{0xa99fca4f,0xeea8e46e}";
         }
-        if (request instanceof TLRPC.TL_upload_getFileHashes) {
+        if (request instanceof TLMethod_upload_getFileHashes) {
             return "Vector<TL_fileHash>";
         }
-        if (request instanceof TLRPC.TL_upload_getCdnFileHashes) {
+        if (request instanceof TLMethod_upload_getCdnFileHashes) {
             return "Vector<TL_fileHash>";
         }
         return request == null ? "unknown" : request.getClass().getName() + ".deserializeResponse";
     }
 
     private static String fileRequestContext(TLObject request) {
-        if (request instanceof TLRPC.TL_upload_getFile) {
-            TLRPC.TL_upload_getFile getFile = (TLRPC.TL_upload_getFile) request;
+        if (request instanceof TLMethod_upload_getFile) {
+            TLMethod_upload_getFile getFile = (TLMethod_upload_getFile) request;
             return "file=" + inputFileLocationContext(getFile.location)
                     + " offset=" + getFile.offset
                     + " limit=" + getFile.limit
                     + " precise=" + getFile.precise
                     + " cdn_supported=" + getFile.cdn_supported;
         }
-        if (request instanceof TLRPC.TL_upload_getCdnFile) {
-            TLRPC.TL_upload_getCdnFile getCdnFile = (TLRPC.TL_upload_getCdnFile) request;
+        if (request instanceof TLMethod_upload_getCdnFile) {
+            TLMethod_upload_getCdnFile getCdnFile = (TLMethod_upload_getCdnFile) request;
             return "file=cdn_token:" + (getCdnFile.file_token == null ? 0 : getCdnFile.file_token.length)
                     + " offset=" + getCdnFile.offset
                     + " limit=" + getCdnFile.limit;
@@ -110,7 +111,7 @@ public final class TlParseLog {
         return "file=unknown offset=unknown limit=unknown";
     }
 
-    private static String inputFileLocationContext(TLRPC.InputFileLocation location) {
+    private static String inputFileLocationContext(TLGen_InputFileLocation location) {
         if (location == null) {
             return "null";
         }

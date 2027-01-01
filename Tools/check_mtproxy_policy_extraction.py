@@ -7,8 +7,8 @@ from zasto_sources import connection_socket
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SOCKET_CPP = ROOT / "TMessagesProj/jni/tgnet/zsg/ConnectionSocket.cpp"
-SOCKET_H = ROOT / "TMessagesProj/jni/tgnet/ConnectionSocket.h"
+SOCKET_CPP = ROOT / "TMessagesProj/jni/zsg_net/tgnet/zsg/ConnectionSocket.cpp"
+SOCKET_H = ROOT / "TMessagesProj/jni/zsg_net/tgnet/ConnectionSocket.h"
 ENDPOINT_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointPolicy.h"
 ENDPOINT_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointPolicy.cpp"
 ADAPTIVE_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyAdaptivePolicy.h"
@@ -17,7 +17,7 @@ HANDSHAKE_PLAN_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakePlan.h"
 HANDSHAKE_PLAN_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyHandshakePlan.cpp"
 ENDPOINT_RECORDER_H = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointRecorder.h"
 ENDPOINT_RECORDER_CPP = ROOT / "TMessagesProj/jni/mtproxy/MtProxyEndpointRecorder.cpp"
-CMAKE = ROOT / "TMessagesProj/jni/CMakeLists.txt"
+CMAKE = ROOT / "TMessagesProj/jni/zsg_net/zsg_net.cmake"
 
 
 def read(path: Path) -> str:

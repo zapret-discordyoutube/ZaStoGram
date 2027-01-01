@@ -2,7 +2,6 @@ package org.telegram.zastogram.send;
 
 import android.content.Context;
 import android.view.Gravity;
-import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 
@@ -13,6 +12,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagePreviewParams;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
+import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.EditTextBoldCursor;
@@ -53,7 +53,8 @@ public final class EditableForwardMenu {
         update();
     }
 
-    public void addTo(ViewGroup menu) {
+    /** The menu by its own type: its addView() that puts an item under the others is an overload a ViewGroup does not have. */
+    public void addTo(ActionBarPopupWindow.ActionBarPopupWindowLayout menu) {
         menu.addView(modeView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         menu.addView(groupingView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
     }

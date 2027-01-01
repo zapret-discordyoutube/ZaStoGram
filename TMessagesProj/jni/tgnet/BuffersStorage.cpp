@@ -9,27 +9,6 @@
 #include "BuffersStorage.h"
 #include "FileLog.h"
 #include "NativeByteBuffer.h"
-#include "ConnectionsManager.h"
-
-#include <time.h>
-
-namespace {
-const int64_t BUFFER_POOL_PRESSURE_LOG_INTERVAL_MS = 5000;
-const int64_t BUFFER_POOL_SUMMARY_INTERVAL_MS = 60 * 1000;
-
-uint32_t bufferPoolMaxCountForCapacity(uint32_t capacity) {
-    if (capacity == 8 || capacity == 128 || capacity == 1024 + 200) {
-        return 80;
-    }
-    return 10;
-}
-
-int64_t bufferPoolMonotonicMillis() {
-    struct timespec timeSpec;
-    clock_gettime(CLOCK_MONOTONIC, &timeSpec);
-    return (int64_t) timeSpec.tv_sec * 1000 + timeSpec.tv_nsec / 1000000;
-}
-}
 
 BuffersStorage &BuffersStorage::getInstance() {
     static BuffersStorage instance(true);
@@ -85,29 +64,13 @@ NativeByteBuffer *BuffersStorage::getFreeBuffer(uint32_t size) {
         if (arrayToGetFrom->size() > 0) {
             buffer = (*arrayToGetFrom)[0];
             arrayToGetFrom->erase(arrayToGetFrom->begin());
-        } else {
-            bufferPoolStatsByCapacity[byteCount].allocFallbackCount++;
         }
         if (isThreadSafe) {
             pthread_mutex_unlock(&mutex);
         }
         if (buffer == nullptr) {
             buffer = new NativeByteBuffer(byteCount);
-            // Аллокации идут сотнями за секунду и полезной информации не несут:
-            // размеры повторяются, а счётчики пула и так публикуются отдельно.
-            // Пишем не чаще раза в секунду, указывая, сколько записей свёрнуто.
-            if (LOGS_ENABLED) {
-                static int64_t lastAllocLogTime = 0;
-                static uint32_t suppressedAllocLogs = 0;
-                int64_t now = ConnectionsManager::getInstance(0).getCurrentTimeMonotonicMillis();
-                if (now - lastAllocLogTime >= 1000) {
-                    DEBUG_D("create new %u buffer, allocations suppressed=%u", byteCount, suppressedAllocLogs);
-                    lastAllocLogTime = now;
-                    suppressedAllocLogs = 0;
-                } else {
-                    suppressedAllocLogs++;
-                }
-            }
+            if (LOGS_ENABLED) DEBUG_D("create new %u buffer", byteCount);
         }
     }
     if (buffer != nullptr) {
@@ -123,11 +86,13 @@ void BuffersStorage::reuseFreeBuffer(NativeByteBuffer *buffer) {
     }
     std::vector<NativeByteBuffer *> *arrayToReuse = nullptr;
     uint32_t capacity = buffer->capacity();
-    uint32_t maxCount = bufferPoolMaxCountForCapacity(capacity);
+    uint32_t maxCount = 10;
     if (capacity == 8) {
         arrayToReuse = &freeBuffers8;
+        maxCount = 80;
     } else if (capacity == 128) {
         arrayToReuse = &freeBuffers128;
+        maxCount = 80;
     } else if (capacity == 1024 + 200) {
         arrayToReuse = &freeBuffers1024;
     } else if (capacity == 4096 + 200) {
@@ -143,27 +108,11 @@ void BuffersStorage::reuseFreeBuffer(NativeByteBuffer *buffer) {
         if (isThreadSafe) {
             pthread_mutex_lock(&mutex);
         }
-        int64_t now = bufferPoolMonotonicMillis();
-        BufferPoolDebugStats &stats = bufferPoolStatsByCapacity[capacity];
-        stats.reusedCount++;
         if (arrayToReuse->size() < maxCount) {
             arrayToReuse->push_back(buffer);
-            if (arrayToReuse->size() > stats.peakCachedCount) {
-                stats.peakCachedCount = (uint32_t) arrayToReuse->size();
-            }
         } else {
-            if (LOGS_ENABLED) {
-                int64_t lastLogTime = lastPressureLogByCapacity[capacity];
-                if (lastLogTime == 0 || now - lastLogTime >= BUFFER_POOL_PRESSURE_LOG_INTERVAL_MS) {
-                    lastPressureLogByCapacity[capacity] = now;
-                    DEBUG_D("buffer_pool_pressure size=%u active=%u cap=%u alloc_fallback=%u", capacity, (uint32_t) arrayToReuse->size(), maxCount, stats.allocFallbackCount);
-                }
-            }
+            if (LOGS_ENABLED) DEBUG_D("too much %d buffers", capacity);
             delete buffer;
-        }
-        if (LOGS_ENABLED && (stats.lastSummaryLogTime == 0 || now - stats.lastSummaryLogTime >= BUFFER_POOL_SUMMARY_INTERVAL_MS)) {
-            stats.lastSummaryLogTime = now;
-            DEBUG_D("buffer_pool_summary size=%u peak=%u alloc_fallback=%u reused=%u", capacity, stats.peakCachedCount, stats.allocFallbackCount, stats.reusedCount);
         }
         if (isThreadSafe) {
             pthread_mutex_unlock(&mutex);

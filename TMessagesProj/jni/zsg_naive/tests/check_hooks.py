@@ -13,18 +13,18 @@ JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram"
 RES = ROOT / "TMessagesProj/src/main/res"
 
 HOOKS = {
-    JNI / "CMakeLists.txt": ["include(zsg_naive/zsg_naive.cmake)", "zsg_naive_socket"],
-    JNI / "tgnet/ConnectionSocket.cpp": [
+    JNI / "zsg_net/zsg_net.cmake": ["include(zsg_naive/zsg_naive.cmake)", "zsg_naive_socket"],
+    JNI / "zsg_net/tgnet/ConnectionSocket.cpp": [
         '#include "../zsg_naive/NaiveSocket.h"',
         "const bool useNaive = proxyOptions.naive && !proxyAddress->empty();",
         "tgnet::naive::RouteFor(*proxyAddress, proxyPort)",
         "tgnet::naive::CreateFor(*proxyAddress, proxyPort,",
         'std::strcmp(currentWssTransport->transportName(), "naive") == 0',
     ],
-    JNI / "tgnet/Connection.cpp": ["overrideMtProxyOptions.naive"],
-    JNI / "tgnet/wss/WssSocket.cpp": ["zsg_ws_new(&config", "zsg_ws_send(client", 'config.subprotocol = "binary"'],
+    JNI / "zsg_net/tgnet/Connection.cpp": ["overrideMtProxyOptions.naive"],
+    JNI / "zsg_net/tgnet/wss/WssSocket.cpp": ["zsg_ws_new(&config", "zsg_ws_send(client", 'config.subprotocol = "binary"'],
     JNI / "mtproxy/MtProxyOptions.h": ["bool naive = false;", "naive == other.naive", "normalized.naive = options.naive;"],
-    JNI / "TgNetWrapper.cpp": ["jclass_MtProxyOptions_naive", '"naive", "Z"', "RegisterWebProxyJni"],
+    JNI / "zsg_net/TgNetWrapper.cpp": ["jclass_MtProxyOptions_naive", '"naive", "Z"', "RegisterWebProxyJni"],
     JAVA / "tgnet/MtProxyOptions.java": ["public final boolean naive;", "public static MtProxyOptions naive()"],
     JAVA / "tgnet/ConnectionsManager.java": ["MtProxyOptions.naive()", "MtProxyOptions.naive(), activationGeneration", "NaiveWebProxy.apply(hasSelectedProxy ? settings : null)", "NaiveWebProxy.apply(proxySettings)", "WssFrontsUpdater.start(configPath)"],
     JAVA / "proxy/ProxySettings.java": ["NAIVE", "case NAIVE:", "Type.NAIVE"],

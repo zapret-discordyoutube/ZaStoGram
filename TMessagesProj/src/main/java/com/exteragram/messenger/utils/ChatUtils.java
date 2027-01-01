@@ -9,6 +9,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 
@@ -83,7 +84,7 @@ public class ChatUtils {
         return getMessageText(messageObject, null);
     }
 
-    /** Resolve @username to its TLRPC.Chat (or TLRPC.User); the callback gets null on failure. */
+    /** Resolve @username to its TLGen_Chat (or TLGen_User); the callback gets null on failure. */
     public void resolveChannel(String username, Utilities.Callback<Object> callback) {
         if (username == null) {
             if (callback != null) {
@@ -93,12 +94,12 @@ public class ChatUtils {
         }
         String name = username.startsWith("@") ? username.substring(1) : username;
         MessagesController controller = MessagesController.getInstance(currentAccount);
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = name;
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             Object result = null;
-            if (response instanceof TLRPC.TL_contacts_resolvedPeer) {
-                TLRPC.TL_contacts_resolvedPeer peer = (TLRPC.TL_contacts_resolvedPeer) response;
+            if (response instanceof TLGen_contacts_ResolvedPeer) {
+                TLGen_contacts_ResolvedPeer peer = (TLGen_contacts_ResolvedPeer) response;
                 controller.putUsers(peer.users, false);
                 controller.putChats(peer.chats, false);
                 AccountInstance.getInstance(currentAccount).getMessagesStorage()

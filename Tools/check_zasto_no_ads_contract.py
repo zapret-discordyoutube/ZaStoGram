@@ -61,13 +61,13 @@ def main() -> int:
     require(
         "ZaStoPrivacy.DISABLE_ADS" in check_promo
         and "promoDialogId = 0" in check_promo
-        and check_promo.find("ZaStoPrivacy.DISABLE_ADS") < check_promo.find("new TLRPC.TL_help_getPromoData"),
+        and check_promo.find("ZaStoPrivacy.DISABLE_ADS") < check_promo.find("new TLMethod_help_getPromoData"),
         "MessagesController.checkPromoInfoInternal must return before the promo-data network request",
     )
     require(
         "ZaStoPrivacy.DISABLE_ADS" in get_sponsored
         and "sponsoredMessages.remove(dialogId)" in get_sponsored
-        and get_sponsored.find("ZaStoPrivacy.DISABLE_ADS") < get_sponsored.find("new TLRPC.TL_messages_getSponsoredMessages"),
+        and get_sponsored.find("ZaStoPrivacy.DISABLE_ADS") < get_sponsored.find("new TLMethod_messages_getSponsoredMessages"),
         "MessagesController.getSponsoredMessages must return before the sponsored network request",
     )
     require(
@@ -100,7 +100,7 @@ def main() -> int:
     require(
         "ZaStoPrivacy.DISABLE_ADS" in video_ads
         and "loaded = true" in load_video_ads
-        and load_video_ads.find("ZaStoPrivacy.DISABLE_ADS") < load_video_ads.find("new TLRPC.TL_messages_getSponsoredMessages"),
+        and load_video_ads.find("ZaStoPrivacy.DISABLE_ADS") < load_video_ads.find("new TLMethod_messages_getSponsoredMessages"),
         "VideoAds.load must complete without a sponsored network request while DISABLE_ADS is enabled",
     )
     require(
@@ -113,7 +113,7 @@ def main() -> int:
     require(
         "ZaStoPrivacy.DISABLE_ADS" in dialogs_search_adapter
         and "sponsoredPeers.clear()" in search_method
-        and search_method.find("ZaStoPrivacy.DISABLE_ADS") < search_method.find("new TLRPC.TL_contacts_getSponsoredPeers"),
+        and search_method.find("ZaStoPrivacy.DISABLE_ADS") < search_method.find("new TLMethod_contacts_getSponsoredPeers"),
         "DialogsSearchAdapter must avoid sponsored peer requests while DISABLE_ADS is enabled",
     )
     require(
@@ -123,7 +123,7 @@ def main() -> int:
     )
 
     require(
-        "ZaStoPrivacy.DISABLE_ADS" in method_body(promo_row, "public ArrayList<TLRPC.Dialog> withoutPromo"),
+        "ZaStoPrivacy.DISABLE_ADS" in method_body(promo_row, "public ArrayList<TLGen_Dialog> withoutPromo"),
         "The chat list must remove legacy Telegram proxy sponsor dialogs while DISABLE_ADS is enabled",
     )
 

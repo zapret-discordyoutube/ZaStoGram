@@ -173,7 +173,7 @@ def main() -> int:
         failures.append("Android updater must use the public Forgejo Releases API without embedding credentials")
 
     custom_branch = launch.find("if (ApplicationLoader.applicationLoaderInstance.isCustomUpdate())")
-    telegram_request = launch.find("new TLRPC.TL_help_getAppUpdate()", custom_branch)
+    telegram_request = launch.find("new TLMethod_help_getAppUpdate()", custom_branch)
     custom_return = launch.find("return;", custom_branch)
     if custom_branch < 0 or custom_return < 0 or telegram_request < 0 or not custom_return < telegram_request:
         failures.append("LaunchActivity must return from the custom updater before Telegram TL_help_getAppUpdate")

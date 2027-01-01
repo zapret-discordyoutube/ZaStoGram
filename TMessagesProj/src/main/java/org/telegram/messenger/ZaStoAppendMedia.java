@@ -1,6 +1,7 @@
 package org.telegram.messenger;
 
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -78,7 +79,7 @@ public final class ZaStoAppendMedia {
      * Проверяет исходные сообщения. Возвращает id строки с причиной отказа или 0, если всё хорошо.
      * Лимит альбома тут не проверяется на «не влезет», только «уже полон».
      */
-    public static int validateSources(int account, TLRPC.Chat chat, boolean encrypted, int chatMode, ArrayList<MessageObject> sources) {
+    public static int validateSources(int account, TLGen_Chat chat, boolean encrypted, int chatMode, ArrayList<MessageObject> sources) {
         if (sources == null || sources.isEmpty() || encrypted || chatMode != 0) {
             return R.string.ZaStoAppendMediaUnsupported;
         }
@@ -360,7 +361,7 @@ public final class ZaStoAppendMedia {
      * Причина, по которой сообщение нельзя дополнить на месте, или 0. Проверяется после validateSources.
      * Альбом — несколько отдельных сообщений, одно из них правкой галереей не станет.
      */
-    public static int inPlaceBlocker(Session session, TLRPC.Chat chat) {
+    public static int inPlaceBlocker(Session session, TLGen_Chat chat) {
         if (session == null || session.sources.size() != 1) {
             return R.string.ZaStoAppendInPlaceAlbum;
         }
@@ -422,7 +423,7 @@ public final class ZaStoAppendMedia {
 
     private static void ensureCaption(org.telegram.tgnet.tl.TL_iv.PageBlock block) {
         if (block.caption == null) {
-            block.caption = new org.telegram.tgnet.tl.TL_iv.PageCaption();
+            block.caption = new TLGen_PageCaption();
         }
         if (block.caption.text == null) {
             block.caption.text = new org.telegram.tgnet.tl.TL_iv.textEmpty();

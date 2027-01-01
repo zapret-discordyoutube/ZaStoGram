@@ -6,7 +6,7 @@ from zasto_sources import connection_socket
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TGNET = ROOT / "TMessagesProj/jni/tgnet"
+TGNET = ROOT / "TMessagesProj/jni/zsg_net/tgnet"
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 
 
@@ -29,19 +29,19 @@ def block(source: str, start: str, end: str) -> str:
 
 def main() -> int:
     failures: list[str] = []
-    adaptive_h = read(TGNET.parent / "mtproxy/MtProxyAdaptivePolicy.h")
-    adaptive_cpp = read(TGNET.parent / "mtproxy/MtProxyAdaptivePolicy.cpp")
-    coordinator_h = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.h")
-    coordinator_cpp = read(TGNET.parent / "mtproxy/MtProxyProbeCoordinator.cpp")
-    endpoint_recorder = read(TGNET.parent / "mtproxy/MtProxyEndpointRecorder.cpp")
-    recovery_h = read(TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.h") if (TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.h").exists() else ""
-    recovery_cpp = read(TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.cpp") if (TGNET.parent / "mtproxy/MtProxyRecoveryPolicy.cpp").exists() else ""
+    adaptive_h = read(TGNET.parents[1] / "mtproxy/MtProxyAdaptivePolicy.h")
+    adaptive_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyAdaptivePolicy.cpp")
+    coordinator_h = read(TGNET.parents[1] / "mtproxy/MtProxyProbeCoordinator.h")
+    coordinator_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyProbeCoordinator.cpp")
+    endpoint_recorder = read(TGNET.parents[1] / "mtproxy/MtProxyEndpointRecorder.cpp")
+    recovery_h = read(TGNET.parents[1] / "mtproxy/MtProxyRecoveryPolicy.h") if (TGNET.parents[1] / "mtproxy/MtProxyRecoveryPolicy.h").exists() else ""
+    recovery_cpp = read(TGNET.parents[1] / "mtproxy/MtProxyRecoveryPolicy.cpp") if (TGNET.parents[1] / "mtproxy/MtProxyRecoveryPolicy.cpp").exists() else ""
     socket = connection_socket()
-    secret_domain_cpp = read(TGNET.parent / "mtproxy/MtProxySecretDomain.cpp")
-    server_flight_parser = read(TGNET.parent / "mtproxy/MtProxyServerFlightParser.cpp")
-    server_flight_parser_h = read(TGNET.parent / "mtproxy/MtProxyServerFlightParser.h")
+    secret_domain_cpp = read(TGNET.parents[1] / "mtproxy/MtProxySecretDomain.cpp")
+    server_flight_parser = read(TGNET.parents[1] / "mtproxy/MtProxyServerFlightParser.cpp")
+    server_flight_parser_h = read(TGNET.parents[1] / "mtproxy/MtProxyServerFlightParser.h")
     state_machine = read(TGNET / "ConnectionSocketStateMachine.h")
-    options_h = read(TGNET.parent / "mtproxy/MtProxyOptions.h")
+    options_h = read(TGNET.parents[1] / "mtproxy/MtProxyOptions.h")
     phase_policy = read(MESSENGER / "ProxyPhasePolicy.java")
     runtime = read(MESSENGER / "ProxyRuntimeStateStore.java")
     reducer = read(MESSENGER / "ProxyEventReducer.java")

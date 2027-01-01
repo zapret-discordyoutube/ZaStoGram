@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MESSENGER = ROOT / "TMessagesProj/src/main/java/org/telegram/messenger"
 TGNET_JAVA = ROOT / "TMessagesProj/src/main/java/org/telegram/tgnet"
 JNI = ROOT / "TMessagesProj/jni"
-TGNET = JNI / "tgnet"
+TGNET = JNI / "zsg_net/tgnet"
 RUNTIME_LOG_VERIFIER = ROOT / "Tools/verify_mtproxy_runtime_logs.py"
 
 
@@ -204,7 +204,7 @@ def main() -> int:
     rotation_engine = read(MESSENGER / "ProxyRotationEngine.java")
     connections_java = connections_manager()
     defines = read(TGNET / "Defines.h")
-    wrapper = read(JNI / "TgNetWrapper.cpp")
+    wrapper = read(JNI / "zsg_net/TgNetWrapper.cpp")
     connection = read(TGNET / "Connection.cpp")
     socket_h = read(TGNET / "ConnectionSocket.h")
     socket_cpp = connection_socket()

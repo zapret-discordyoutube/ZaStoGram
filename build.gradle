@@ -20,6 +20,9 @@ repositories {
     google()
 }
 
+// TL scheme code generation: ./gradlew tlgenAnalyze classifies the hand-written classes (see TMessagesProj/src/main/tlgen/README.md)
+apply plugin: 'org.telegram.tlgen'
+
 // ZaStoGram release identity is a single build-wide input. The standalone
 // application derives both its install identity and updater channel from these
 // values, so a dev APK can never accidentally replace the stable application.
