@@ -43,7 +43,7 @@ need(clock, "callbacks.isEmpty() && (hidden || runnableCallbacks.isEmpty())", "i
 for path in ("ui/Components/AnimatedEmojiDrawable.java", "ui/Components/Premium/ProfilePremiumCell.java", "ui/Cells/ChatMessageCell.java"):
     need(JAVA / path, "LoadingFrames.nextSparks(invalidate", why="the sparks of a status or a paid reaction end with the last draw and rest")
     refuse(JAVA / path, r"addFrameCallback\(invalidate\w*, 15\)", "the same")
-need(JAVA / "ui/Components/SnowflakesEffect.java", "LoadingFrames.nextPicture(parent);", "LoadingFrames.limitFrameTime(newTime - lastAnimationTime)",
+need(JAVA / "ui/Components/SnowflakesEffect.java", "if (!org.telegram.zastogram.power.LoadingFrames.nextPicture(parent)) return;", "LoadingFrames.limitFrameTime(newTime - lastAnimationTime)",
      why="the snow of January 1 drew every chat at the full rate of the display, 100 frames a second")
 need(JAVA / "zastogram/power/UntouchedScreen.java", "Choreographer60FpsContent.onAppShown();", why="what stood while the app was hidden goes on when it is back")
 need(JAVA / "messenger/utils/BitmapsCache.java", "UntouchedScreen.waitUntilShown();",

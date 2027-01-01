@@ -106,6 +106,9 @@ public class UpdateLayout extends IUpdateLayout {
         updateLayout.addView(updateTextView, LayoutHelper.createFrameMatchParent());
         updateTextView.setText(LocaleController.getString(R.string.AppUpdateBeta), false);
 
+        // ZaStoGram: the icon draws Theme.playPauseAnimator, which Telegram makes with the first chat opened. An update found
+        // before that crashed the app at every start.
+        Theme.createChatResources(activity, false);
         updateLayoutIcon = new RadialProgress2(updateTextView);
         updateLayoutIcon.setColors(0xffffffff, 0xffffffff, Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButton));
         updateLayoutIcon.setProgressRect(0, 0, dp(22), dp(22));

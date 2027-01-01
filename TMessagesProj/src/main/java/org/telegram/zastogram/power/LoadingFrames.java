@@ -59,16 +59,18 @@ public final class LoadingFrames {
     /**
      * For a view that draws a picture moving by itself at 30 fps, "typing" or the dots over a hidden photo, and must be drawn
      * with it. It rests while nobody touches the screen and stands with the effects off.
+     * @return false: it stands now. What moves by its own draws must not move then: a new message or a GIF beside it draws it too
      */
-    public static void nextPicture(View view) {
+    public static boolean nextPicture(View view) {
         if (LiteMode.getValue() == 0 || UntouchedScreen.standsStill(view)) {
-            return;
+            return false;
         }
         final boolean first = !pictureViews.hasReferences();
         pictureViews.add(view);
         if (first) {
             Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flushPictures, PICTURE_FPS);
         }
+        return true;
     }
 
     /**

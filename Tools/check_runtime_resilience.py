@@ -99,6 +99,9 @@ def main() -> int:
             and "endReached = false;" in media_data
             and "loadedTopicId != getTopicId()" in chat_activity,
             "topic pinned-message loading must stay scoped, retryable, and stale-response safe", errors)
+    update_layout = (ROOT / "TMessagesProj_AppStandalone/src/main/java/org/telegram/ui/Components/ForgejoUpdateLayout.java").read_text(encoding="utf-8")
+    require(0 <= update_layout.find("Theme.createChatResources(activity, false);") < update_layout.find("updateLayoutIcon = new RadialProgress2("),
+            "the bar of an update draws an icon of the chat resources: without them the app crashes at start", errors)
     require("addTo(ActionBarPopupWindow.ActionBarPopupWindowLayout menu)" in (ROOT / "TMessagesProj/src/main/java/org/telegram/zastogram/send/EditableForwardMenu.java").read_text(encoding="utf-8"),
             "items added to a popup menu through ViewGroup.addView() lie over its first item", errors)
     require("public void unpinAllMessages(TLGen_Chat chat, TLGen_User user, int topicId)" in messages_controller
