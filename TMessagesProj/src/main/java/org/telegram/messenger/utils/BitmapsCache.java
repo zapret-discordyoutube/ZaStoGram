@@ -178,6 +178,7 @@ public class BitmapsCache {
     }
 
     public void createCache() {
+        org.telegram.zastogram.power.UntouchedScreen.waitUntilShown(); // ZaStoGram
         try {
             if (file.exists()) {
                 RandomAccessFile randomAccessFile = null;

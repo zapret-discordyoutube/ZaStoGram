@@ -41,7 +41,7 @@ public class ProfilePremiumCell extends TextCell {
         if (LiteMode.isEnabled(LiteMode.FLAG_PARTICLES)) {
             particles.process();
             particles.draw(canvas, Theme.getColor(colorKey));
-            Choreographer60FpsContent.getInstance().addFrameCallback(invalidateRunnable, 15);
+            org.telegram.zastogram.power.LoadingFrames.nextSparks(invalidateRunnable); // ZaStoGram
         } else {
             Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateRunnable);
         }

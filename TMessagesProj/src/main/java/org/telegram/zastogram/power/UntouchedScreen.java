@@ -15,6 +15,7 @@ import androidx.annotation.WorkerThread;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AnimatedFileDrawable;
@@ -115,11 +116,34 @@ public final class UntouchedScreen {
      */
     @UiThread
     public static boolean waitsForTouch(Runnable timer) {
-        if (!isResting() && !(ApplicationLoader.mainInterfacePaused && ApplicationLoader.externalInterfacePaused)) {
+        if (!isResting() && !isAppHidden()) {
             return false;
         }
         waiting.add(timer);
         return true;
+    }
+
+    /** Nobody sees anything of the app. */
+    @AnyThread
+    public static boolean isAppHidden() {
+        return ApplicationLoader.mainInterfacePaused && ApplicationLoader.externalInterfacePaused;
+    }
+
+    /**
+     * For heavy work only the screen needs: it goes on when the app is there again. A panel of animated emoji opened and left
+     * took 36 s of the processor in the background to prepare pictures nobody was going to see (2027-01-01).
+     */
+    @WorkerThread
+    public static void waitUntilShown() {
+        synchronized (touch) {
+            while (isAppHidden()) {
+                try {
+                    touch.wait(); // for touched(), Motion calls it when an activity has come back
+                } catch (InterruptedException ignore) {
+                    return;
+                }
+            }
+        }
     }
 
     /** Animations of a chat list or of a chat take no time now, see {@link Motion}. */
@@ -181,6 +205,7 @@ public final class UntouchedScreen {
             lastTouch = SystemClock.uptimeMillis();
             touch.notifyAll();
         }
+        Choreographer60FpsContent.onAppShown();
         if (motionStopped) {
             motionStopped = false;
             Motion.apply();

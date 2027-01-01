@@ -10,6 +10,7 @@ import android.util.SparseArray;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.BuildConfig;
+import org.telegram.zastogram.power.UntouchedScreen;
 
 import me.vkryl.core.reference.ReferenceList;
 
@@ -23,7 +24,8 @@ import me.vkryl.core.reference.ReferenceList;
  * <p>ZaStoGram: the clock runs only while somebody is subscribed, and between the ticks of slow
  * subscribers (the 2 fps blinking cursor) it sleeps without asking for a vsync. Telegram's own version
  * posts a frame callback for ever, which wakes the main thread on every vsync of the display until the
- * process dies, in the background too.
+ * process dies, in the background too. Persistent Runnable callbacks, which only redraw a view, stand
+ * while the app is hidden: many of them unsubscribe in onDraw(), which never comes then.
  *
  * <p>Must be used on the main thread only.
  */
@@ -272,6 +274,13 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         schedule();
     }
 
+    /** The app is on the screen again: what stood while it was hidden goes on. */
+    public static void onAppShown() {
+        if (sInstance != null) {
+            sInstance.schedule();
+        }
+    }
+
     /** Asks for the frame the subscribers need next; with no subscribers the clock stops. */
     private void schedule() {
         if (mDispatching || mPosted && !mPostedWithDelay) {
@@ -311,10 +320,11 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         if (mViewsToInvalidate.hasReferences() || mDrawablesToInvalidate.hasReferences()) {
             return 0;
         }
+        final boolean hidden = UntouchedScreen.isAppHidden();
         long mask = mDrawablesToInvalidate30fps.hasReferences() ? EVEN_TICKS_MASK : 0;
         for (int i = 0; i < mGroups.size(); i++) {
             final CallbackGroup group = mGroups.valueAt(i);
-            if (!group.isEmpty()) {
+            if (!group.isEmpty(hidden)) {
                 mask |= group.frameMask;
             }
         }
@@ -336,6 +346,7 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
         for (int i = 0; i < ticks; i++) {
             tickMask |= 1L << ((mCounter + i) % TARGET_FPS);
         }
+        final boolean hidden = UntouchedScreen.isAppHidden();
         for (int i = 0; i < mGroups.size(); i++) {
             CallbackGroup group = mGroups.valueAt(i);
             final boolean fire = (group.frameMask & tickMask) != 0;
@@ -351,8 +362,10 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
                 for (FrameCallback cb : group.callbacks) {
                     cb.doFrame(frameTimeNanos);
                 }
-                for (Runnable runnable : group.runnableCallbacks) {
-                    runnable.run();
+                if (!hidden) {
+                    for (Runnable runnable : group.runnableCallbacks) {
+                        runnable.run();
+                    }
                 }
             }
         }
@@ -464,8 +477,8 @@ public final class Choreographer60FpsContent implements Choreographer.FrameCallb
             this.frameMask = frameMask;
         }
 
-        boolean isEmpty() {
-            return callbacks.isEmpty() && runnableCallbacks.isEmpty()
+        boolean isEmpty(boolean hidden) {
+            return callbacks.isEmpty() && (hidden || runnableCallbacks.isEmpty())
                     && (runnableCallbacksOnce == null || runnableCallbacksOnce.isEmpty());
         }
     }

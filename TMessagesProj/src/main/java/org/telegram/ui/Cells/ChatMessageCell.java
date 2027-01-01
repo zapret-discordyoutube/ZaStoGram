@@ -18671,7 +18671,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         if (reactionsLayoutInBubble.hasOverlay() && drawReactionsLayoutOverlay(canvas, 1f)) {
-            Choreographer60FpsContent.getInstance().addFrameCallback(invalidateOutboundsRunnable, 15);
+            org.telegram.zastogram.power.LoadingFrames.nextSparks(invalidateOutboundsRunnable); // ZaStoGram
         } else {
             Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateOutboundsRunnable);
         }

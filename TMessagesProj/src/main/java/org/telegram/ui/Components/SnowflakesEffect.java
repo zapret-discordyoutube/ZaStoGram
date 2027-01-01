@@ -190,7 +190,7 @@ public class SnowflakesEffect {
             }
         }
 
-        int createPerFrame = viewType == 0 ? 1 : 10;
+        int createPerFrame = viewType == 0 ? 2 : 10; // ZaStoGram: 30 fps, it was 60 and more
         if (particles.size() < maxCount) {
             for (int i = 0; i < createPerFrame; i++) {
                 if (particles.size() < maxCount && Utilities.random.nextFloat() > 0.7f) {
@@ -238,10 +238,10 @@ public class SnowflakesEffect {
         }
 
         long newTime = System.currentTimeMillis();
-        long dt = Math.min(17, newTime - lastAnimationTime);
+        long dt = org.telegram.zastogram.power.LoadingFrames.limitFrameTime(newTime - lastAnimationTime); // ZaStoGram
         updateParticles(dt);
         lastAnimationTime = newTime;
-        parent.invalidate();
+        org.telegram.zastogram.power.LoadingFrames.nextPicture(parent); // ZaStoGram: the snow of January 1 drew the chat at the full rate
     }
 
 

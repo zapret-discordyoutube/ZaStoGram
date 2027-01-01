@@ -38,6 +38,17 @@ need(clock, "private int getTicksToNextWork()", "postFrameCallbackDelayed(this, 
 refuse(clock, r"private Choreographer60FpsContent\(\) \{\s*mChoreographer\.postFrameCallback",
        "the animation clock must not start by itself: it wakes the main thread on every vsync for ever")
 
+need(clock, "callbacks.isEmpty() && (hidden || runnableCallbacks.isEmpty())", "if (!hidden) {",
+     why="a view that unsubscribes in onDraw() must not keep the clock going while the app is hidden (115 000 wakeups in a night)")
+for path in ("ui/Components/AnimatedEmojiDrawable.java", "ui/Components/Premium/ProfilePremiumCell.java", "ui/Cells/ChatMessageCell.java"):
+    need(JAVA / path, "LoadingFrames.nextSparks(invalidate", why="the sparks of a status or a paid reaction end with the last draw and rest")
+    refuse(JAVA / path, r"addFrameCallback\(invalidate\w*, 15\)", "the same")
+need(JAVA / "ui/Components/SnowflakesEffect.java", "LoadingFrames.nextPicture(parent);", "LoadingFrames.limitFrameTime(newTime - lastAnimationTime)",
+     why="the snow of January 1 drew every chat at the full rate of the display, 100 frames a second")
+need(JAVA / "zastogram/power/UntouchedScreen.java", "Choreographer60FpsContent.onAppShown();", why="what stood while the app was hidden goes on when it is back")
+need(JAVA / "messenger/utils/BitmapsCache.java", "UntouchedScreen.waitUntilShown();",
+     why="pictures of animated emoji are not prepared behind another app (36 s of the processor after leaving)")
+
 need(JAVA / "ui/Components/EllipsizeSpanAnimator.java", "new StatusDots(ellSpans, ellipsizedViews)",
      why='the dots of "Connecting..." must not draw the window at the full rate of the display')
 refuse(JAVA / "ui/Components/EllipsizeSpanAnimator.java", r"ValueAnimator\.of", "the same")

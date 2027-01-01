@@ -21,7 +21,7 @@ import me.vkryl.core.reference.ReferenceList;
  */
 public final class LoadingFrames {
 
-    private static final int FPS = 60, PICTURE_FPS = 30, STEP_FPS = 2;
+    private static final int FPS = 60, PICTURE_FPS = 30, SPARKS_FPS = 15, STEP_FPS = 2;
     /** How far a step moves an animation that counts the time of its frames, ms. */
     private static final int STEP_TIME = 250;
     private static final long GONE_AFTER = 10_000;
@@ -68,6 +68,18 @@ public final class LoadingFrames {
         pictureViews.add(view);
         if (first) {
             Choreographer60FpsContent.getInstance().addFrameCallbackOnce(flushPictures, PICTURE_FPS);
+        }
+    }
+
+    /**
+     * For sparks around an emoji or a button: 15 fps, asked for from every draw, so they end with the last of them. Telegram
+     * subscribed them for good and unsubscribed in the next draw, which a hidden window never gets: one status with sparks woke
+     * the main thread 80 times a second all night. They rest while nobody touches the screen.
+     * @param invalidate kept in a field
+     */
+    public static void nextSparks(Runnable invalidate) {
+        if (LiteMode.getValue() != 0 && !UntouchedScreen.waitsForTouch(invalidate)) {
+            Choreographer60FpsContent.getInstance().addFrameCallbackOnce(invalidate, SPARKS_FPS);
         }
     }
 

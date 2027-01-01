@@ -1248,7 +1248,7 @@ public class AnimatedEmojiDrawable extends Drawable {
                 particles.setBounds(bounds);
                 particles.process();
                 particles.draw(canvas, Theme.multAlpha(lastColor == null ? 0xFFFFFFFF : lastColor, particlesAlpha));
-                Choreographer60FpsContent.getInstance().addFrameCallback(invalidateRunnable, 15);
+                org.telegram.zastogram.power.LoadingFrames.nextSparks(invalidateRunnable); // ZaStoGram
             } else {
                 Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateRunnable);
             }
